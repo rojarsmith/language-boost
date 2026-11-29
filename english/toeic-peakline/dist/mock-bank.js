@@ -2278,5 +2278,385 @@ const mockQuestions = [
     ],
     "right": 3,
     "why": "最晚 9:40 報到，要預留 15 分鐘步行，火車最晚須在 9:25 抵達。表列班次中，最後一班符合的是 9:20。"
+  },
+  {
+    "id": "mm01",
+    "mode": "L",
+    "part": 2,
+    "skill": "確認物品交接",
+    "material": "Who has the measuring wheel for the site visit?",
+    "prompt": "Choose the best response.",
+    "choices": [
+      "Marta signed it out this morning.",
+      "It takes about half an hour.",
+      "Along the back fence."
+    ],
+    "right": 0,
+    "why": "Who 問持有人。signed it out 指登記借出，表示測量輪在 Marta 手上。"
+  },
+  {
+    "id": "mm02",
+    "mode": "L",
+    "part": 2,
+    "skill": "理解請求的目的",
+    "material": "Could you hold the lift for a moment?",
+    "prompt": "Choose the best response.",
+    "choices": [
+      "It holds six people.",
+      "It was serviced last week.",
+      "Of course. I’ll keep the doors open."
+    ],
+    "right": 2,
+    "why": "hold the lift 是請人讓電梯等一下。keep the doors open 是對這項請求的直接回應。"
+  },
+  {
+    "id": "mm03",
+    "mode": "L",
+    "part": 3,
+    "skill": "聽出更動的原因",
+    "material": "The layout looks fine on my screen. Why are the captions being moved?||When the booklet is folded, two of them disappear into the crease. Moving them a little will keep every word visible.",
+    "prompt": "Why will the captions be moved?",
+    "choices": [
+      "The editor wants shorter sentences.",
+      "The fold hides part of the text.",
+      "The photographs were removed.",
+      "The screen displays the wrong colors."
+    ],
+    "right": 1,
+    "why": "crease 指紙張的折痕。螢幕上的版面正常，但印成冊並摺起來時，折痕會遮住部分圖說。"
+  },
+  {
+    "id": "mm04",
+    "mode": "L",
+    "part": 3,
+    "skill": "辨認替代作法",
+    "material": "We only have one microphone for the panel. Should we rent another?||The speakers can share this one. I’ll repeat questions from the audience into it so everyone can hear.",
+    "prompt": "How will the audience’s questions be made audible?",
+    "choices": [
+      "A second microphone will be rented.",
+      "Panelists will read them from a screen.",
+      "The audience will move onto the stage.",
+      "The second speaker will repeat them into the microphone."
+    ],
+    "right": 3,
+    "why": "repeat questions ... into it 說明第二位說話者會用現有的麥克風複述問題。"
+  },
+  {
+    "id": "mm05",
+    "mode": "L",
+    "part": 4,
+    "skill": "區分通知適用時段",
+    "material": "A notice for drivers at Parkside Garage. Starting next week, the entrance on Elm Street will close at six each evening. After that, enter through the ramp on Oak Street. The exit on Elm Street will stay open all night.",
+    "prompt": "How should a driver enter the garage at seven in the evening next week?",
+    "choices": [
+      "Use the ramp on Oak Street.",
+      "Enter through the Elm Street exit.",
+      "Wait until the next morning.",
+      "Use the Elm Street entrance."
+    ],
+    "right": 0,
+    "why": "下週起 Elm Street 的入口傍晚六點關閉，晚上七點要從 Oak Street 的坡道進入。Elm Street 整晚開放的是出口。"
+  },
+  {
+    "id": "mm06",
+    "mode": "L",
+    "part": 4,
+    "skill": "判斷留言期待的回應",
+    "material": "Hello, this is Priya from the ceramics studio. Your bowl has come out of the kiln. We usually post finished work, but you mentioned that you might be nearby on Friday. Could you let me know whether to wrap the bowl for shipping or set it aside for pickup?",
+    "prompt": "What does Priya ask the customer to decide?",
+    "choices": [
+      "Which glaze to apply.",
+      "When to fire the bowl.",
+      "How to receive the finished bowl.",
+      "How many bowls to order."
+    ],
+    "right": 2,
+    "why": "碗已經出窯，Priya 正在等顧客決定要郵寄，還是留在工作室自取。"
+  },
+  {
+    "id": "mm07",
+    "mode": "R",
+    "part": 5,
+    "skill": "被動語態中的過去分詞",
+    "material": "",
+    "prompt": "The street-level entrance will remain closed until the new lock has been _____.",
+    "choices": [
+      "install",
+      "installation",
+      "installing",
+      "installed"
+    ],
+    "right": 3,
+    "why": "has been 後接過去分詞 installed，表示新鎖完成安裝後才會重新開放入口。"
+  },
+  {
+    "id": "mm08",
+    "mode": "R",
+    "part": 5,
+    "skill": "指示代名詞的替代用法",
+    "material": "",
+    "prompt": "The lockers in the west wing are larger than _____ in the east wing.",
+    "choices": [
+      "that",
+      "those",
+      "theirs",
+      "this"
+    ],
+    "right": 1,
+    "why": "比較的是兩區的置物櫃。those in the east wing 代替複數名詞 the lockers in the east wing。"
+  },
+  {
+    "id": "mm09",
+    "mode": "R",
+    "part": 6,
+    "skill": "判斷期限的起算點",
+    "material": "Dear members, you can now reserve a tool online. We will email you when it is ready. From that point, you have two working days to collect it. _____. After the two days, the tool goes back into the lending pool.",
+    "prompt": "Which sentence best fills the gap?",
+    "choices": [
+      "The collection period begins with our email, even if you placed the request earlier.",
+      "The tool is yours to keep after the second day.",
+      "A tool can only be reserved at the counter.",
+      "Staff will email the previous borrower your address."
+    ],
+    "right": 0,
+    "why": "From that point 承接前一句的備妥通知。兩個工作日是從收到通知起算，並非從預約當下起算。"
+  },
+  {
+    "id": "mm10",
+    "mode": "R",
+    "part": 6,
+    "skill": "辨識更正說明",
+    "material": "In yesterday’s invitation, we listed Hall B as the venue for the designers’ breakfast. That hall is hosting a different event. The breakfast will _____ take place in Hall D. Your original ticket is valid there.",
+    "prompt": "Which word best fills the gap?",
+    "choices": [
+      "formerly",
+      "rarely",
+      "instead",
+      "equally"
+    ],
+    "right": 2,
+    "why": "前文更正誤列的 B 廳。instead 表示早餐會改在 D 廳舉行。"
+  },
+  {
+    "id": "mm11",
+    "mode": "R",
+    "part": 7,
+    "skill": "辨認優惠的使用條件",
+    "material": "Rainy-day voucher • If rain interrupts your outdoor lesson after it has started, the coach will give you a voucher for one group lesson. Use it within 30 days. It cannot be applied to private coaching or exchanged for cash.",
+    "prompt": "Which use of the voucher is permitted?",
+    "choices": [
+      "Exchanging it for a refund that week.",
+      "Taking a group lesson two weeks later.",
+      "Booking a private lesson the next day.",
+      "Taking a group lesson two months later."
+    ],
+    "right": 1,
+    "why": "補課券限 30 天內用於團體課。兩週後上團體課同時符合時限與課程類型。"
+  },
+  {
+    "id": "mm12",
+    "mode": "R",
+    "part": 7,
+    "skill": "整合人數與租用級距",
+    "material": "Locker hire • A small bank has 6 lockers and costs $18 per day. A large bank has 10 lockers and costs $25 per day. Banks may be combined.\nTeam note • Sixteen runners each need a separate locker for one day.",
+    "prompt": "What is the lowest total hire cost that meets the team’s needs?",
+    "choices": [
+      "$36.",
+      "$50.",
+      "$54.",
+      "$43."
+    ],
+    "right": 3,
+    "why": "一小組加一大組剛好有 16 格，只需 18＋25＝43 元。兩小組只有 12 格，兩大組或三小組都較貴。"
+  },
+  {
+    "id": "mn01",
+    "mode": "L",
+    "part": 2,
+    "skill": "辨認二選一的回應",
+    "material": "Is the new seating chart in the email itself or in an attachment?",
+    "prompt": "Choose the best response.",
+    "choices": [
+      "The seats are near the front.",
+      "There’s a PDF attached.",
+      "I sat beside the coordinator."
+    ],
+    "right": 1,
+    "why": "題目問座位表在信件內文還是附件。a PDF attached 表示座位表在附加的 PDF 檔裡。"
+  },
+  {
+    "id": "mn02",
+    "mode": "L",
+    "part": 2,
+    "skill": "辨認行程衝突",
+    "material": "Why can’t Lee join the supplier call at eleven?",
+    "prompt": "Choose the best response.",
+    "choices": [
+      "It’s the supplier’s first order.",
+      "The call went very well.",
+      "He’ll be showing a client around the plant then."
+    ],
+    "right": 2,
+    "why": "Why 問無法參加的原因。then 指十一點，Lee 當時已有帶客戶參觀工廠的安排。"
+  },
+  {
+    "id": "mn03",
+    "mode": "L",
+    "part": 3,
+    "skill": "推論修訂要點",
+    "material": "I timed our station announcement. It runs twelve seconds over the limit.||Let’s keep the platform change and take out the welcome message. Travelers need the new platform number most.",
+    "prompt": "What do the speakers plan to remove?",
+    "choices": [
+      "The greeting.",
+      "The platform number.",
+      "The train’s destination.",
+      "The time limit."
+    ],
+    "right": 0,
+    "why": "take out the welcome message 就是刪除開場問候，以便在時限內保留重要的月台變更資訊。"
+  },
+  {
+    "id": "mn04",
+    "mode": "L",
+    "part": 3,
+    "skill": "核對缺少的資料",
+    "material": "Can I release this payment to the caterer? The amount matches the order.||Not yet. The invoice has no event date. Ask them to add it so we can charge the right department.",
+    "prompt": "What should the caterer add to the invoice?",
+    "choices": [
+      "A different total.",
+      "A new menu.",
+      "The name of every guest.",
+      "The date of the event."
+    ],
+    "right": 3,
+    "why": "金額已與訂單相符，但發票缺少活動日期。補上日期後，公司才能把費用歸入正確部門。"
+  },
+  {
+    "id": "mn05",
+    "mode": "L",
+    "part": 4,
+    "skill": "辨識數量與變動",
+    "material": "Good afternoon, workshop assistants. Fourteen participants registered for the morning class. Two have moved to the afternoon class, and one new participant has joined the morning group. Please prepare one kit for each person now in the morning group.",
+    "prompt": "How many kits does the morning group need now?",
+    "choices": [
+      "Eleven.",
+      "Twelve.",
+      "Thirteen.",
+      "Fifteen."
+    ],
+    "right": 2,
+    "why": "原本 14 人，2 人轉去下午班，另有 1 人加入上午班，所以需要 14－2＋1＝13 份材料。"
+  },
+  {
+    "id": "mn06",
+    "mode": "L",
+    "part": 4,
+    "skill": "聽出公告的目的",
+    "material": "For those taking part in the river cleanup, we’ll weigh the collected material at the finish point. Please bring your bags to the weighing table before putting them in the bins. The figures will help us compare this year’s collection with last year’s.",
+    "prompt": "Why are volunteers asked to visit the weighing table?",
+    "choices": [
+      "To collect a new bag.",
+      "To measure the material for a yearly comparison.",
+      "To separate their personal belongings.",
+      "To check the weight of the bins before the event."
+    ],
+    "right": 1,
+    "why": "主辦方要記錄本次清理物的重量，才能與去年比較，因此袋子須先秤重再投入收集桶。"
+  },
+  {
+    "id": "mn07",
+    "mode": "R",
+    "part": 5,
+    "skill": "辨認轉折介系詞",
+    "material": "",
+    "prompt": "_____ a sharp rise in paper costs, the printer kept its quoted price.",
+    "choices": [
+      "Although",
+      "Because",
+      "Despite",
+      "Unless"
+    ],
+    "right": 2,
+    "why": "空格後是名詞片語 a sharp rise。Despite 接名詞，表示儘管紙價大漲，印刷廠仍維持報價。"
+  },
+  {
+    "id": "mn08",
+    "mode": "R",
+    "part": 5,
+    "skill": "辨認修飾人的分詞",
+    "material": "",
+    "prompt": "Employees _____ in the weekend language course should contact the training office.",
+    "choices": [
+      "interest",
+      "interesting",
+      "interests",
+      "interested"
+    ],
+    "right": 3,
+    "why": "interested in 表示對某事感興趣。Employees interested in ... 相當於 Employees who are interested in ...。"
+  },
+  {
+    "id": "mn09",
+    "mode": "R",
+    "part": 6,
+    "skill": "連結問題與改進措施",
+    "material": "Our reception team noticed that first-time visitors often waited in the wrong queue. _____. Since that change, staff have spent less time redirecting people.",
+    "prompt": "Which sentence best fills the gap?",
+    "choices": [
+      "We placed signs above the queues showing which service each one offers.",
+      "Visitor numbers were higher last spring.",
+      "The reception desk opens at eight on weekdays.",
+      "Several staff members walk to work."
+    ],
+    "right": 0,
+    "why": "that change 要指一項改善排錯隊的措施。用標示說明每列隊伍辦理的服務，能減少人員指引的時間。"
+  },
+  {
+    "id": "mn10",
+    "mode": "R",
+    "part": 6,
+    "skill": "從語境選擇動詞",
+    "material": "Your plant order is ready to ship. Our courier cannot leave live plants outside an empty office. Please _____ someone to accept the delivery at your address on Friday. A signature will be required.",
+    "prompt": "Which verb best fills the gap?",
+    "choices": [
+      "predict",
+      "designate",
+      "weigh",
+      "export"
+    ],
+    "right": 1,
+    "why": "快遞需要有人簽收活體植物。designate someone to accept the delivery 指指定一位收件人。"
+  },
+  {
+    "id": "mn11",
+    "mode": "R",
+    "part": 7,
+    "skill": "區分免費與付費項目",
+    "material": "Walking festival notice • Guided walks are free. A ticket is required for each walk because group sizes are limited. The optional shuttle back to the starting point costs $3 and is paid for on board. Walkers may return on foot.",
+    "prompt": "What must a participant who plans to walk back do?",
+    "choices": [
+      "Buy a shuttle ticket in advance.",
+      "Pay $3 at the starting point.",
+      "Obtain a ticket for the guided walk.",
+      "Reserve a seat on the shuttle."
+    ],
+    "right": 2,
+    "why": "導覽健行免費，但因人數有限仍須取得活動票。自行步行返回的人毋須購買接駁服務。"
+  },
+  {
+    "id": "mn12",
+    "mode": "R",
+    "part": 7,
+    "skill": "比對開放時段與工作需求",
+    "material": "Recording booth availability • Tuesday: 9:00–9:45, 10:00–11:30, 13:00–14:00.\nProducer’s message • We need 15 minutes for setup and 55 for recording. Both must fit in one uninterrupted slot.",
+    "prompt": "Which slot can the producer use?",
+    "choices": [
+      "9:00–9:45 only.",
+      "13:00–14:00 only.",
+      "Both 9:00–9:45 and 13:00–14:00.",
+      "10:00–11:30 only."
+    ],
+    "right": 3,
+    "why": "架設與錄音合計需要連續 70 分鐘。三個時段分別為 45、90、60 分鐘，只有 10:00 到 11:30 足夠。"
   }
 ];
