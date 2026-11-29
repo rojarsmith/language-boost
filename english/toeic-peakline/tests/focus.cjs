@@ -4,7 +4,7 @@ const {resolve} = require('node:path');
 const {pathToFileURL} = require('node:url');
 const {chromium} = require(process.env.PLAYWRIGHT_PACKAGE || 'playwright');
 
-test('O and P report all four practiced skills from their own scored questions', async () => {
+test('papers O through R report all four practiced skills from their own scored questions', async () => {
   const browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE});
   try {
     const page = await browser.newPage();
@@ -18,7 +18,13 @@ test('O and P report all four practiced skills from their own scored questions',
     }
     await mock('start-A');
     await submit();
-    for (const form of ['O','P']) {
+    const scenarios = [
+      {form:'O', blank:'mo02', wrong:'mo12', missedSkills:['間接回應','跨文件核對']},
+      {form:'P', blank:'mp08', wrong:'mp03', missedSkills:['詞性判斷','時間變更']},
+      {form:'Q', blank:'mq04', wrong:'mq12', missedSkills:['時間變更','跨文件核對']},
+      {form:'R', blank:'mr02', wrong:'mr08', missedSkills:['間接回應','詞性判斷']}
+    ];
+    for (const {form, blank, wrong, missedSkills} of scenarios) {
       for (const type of ['focus-time','focus-reply','focus-word','focus-docs']) {
         await page.locator('[data-act="start-'+type+'"]').click();
         for (let i=0; i<3; i++) {
@@ -30,15 +36,12 @@ test('O and P report all four practiced skills from their own scored questions',
       await mock('list');
       await mock('start-'+form);
       const paper = await page.evaluate(form => mockQuestions.filter(q => q.id.startsWith('m'+form.toLowerCase())),form);
-      const blank = form==='O' ? 'mo02' : 'mp08';
-      const wrong = form==='O' ? 'mo12' : 'mp03';
       for (const [i,q] of paper.entries()) {
         if (q.id!==blank) await page.getByRole('radio').nth(q.id===wrong?(q.right+1)%q.choices.length:q.right).check();
         if (i<11) await mock('next');
       }
       await submit();
       const outcome = page.locator('section').filter({has:page.getByRole('heading',{name:'加練後的同技巧表現'})});
-      const missedSkills = form==='O' ? ['間接回應','跨文件核對'] : ['時間變更','詞性判斷'];
       assert.equal(await outcome.locator('li').count(),4);
       for (const skill of ['時間變更','間接回應','詞性判斷','跨文件核對']) {
         await outcome.getByText(skill+' · 答對 '+(missedSkills.includes(skill)?0:1)+' / 1 題',{exact:true}).waitFor();

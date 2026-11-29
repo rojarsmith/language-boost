@@ -3038,5 +3038,385 @@ const mockQuestions = [
     ],
     "right": 2,
     "why": "花瓶高 42 公分且須在週五前燒製。A 的高度不足，B 的時段太晚，只有週三的 C 同時符合兩項要求。"
+  },
+  {
+    "id": "mq01",
+    "mode": "L",
+    "part": 2,
+    "skill": "確認數量",
+    "material": "How many folding screens should we take to the trade fair?",
+    "prompt": "Choose the best response.",
+    "choices": [
+      "The screens fold in half.",
+      "Four, including the spare.",
+      "By the service lift."
+    ],
+    "right": 1,
+    "why": "How many 詢問件數。包括備用的那一面，總共要帶四面屏風。"
+  },
+  {
+    "id": "mq02",
+    "mode": "L",
+    "part": 2,
+    "skill": "間接回應",
+    "material": "Can I pay for the fabric samples with a company card?",
+    "prompt": "Choose the best response.",
+    "choices": [
+      "The striped fabric is in stock.",
+      "I left my business cards upstairs.",
+      "Our card reader is out for repair today."
+    ],
+    "right": 2,
+    "why": "讀卡機正在送修，暗示目前無法在此刷公司卡。business cards 指名片。"
+  },
+  {
+    "id": "mq03",
+    "mode": "L",
+    "part": 3,
+    "skill": "辨認分配原因",
+    "material": "Shall we give both volunteer teams the same colored vests?||Let's give the guides yellow ones. Visitors need to spot them in the crowd. The people setting up tables can wear gray.||I'll sort them into two piles.",
+    "prompt": "Why will the guides wear yellow?",
+    "choices": [
+      "So visitors can recognize them easily.",
+      "So they can enter the storage room.",
+      "Because the gray vests are too small.",
+      "Because they are setting up the tables."
+    ],
+    "right": 0,
+    "why": "黃背心讓訪客在人群中認出導覽員。灰背心是給布置桌椅的人。"
+  },
+  {
+    "id": "mq04",
+    "mode": "L",
+    "part": 3,
+    "skill": "時間變更",
+    "material": "I wrote down ten forty for the sound check. Is that right?||That was the original time. The quartet wants an extra ten minutes on stage, so the engineer has moved our check back to ten fifty. The doors still open at eleven thirty.||I'll let the announcer know.",
+    "prompt": "When will the sound check begin?",
+    "choices": [
+      "At 10:30.",
+      "At 10:40.",
+      "At 11:30.",
+      "At 10:50."
+    ],
+    "right": 3,
+    "why": "工程師把試音從 10:40 延後十分鐘至 10:50。11:30 是開放入場的時間。"
+  },
+  {
+    "id": "mq05",
+    "mode": "L",
+    "part": 4,
+    "skill": "辨識操作條件",
+    "material": "Welcome to the parcel lockers. Scan your pickup code and wait for a door to open. If the screen accepts your code but no door opens, press the call button beside the screen. Staff can release the door from the service desk.",
+    "prompt": "What should a customer do if a valid code fails to open a locker?",
+    "choices": [
+      "Request a new pickup code.",
+      "Press the call button.",
+      "Pull each locker door.",
+      "Scan the parcel label."
+    ],
+    "right": 1,
+    "why": "廣播指定條件是代碼已被接受但櫃門沒開，此時應按螢幕旁的通話鈕求助。"
+  },
+  {
+    "id": "mq06",
+    "mode": "L",
+    "part": 4,
+    "skill": "辨認留言請求",
+    "material": "Hello, this is Nico from the campus newsletter. Your article about the rowing club is ready for print. The photograph is fine, but the caption gives only the rowers' first names. Could you send their family names before we go to press?",
+    "prompt": "What does Nico need?",
+    "choices": [
+      "A shorter article.",
+      "A different photograph.",
+      "The rowers' surnames.",
+      "The date of the race."
+    ],
+    "right": 2,
+    "why": "照片本身可用，缺的是圖說中選手的姓氏。family names 和 surnames 同義。"
+  },
+  {
+    "id": "mq07",
+    "mode": "R",
+    "part": 5,
+    "skill": "辨認條件句時態",
+    "material": "",
+    "prompt": "If the spare motor _____ tomorrow, the mechanic will install it before the evening shift.",
+    "choices": [
+      "arrived",
+      "arrives",
+      "will arrive",
+      "had arrived"
+    ],
+    "right": 1,
+    "why": "表示未來可能發生的條件時，if 子句使用現在簡單式。主詞 the spare motor 為單數，選 arrives。"
+  },
+  {
+    "id": "mq08",
+    "mode": "R",
+    "part": 5,
+    "skill": "詞性判斷",
+    "material": "",
+    "prompt": "The revised catalog provides a _____ description of the care each fabric requires.",
+    "choices": [
+      "detail",
+      "detailing",
+      "details",
+      "detailed"
+    ],
+    "right": 3,
+    "why": "description 是名詞，此處需要形容詞 detailed，表示「詳細的說明」。"
+  },
+  {
+    "id": "mq09",
+    "mode": "R",
+    "part": 6,
+    "skill": "連結問題與解法",
+    "material": "Visitors often confused our two garden gates because both were painted green. _____. Since then, callers have been able to tell staff exactly which gate they are standing beside.",
+    "prompt": "Which sentence best fills the gap?",
+    "choices": [
+      "We extended the greenhouse opening hours.",
+      "The garden has two full-time gardeners.",
+      "We put a different bird emblem on each gate.",
+      "We repainted both gates the same shade of green."
+    ],
+    "right": 2,
+    "why": "在兩扇門上使用不同的鳥類圖案，讓訪客有明確特徵可以描述位置。"
+  },
+  {
+    "id": "mq10",
+    "mode": "R",
+    "part": 6,
+    "skill": "辨認語境中的動詞",
+    "material": "Your booth booking includes one chair. Additional chairs are available, but space on the delivery truck is limited. Please _____ any additional chairs when you book so we can load the correct number.",
+    "prompt": "Which verb best fills the gap?",
+    "choices": [
+      "request",
+      "polish",
+      "unload",
+      "repair"
+    ],
+    "right": 0,
+    "why": "展位承租人須在預訂時提出額外椅子的需求，主辦方才能依數量裝車。"
+  },
+  {
+    "id": "mq11",
+    "mode": "R",
+    "part": 7,
+    "skill": "判斷通知適用對象",
+    "material": "Workshop access memo • Staff badges open the design studio on weekdays. Visiting designers must be met at reception by a staff member on their first visit. On later visits, they may sign in at reception and go straight to the studio.",
+    "prompt": "What must a returning visiting designer do before entering the studio?",
+    "choices": [
+      "Collect a permanent staff badge.",
+      "Wait for an escort at the studio.",
+      "Schedule another first visit.",
+      "Sign in at reception."
+    ],
+    "right": 3,
+    "why": "再次來訪的設計師需先到接待處簽到，之後可自行前往工作室。"
+  },
+  {
+    "id": "mq12",
+    "mode": "R",
+    "part": 7,
+    "skill": "跨文件核對",
+    "material": "Frame shop guide • Birch and Maple frames both hold 40 cm prints. Birch must stand on a shelf. Maple can hang on a wall. Cedar hangs on a wall but holds only 30 cm prints.\nCustomer message • I want to hang my 40 cm print above the desk. Please keep it at its original size.",
+    "prompt": "Which frame meets the customer's requirements?",
+    "choices": [
+      "Birch only.",
+      "Maple only.",
+      "Cedar only.",
+      "Both Birch and Cedar."
+    ],
+    "right": 1,
+    "why": "顧客要求掛牆且保留 40 公分尺寸。Birch 只能立放，Cedar 只容得下 30 公分，Maple 符合兩項條件。"
+  },
+  {
+    "id": "mr01",
+    "mode": "L",
+    "part": 2,
+    "skill": "確認負責人",
+    "material": "Who is keeping the attendance sheet for today's briefing?",
+    "prompt": "Choose the best response.",
+    "choices": [
+      "Marina, the shift supervisor.",
+      "At the morning briefing.",
+      "About twenty names."
+    ],
+    "right": 0,
+    "why": "Who 詢問負責人。班別主管 Marina 是唯一回答人物的選項。"
+  },
+  {
+    "id": "mr02",
+    "mode": "L",
+    "part": 2,
+    "skill": "間接回應",
+    "material": "Do you think this trolley will fit in the service lift?",
+    "prompt": "Choose the best response.",
+    "choices": [
+      "The lift is on the ground floor.",
+      "We lifted the boxes yesterday.",
+      "I took an identical one up in it this morning."
+    ],
+    "right": 2,
+    "why": "說話者早上用同一部電梯運過相同的推車，這個經驗間接表示尺寸合適。"
+  },
+  {
+    "id": "mr03",
+    "mode": "L",
+    "part": 3,
+    "skill": "找出修訂內容",
+    "material": "The bakery approved the text on the new bags. Can we start printing?||One small change first. On the sample bag, the fold hides the last digit of their phone number.||I'll move the number closer to the center.",
+    "prompt": "What will the first speaker change?",
+    "choices": [
+      "The size of the bag.",
+      "The position of the phone number.",
+      "The bakery's opening hours.",
+      "The color of the ink."
+    ],
+    "right": 1,
+    "why": "袋子的折線遮住了電話號碼的最後一碼，因此要把整組號碼往中央移。"
+  },
+  {
+    "id": "mr04",
+    "mode": "L",
+    "part": 3,
+    "skill": "辨認下一步行動",
+    "material": "We have enough paint for the benches, but our brushes leave streaks on the test board.||The shop lent us a small roller. Let's try that on the other side before we paint a bench.||Good idea. I'll turn the board over.",
+    "prompt": "What will the speakers do before painting a bench?",
+    "choices": [
+      "Mix a different color.",
+      "Buy more paint.",
+      "Return the roller.",
+      "Test the roller on a board."
+    ],
+    "right": 3,
+    "why": "兩人決定先在測試板背面試用滾筒，確認效果後才漆長椅。"
+  },
+  {
+    "id": "mr05",
+    "mode": "L",
+    "part": 4,
+    "skill": "辨識公告中的例外",
+    "material": "This announcement is for runners collecting race numbers. Most runners should join the line under the white tent. If your registration confirmation shows an incorrect name, go directly to the desk with the green flag. The volunteers there can print a corrected number.",
+    "prompt": "Who should go to the desk with the green flag?",
+    "choices": [
+      "Runners whose names were recorded incorrectly.",
+      "Runners who have finished the race.",
+      "Everyone collecting a race number.",
+      "Volunteers returning their flags."
+    ],
+    "right": 0,
+    "why": "綠旗櫃檯專為報名確認資料姓名有誤的跑者更正號碼布。"
+  },
+  {
+    "id": "mr06",
+    "mode": "L",
+    "part": 4,
+    "skill": "時間變更",
+    "material": "Here is an update for members of the neighborhood film club. Our screening was advertised for Friday evening. The theater will be used for a school event that night, so the screening will take place on Sunday instead. The starting time is still seven. Saturday's editing workshop is unaffected.",
+    "prompt": "When will the club show the film?",
+    "choices": [
+      "Friday at seven.",
+      "Saturday at seven.",
+      "Sunday at seven.",
+      "Sunday at nine."
+    ],
+    "right": 2,
+    "why": "放映由週五改至週日，開始時間仍是七點。週六舉行的是剪輯工作坊。"
+  },
+  {
+    "id": "mr07",
+    "mode": "R",
+    "part": 5,
+    "skill": "辨認被動語態",
+    "material": "",
+    "prompt": "All visitor badges must _____ to the security desk before guests leave the building.",
+    "choices": [
+      "return",
+      "be returned",
+      "have returned",
+      "returning"
+    ],
+    "right": 1,
+    "why": "識別證是被歸還的物品，情態動詞 must 後接 be 加過去分詞。"
+  },
+  {
+    "id": "mr08",
+    "mode": "R",
+    "part": 5,
+    "skill": "詞性判斷",
+    "material": "",
+    "prompt": "The survey will help the museum assess the _____ of its new ticketing system.",
+    "choices": [
+      "effective",
+      "effectively",
+      "effectiveness",
+      "effecting"
+    ],
+    "right": 2,
+    "why": "the 後的空格是 assess 的受詞，需用名詞 effectiveness，表示售票系統的成效。"
+  },
+  {
+    "id": "mr09",
+    "mode": "R",
+    "part": 6,
+    "skill": "透過例子理解篇章",
+    "material": "The café buys ingredients from several nearby farms. _____, the pears in this week's tart come from an orchard just outside town. The supplier's name is printed on the menu.",
+    "prompt": "Which expression best fills the gap?",
+    "choices": [
+      "Otherwise",
+      "In contrast",
+      "Nevertheless",
+      "For example"
+    ],
+    "right": 3,
+    "why": "梨子來自附近果園，是前句「向鄰近農場採購」的一個具體例子，選 For example。"
+  },
+  {
+    "id": "mr10",
+    "mode": "R",
+    "part": 6,
+    "skill": "依指涉補入句子",
+    "material": "Our repair team used to carry loose screws in a single pouch. _____. With one compartment for each size, the technicians now spend less time searching for the right screw.",
+    "prompt": "Which sentence best fills the gap?",
+    "choices": [
+      "We replaced the pouch with a divided box.",
+      "Our next training day is in June.",
+      "Customers can book visits online.",
+      "We ordered a larger supply of screws."
+    ],
+    "right": 0,
+    "why": "後句的 one compartment for each size 說明新收納方式有隔間，對應 divided box。"
+  },
+  {
+    "id": "mr11",
+    "mode": "R",
+    "part": 7,
+    "skill": "辨認取消預訂的條件",
+    "material": "Community kitchen policy • Groups may cancel without a fee up to 48 hours before their booked session. After that, the full fee is due unless another group books the same session. The booking is transferable only through the kitchen office.",
+    "prompt": "When is a group excused from the fee for cancelling 24 hours before its session?",
+    "choices": [
+      "When it notifies another group directly.",
+      "When another group books that session.",
+      "When its booking is for a weekday.",
+      "When it has used the kitchen before."
+    ],
+    "right": 1,
+    "why": "提前 24 小時已過免費取消期限。只有在同一時段由其他團體訂下時才能免繳。"
+  },
+  {
+    "id": "mr12",
+    "mode": "R",
+    "part": 7,
+    "skill": "跨文件核對",
+    "material": "Copy desk rate card • A color copy costs 40 cents per page. Black-and-white copies cost 10 cents per page. Binding costs $2 per booklet, regardless of length.\nPrint request • Please make three bound copies of my report. Each booklet needs one color cover and ten black-and-white pages.",
+    "prompt": "How much will the entire order cost?",
+    "choices": [
+      "$4.20.",
+      "$6.20.",
+      "$7.20.",
+      "$10.20."
+    ],
+    "right": 3,
+    "why": "每本費用為彩色封面 0.40 元、黑白內頁 10 × 0.10 元和裝訂 2 元，共 3.40 元。三本合計 10.20 元。"
   }
 ];

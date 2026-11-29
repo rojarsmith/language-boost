@@ -6,9 +6,9 @@
 
 For TOEIC Listening and Reading, open [Peakline 多益學習基地](toeic-peakline/dist/index.html) in a browser. Start with the six-question diagnostic, then follow the listening, reading, and review activities. Progress is saved in the current browser.
 
-Choose **限時模測** for one of sixteen original 8-minute papers (A–P). Each has six listening and six reading questions separate from the practice bank. Answers are saved as you go. The deadline continues across reloads and closed tabs. After submission, review section scores, missed items, transcripts, and explanations in the mock history.
+Choose **限時模測** for one of eighteen original 8-minute papers (A–R). Each has six listening and six reading questions separate from the practice bank. Answers are saved as you go. The deadline continues across reloads and closed tabs. After submission, review section scores, missed items, transcripts, and explanations in the mock history.
 
-Papers O and P each test schedule changes, indirect responses, parts of speech, and cross-document checks. Complete a three-question drill in **弱項加練**, then take a new paper to see how many questions you answered correctly for that skill.
+Papers O through R each test schedule changes, indirect responses, parts of speech, and cross-document checks. Complete a three-question drill in **弱項加練**, then take a new paper to see how many questions you answered correctly for that skill.
 
 Missed and unanswered mock questions appear in **錯題本** with the form and reason. They use the same review schedule as practice mistakes, starting the day after submission. **今日訓練** uses the latest submitted paper to assign four questions to the weaker section and two to the other, or three each for a tie. An in-progress drill keeps its original questions.
 

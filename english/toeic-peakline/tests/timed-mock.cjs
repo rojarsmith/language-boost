@@ -22,10 +22,10 @@ test('timed papers, resume, deadlines and result history', async () => {
     const act = name => page.locator('[data-mock="' + name + '"]').click();
     const pick = index => page.getByRole('radio').nth(index).check();
     const bank = await page.evaluate(() => mockQuestions);
-    assert.equal(bank.length, 192);
-    assert.equal(new Set(bank.map(q => q.id)).size, 192);
+    assert.equal(bank.length, 216);
+    assert.equal(new Set(bank.map(q => q.id)).size, 216);
     assert(await page.evaluate(() => mockQuestions.every(q => !questions.some(practice => practice.id === q.id) && q.choices[q.right])));
-    for (const form of ['ma', 'mb', 'mc', 'md', 'me', 'mf', 'mg', 'mh', 'mi', 'mj', 'mk', 'ml', 'mm', 'mn', 'mo', 'mp']) {
+    for (const form of ['ma', 'mb', 'mc', 'md', 'me', 'mf', 'mg', 'mh', 'mi', 'mj', 'mk', 'ml', 'mm', 'mn', 'mo', 'mp', 'mq', 'mr']) {
       const questions = bank.filter(q => q.id.startsWith(form));
       assert.equal(questions.filter(q => q.mode === 'R').length, 6);
       assert.equal(questions.filter(q => q.mode === 'L').length, 6);
@@ -210,7 +210,8 @@ test('forms G and H play, resume, populate review and update daily training', ()
 test('forms I and J play, resume, populate review and update daily training', () => checkPaperPair('I','J','K'));
 test('forms K and L play, resume, populate review and update daily training', () => checkPaperPair('K','L','M'));
 test('forms M and N play, resume, populate review and update daily training', () => checkPaperPair('M','N','O'));
-test('forms O and P play, resume, populate review and update daily training', () => checkPaperPair('O','P','A'));
+test('forms O and P play, resume, populate review and update daily training', () => checkPaperPair('O','P','Q'));
+test('forms Q and R play, resume, populate review and update daily training', () => checkPaperPair('Q','R','A'));
 
 test('old submissions, review intervals, repeat misses and adaptive drill sizes', async () => {
   const browser = await chromium.launch({executablePath: process.env.PLAYWRIGHT_EXECUTABLE});
