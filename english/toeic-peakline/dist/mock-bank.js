@@ -3418,5 +3418,385 @@ const mockQuestions = [
     ],
     "right": 3,
     "why": "每本費用為彩色封面 0.40 元、黑白內頁 10 × 0.10 元和裝訂 2 元，共 3.40 元。三本合計 10.20 元。"
+  },
+  {
+    "id": "ms01",
+    "mode": "L",
+    "part": 2,
+    "skill": "確認送達地點",
+    "material": "Where should the driver leave the crates of peaches?",
+    "prompt": "Choose the best response.",
+    "choices": [
+      "Before the fruit market opens.",
+      "At the side door of the jam kitchen.",
+      "About six crates this time."
+    ],
+    "right": 1,
+    "why": "Where 詢問放貨地點。side door of the jam kitchen 指果醬廚房的側門。"
+  },
+  {
+    "id": "ms02",
+    "mode": "L",
+    "part": 2,
+    "skill": "間接回應",
+    "material": "Could you countersign the mileage claim before I take it to payroll?",
+    "prompt": "Choose the best response.",
+    "choices": [
+      "The trip was eighty miles.",
+      "Payroll is on the second floor.",
+      "Only the fleet manager is authorized to do that."
+    ],
+    "right": 2,
+    "why": "對方指出只有車隊經理有權加簽，暗示自己無法簽，申請人得找經理。"
+  },
+  {
+    "id": "ms03",
+    "mode": "L",
+    "part": 3,
+    "skill": "時間變更",
+    "material": "The afternoon tasting was meant to start at a quarter to three, wasn't it?||Yes, but the chef needs the room for another half hour. We've shifted the tasting back by thirty minutes.||I'll update the invitation so guests know when to arrive.",
+    "prompt": "When will the tasting start?",
+    "choices": [
+      "At 2:15.",
+      "At 2:45.",
+      "At 3:15.",
+      "At 3:45."
+    ],
+    "right": 2,
+    "why": "a quarter to three 是 2:45。廚師多用半小時，試吃會順延至 3:15。"
+  },
+  {
+    "id": "ms04",
+    "mode": "L",
+    "part": 3,
+    "skill": "辨認選材原因",
+    "material": "I brought two kinds of tape for marking the dancers' positions. The black one hardly shows against the stage.||Then let's use the white one. The dancers need to see their marks even when the lights are low.||I'll put a strip by each chair.",
+    "prompt": "Why do the speakers choose the white tape?",
+    "choices": [
+      "It stands out on the stage.",
+      "It leaves less glue on the floor.",
+      "It comes in longer strips.",
+      "It matches the chairs."
+    ],
+    "right": 0,
+    "why": "舞台上的黑膠帶不明顯，選白色是為了讓舞者在燈光暗時仍看得到定位標記。"
+  },
+  {
+    "id": "ms05",
+    "mode": "L",
+    "part": 4,
+    "skill": "判斷取用資格",
+    "material": "A notice for passengers in the station lounge. The charging sockets along the window are available to everyone. The lockers beneath them are reserved for travelers with an overnight ticket. Please show that ticket at the lounge desk to collect a locker key.",
+    "prompt": "What does a passenger need in order to use a locker?",
+    "choices": [
+      "A reservation for a window seat.",
+      "A receipt for charging a device.",
+      "A key from the train conductor.",
+      "A ticket for overnight travel."
+    ],
+    "right": 3,
+    "why": "窗邊的插座人人可用，但下方置物櫃保留給持夜車票的旅客，須憑票領取鑰匙。"
+  },
+  {
+    "id": "ms06",
+    "mode": "L",
+    "part": 4,
+    "skill": "掌握來電目的",
+    "material": "Hello, this is Maya at Brookside Florist. The glass bowls for your centerpieces arrived intact. Before we fill them, could you tell me whether the tables are round or rectangular? That will help us decide how to arrange the stems.",
+    "prompt": "What does Maya want to find out?",
+    "choices": [
+      "How many bowls were broken.",
+      "What shape the tables are.",
+      "When the glassware will arrive.",
+      "Who will deliver the flowers."
+    ],
+    "right": 1,
+    "why": "Maya 已收到完好的玻璃碗，來電是要確認桌形，以便安排花材。"
+  },
+  {
+    "id": "ms07",
+    "mode": "R",
+    "part": 5,
+    "skill": "詞性判斷",
+    "material": "",
+    "prompt": "The committee questioned the _____ of the old attendance figures after two registers went missing.",
+    "choices": [
+      "reliable",
+      "reliably",
+      "rely",
+      "reliability"
+    ],
+    "right": 3,
+    "why": "the 與 of 之間需要名詞，reliability 指出席數據的可靠性。"
+  },
+  {
+    "id": "ms08",
+    "mode": "R",
+    "part": 5,
+    "skill": "辨認讓步連接詞",
+    "material": "",
+    "prompt": "_____ the orchard produced fewer apples this year, the shop was able to fill every order.",
+    "choices": [
+      "Despite",
+      "Although",
+      "During",
+      "Unless"
+    ],
+    "right": 1,
+    "why": "空格後是完整子句。「產量降低」與「仍能完成所有訂單」形成讓步關係，選 Although。"
+  },
+  {
+    "id": "ms09",
+    "mode": "R",
+    "part": 6,
+    "skill": "根據前後文補句",
+    "material": "Our lending library used to send reminder emails without naming the borrowed items. Some members returned the wrong tools. _____. Since that change, the number of mix-ups has fallen.",
+    "prompt": "Which sentence best fills the gap?",
+    "choices": [
+      "We have extended the loan period for every member.",
+      "The library buys its tools from local shops.",
+      "We now include the tool name and serial number in each reminder.",
+      "The workshop has moved to a larger building."
+    ],
+    "right": 2,
+    "why": "問題出在提醒信無法辨認工具。在每封信加入工具名稱及序號能直接減少還錯工具的情況。"
+  },
+  {
+    "id": "ms10",
+    "mode": "R",
+    "part": 6,
+    "skill": "選擇符合情境的動詞",
+    "material": "Please keep your coat-check ticket until you leave the hall. At the counter, hand it to the attendant so that you can _____ your coat. Lost tickets must be reported to the supervisor.",
+    "prompt": "Which verb best fills the gap?",
+    "choices": [
+      "retrieve",
+      "donate",
+      "alter",
+      "advertise"
+    ],
+    "right": 0,
+    "why": "離場時把寄物票交給服務人員是為了 retrieve（領回）自己的外套。"
+  },
+  {
+    "id": "ms11",
+    "mode": "R",
+    "part": 7,
+    "skill": "辨識服務天數",
+    "material": "Shoe repair notice • Express service covers heel replacements only. Customers who drop shoes off before noon on a weekday can collect them after four that day. Shoes dropped off later are ready after four the next weekday. The shop is closed on weekends.",
+    "prompt": "A customer leaves shoes for express heel replacement at 1 p.m. on Friday. When can the shoes first be collected?",
+    "choices": [
+      "After four on Friday.",
+      "At noon on Saturday.",
+      "At opening time on Monday.",
+      "After four on Monday."
+    ],
+    "right": 3,
+    "why": "週五下午一點已過當日快修的收件時間。下一個工作日是週一，下午四點後可取件。"
+  },
+  {
+    "id": "ms12",
+    "mode": "R",
+    "part": 7,
+    "skill": "跨文件核對",
+    "material": "Rehearsal studio rates • Studio One costs $18 per hour and has no piano. Studio Two costs $25 per hour and includes an upright piano. A $5 booking fee applies once per reservation.\nBand's email • We need a studio with a piano for two consecutive hours. Please reserve it under a single booking.",
+    "prompt": "What is the total cost of the band's booking?",
+    "choices": [
+      "$41.",
+      "$50.",
+      "$55.",
+      "$60."
+    ],
+    "right": 2,
+    "why": "樂團需要鋼琴，因此要選第二間。兩小時租金為 2 × 25 元，每筆預約加收一次 5 元，合計 55 元。"
+  },
+  {
+    "id": "mt01",
+    "mode": "L",
+    "part": 2,
+    "skill": "辨認交通方式",
+    "material": "How did the survey team reach the island yesterday?",
+    "prompt": "Choose the best response.",
+    "choices": [
+      "On the first ferry from the mainland.",
+      "Just before the tide came in.",
+      "The island has a new pier."
+    ],
+    "right": 0,
+    "why": "How 詢問交通方式。on the first ferry 表示搭第一班渡輪。"
+  },
+  {
+    "id": "mt02",
+    "mode": "L",
+    "part": 2,
+    "skill": "間接回應",
+    "material": "Should we use this group photo on the front page of the staff newsletter?",
+    "prompt": "Choose the best response.",
+    "choices": [
+      "The last issue came out on Monday.",
+      "I'll be on the front desk tomorrow.",
+      "Two people in it haven't given us permission to publish it."
+    ],
+    "right": 2,
+    "why": "照片中有兩人尚未同意刊登，暗示這張照片目前不適合用在頭版。"
+  },
+  {
+    "id": "mt03",
+    "mode": "L",
+    "part": 3,
+    "skill": "聽出維修範圍",
+    "material": "The vending machine took my coins, but no drink came out. Is the whole machine out of order?||The water button works. It's just the juice dispenser that's jammed. I'll put a note over that button until the technician gets here.",
+    "prompt": "What will the second speaker do?",
+    "choices": [
+      "Switch off the whole machine.",
+      "Cover the juice button with a notice.",
+      "Remove all the water bottles.",
+      "Give the technician some coins."
+    ],
+    "right": 1,
+    "why": "只有果汁出料口卡住。說話者打算用告示蓋住果汁按鈕，飲水功能仍可使用。"
+  },
+  {
+    "id": "mt04",
+    "mode": "L",
+    "part": 3,
+    "skill": "辨認挑選依據",
+    "material": "Both picnic tables are the same length. Why did you order the heavier model?||It has feet we can adjust separately. The ground in the courtyard slopes, and we need the table to sit level.||That makes sense.",
+    "prompt": "Which feature influenced the choice of table?",
+    "choices": [
+      "A shorter top.",
+      "A lower price.",
+      "A folding frame.",
+      "Individually adjustable feet."
+    ],
+    "right": 3,
+    "why": "決定因素是各桌腳可獨立調節，能讓桌面在傾斜的庭院地面上保持水平。"
+  },
+  {
+    "id": "mt05",
+    "mode": "L",
+    "part": 4,
+    "skill": "時間變更",
+    "material": "This is a reminder for the interpreters working at the trade forum. Your briefing was originally listed for Friday at noon. We have moved it forward to Thursday. The hour and the room are unchanged. Friday morning's equipment test will go ahead as announced.",
+    "prompt": "When should the interpreters attend the briefing?",
+    "choices": [
+      "Thursday at noon.",
+      "Friday morning.",
+      "Thursday morning.",
+      "Friday at noon."
+    ],
+    "right": 0,
+    "why": "briefing 從週五提前到週四，鐘點仍是中午。週五上午照常舉辦的是設備測試。"
+  },
+  {
+    "id": "mt06",
+    "mode": "L",
+    "part": 4,
+    "skill": "區分公告中的處理方式",
+    "material": "A message for customers with reserved seed packets. We have put orders containing only seeds in the boxes beside the shop door. If your order also includes a watering can, please collect the whole order at the indoor counter. Your name will be on the bag.",
+    "prompt": "Where should a customer collect an order containing seeds and a watering can?",
+    "choices": [
+      "At the garden gate.",
+      "Beside the shop door.",
+      "At the indoor counter.",
+      "From the delivery driver."
+    ],
+    "right": 2,
+    "why": "同時含種子和澆水壺的整筆訂單要到室內櫃檯取貨。門邊箱子只放純種子訂單。"
+  },
+  {
+    "id": "mt07",
+    "mode": "R",
+    "part": 5,
+    "skill": "辨認關係代名詞",
+    "material": "",
+    "prompt": "The engineer _____ design won the energy award will speak at the annual dinner.",
+    "choices": [
+      "whom",
+      "which",
+      "who",
+      "whose"
+    ],
+    "right": 3,
+    "why": "design 與先行詞 engineer 有所有關係，whose design 表示「這位工程師的設計」。"
+  },
+  {
+    "id": "mt08",
+    "mode": "R",
+    "part": 5,
+    "skill": "詞性判斷",
+    "material": "",
+    "prompt": "The outdoor display must be _____ anchored before the gates open.",
+    "choices": [
+      "security",
+      "securely",
+      "secure",
+      "securing"
+    ],
+    "right": 1,
+    "why": "空格修飾 anchored，表示「牢固地固定」，因此使用副詞 securely。"
+  },
+  {
+    "id": "mt09",
+    "mode": "R",
+    "part": 6,
+    "skill": "根據時間線選擇動詞",
+    "material": "Last year the orchestra borrowed music stands for every rehearsal. This season it owns a complete set. A donation from a former player _____ the purchase possible last autumn.",
+    "prompt": "Which word best fills the gap?",
+    "choices": [
+      "makes",
+      "will make",
+      "made",
+      "is making"
+    ],
+    "right": 2,
+    "why": "last autumn 把購買的時間定在過去，因此用 made。make something possible 表示使某事成為可能。"
+  },
+  {
+    "id": "mt10",
+    "mode": "R",
+    "part": 6,
+    "skill": "理解通知中的替代安排",
+    "material": "The main reading room will be closed while the carpet is replaced. _____. Staff can bring requested books to that temporary space throughout the day.",
+    "prompt": "Which sentence best fills the gap?",
+    "choices": [
+      "The ground-floor seminar room will serve as a reading area.",
+      "Visitors borrowed more books last summer.",
+      "We have ordered a darker carpet this time.",
+      "The library's lending rules are available online."
+    ],
+    "right": 0,
+    "why": "後句的 that temporary space 指讀者可使用的替代空間，因此選暫用一樓研討室當閱覽區。"
+  },
+  {
+    "id": "mt11",
+    "mode": "R",
+    "part": 7,
+    "skill": "辨認優惠適用條件",
+    "material": "Bicycle shop offer • A basic tune-up is free within 60 days of buying a new bicycle from us. Bring the sales receipt. Replacement parts are charged separately, even during the offer period. Used bicycles do not qualify.",
+    "prompt": "What must a customer pay for when getting a qualifying free tune-up?",
+    "choices": [
+      "The mechanic's time for the basic tune-up.",
+      "A new copy of the sales receipt.",
+      "Registration for the offer.",
+      "Any replacement parts used."
+    ],
+    "right": 3,
+    "why": "符合條件的是基本保養免費，但實際使用的替換零件仍另外收費。"
+  },
+  {
+    "id": "mt12",
+    "mode": "R",
+    "part": 7,
+    "skill": "跨文件核對",
+    "material": "Mobile library timetable • At Elm Square the van stops from 9:00 to 9:30. At Pier Street it stops from 10:00 to 10:30. At Hill Park it stops from 11:00 to 11:30.\nReader's message • I'll finish my shift at 10:15. It takes me twenty minutes to cycle from work to any of the three stops. I can wait for the van if I get there early.",
+    "prompt": "At which stop can the reader meet the van after work?",
+    "choices": [
+      "Elm Square only.",
+      "Pier Street only.",
+      "Hill Park only.",
+      "Both Pier Street and Hill Park."
+    ],
+    "right": 2,
+    "why": "讀者下班後最快 10:35 抵達。Elm Square 和 Pier Street 的停靠時段都已結束，仍可到 Hill Park 等候 11:00 的車。"
   }
 ];
