@@ -1898,5 +1898,385 @@ const mockQuestions = [
     ],
     "right": 1,
     "why": "Iris 最早 9:30 到、最晚 15:00 離開。早班開始時她還沒到，下午班結束時她已離開，只有 10:00 到 14:00 的班次能全程值勤。"
+  },
+  {
+    "id": "mk01",
+    "mode": "L",
+    "part": 2,
+    "skill": "確認負責部門",
+    "material": "Which department keeps the spare uniforms?",
+    "prompt": "Choose the best response.",
+    "choices": [
+      "They come in three sizes.",
+      "The laundry team has them.",
+      "A uniform fits quite well."
+    ],
+    "right": 1,
+    "why": "Which department 問負責單位。the laundry team 指保管備用制服的洗衣組。"
+  },
+  {
+    "id": "mk02",
+    "mode": "L",
+    "part": 2,
+    "skill": "辨認間接建議",
+    "material": "Should we open a second checkout counter?",
+    "prompt": "Choose the best response.",
+    "choices": [
+      "I checked the figures twice.",
+      "The receipt is in the bag.",
+      "The line already reaches the entrance."
+    ],
+    "right": 2,
+    "why": "排隊人龍已經延伸到入口，暗示客人很多，值得再開一個收銀櫃檯。"
+  },
+  {
+    "id": "mk03",
+    "mode": "L",
+    "part": 3,
+    "skill": "辨認訂單差異",
+    "material": "I thought these notebooks were going to have our logo on the front.||They will. This plain one is just to show you the paper and the binding before we print the covers.",
+    "prompt": "Why does the notebook have a plain cover?",
+    "choices": [
+      "It is a sample for checking materials.",
+      "The customer canceled the logo.",
+      "It is meant for internal use only.",
+      "The logo will go on the back."
+    ],
+    "right": 0,
+    "why": "這本是讓客戶檢查紙質和裝訂的樣本；封面還沒付印，所以暫時沒有標誌。"
+  },
+  {
+    "id": "mk04",
+    "mode": "L",
+    "part": 3,
+    "skill": "找出設計限制",
+    "material": "Let’s hang the welcome sign over the registration desk.||The hall manager said we can’t attach anything to those walls. I’ll borrow a stand and put it next to the desk instead.",
+    "prompt": "Why will the speakers use a stand?",
+    "choices": [
+      "The sign is too short to hang.",
+      "The desk will be moved outside.",
+      "The manager needs the desk for a meeting.",
+      "The venue restricts what can be fixed to the walls."
+    ],
+    "right": 3,
+    "why": "場館經理禁止把物品固定在牆上，所以改借立架，放在報到桌旁。"
+  },
+  {
+    "id": "mk05",
+    "mode": "L",
+    "part": 4,
+    "skill": "依資格選擇通道",
+    "material": "Welcome to the design awards. If you have already collected your badge, use the doors facing the courtyard. Guests who still need a badge should enter through the lobby and give their names to the staff at the desk. Both routes lead to the same auditorium.",
+    "prompt": "Which entrance should guests use if they already have badges?",
+    "choices": [
+      "The lobby entrance.",
+      "The doors facing the courtyard.",
+      "The door behind the staff desk.",
+      "The performers’ entrance."
+    ],
+    "right": 1,
+    "why": "已領識別證的人走面向中庭的門；還要領證的人才從大廳進入。"
+  },
+  {
+    "id": "mk06",
+    "mode": "L",
+    "part": 4,
+    "skill": "辨認數字所指對象",
+    "material": "A reminder for workshop leaders. We have rented twenty display boards for the open day. Four are reserved for the entrance map and event schedule. The rest are available for student projects. Please put your name on the board you plan to use.",
+    "prompt": "How many boards are available for student projects?",
+    "choices": [
+      "Four.",
+      "Twelve.",
+      "Sixteen.",
+      "Twenty."
+    ],
+    "right": 2,
+    "why": "總共租了 20 塊展示板，其中 4 塊留給入口地圖與活動時程，所以學生作品可用 16 塊。"
+  },
+  {
+    "id": "mk07",
+    "mode": "R",
+    "part": 5,
+    "skill": "動詞後的受詞補語",
+    "material": "",
+    "prompt": "The revised schedule allows every instructor _____ a short break between classes.",
+    "choices": [
+      "to take",
+      "takes",
+      "taken",
+      "taking"
+    ],
+    "right": 0,
+    "why": "allow someone to do something 表示「讓某人能做某事」，因此用 to take。"
+  },
+  {
+    "id": "mk08",
+    "mode": "R",
+    "part": 5,
+    "skill": "判斷名詞單複數",
+    "material": "",
+    "prompt": "The panel will review several _____ for the unused courtyard.",
+    "choices": [
+      "propose",
+      "proposed",
+      "proposing",
+      "proposals"
+    ],
+    "right": 3,
+    "why": "several 後面接複數可數名詞。proposals 指多項提案，其他選項都是動詞形式。"
+  },
+  {
+    "id": "mk09",
+    "mode": "R",
+    "part": 6,
+    "skill": "從例子推回規則",
+    "material": "In the new staff directory, you can search by skill as well as by name. _____. This is useful when you know what help you need but do not know whom to ask.",
+    "prompt": "Which sentence best fills the gap?",
+    "choices": [
+      "The old directory had a green cover.",
+      "For example, entering “bookkeeping” lists colleagues with accounting experience.",
+      "All staff receive the same holiday allowance.",
+      "The search page is closed on public holidays."
+    ],
+    "right": 1,
+    "why": "前句介紹可以按技能搜尋，後句說即使不知道要找誰也能求助。以 bookkeeping 找到有會計經驗的同事，正好示範這個功能。"
+  },
+  {
+    "id": "mk10",
+    "mode": "R",
+    "part": 6,
+    "skill": "選擇符合語境的動詞",
+    "material": "Thank you for agreeing to read our proposal. The attached version contains information we have not announced. Please do not _____ it to anyone outside the review panel. We will send you a public version next week.",
+    "prompt": "Which word best fills the gap?",
+    "choices": [
+      "repair",
+      "weigh",
+      "forward",
+      "assemble"
+    ],
+    "right": 2,
+    "why": "附件含有尚未公布的資訊。forward it to anyone 指把檔案轉寄給別人，符合限制傳閱的語境。"
+  },
+  {
+    "id": "mk11",
+    "mode": "R",
+    "part": 7,
+    "skill": "區分延期與換場",
+    "material": "Outdoor cinema notice • In light rain, screenings continue in the covered pavilion at the scheduled time. If high winds make the pavilion unsafe, we postpone the screening and email ticket holders a new date. Tickets remain valid for that date.",
+    "prompt": "What happens if there is light rain but no high wind?",
+    "choices": [
+      "The film is shown on time in the pavilion.",
+      "Ticket holders must choose a new date.",
+      "The showing moves to the following day.",
+      "Tickets are refunded automatically."
+    ],
+    "right": 0,
+    "why": "小雨時只改到有遮蔽的涼亭，仍依原定時間放映。只有強風吹到涼亭不安全時，才會延期。"
+  },
+  {
+    "id": "mk12",
+    "mode": "R",
+    "part": 7,
+    "skill": "整合價目與優惠時段",
+    "material": "Copy center rates • Binding costs $4 per booklet. Jobs collected after 4 p.m. receive a $6 discount on the total binding charge if the order contains at least ten booklets.\nCollection slip • Twelve booklets, binding only. Pickup at 4:30 p.m.",
+    "prompt": "How much is due for this order?",
+    "choices": [
+      "$48.",
+      "$54.",
+      "$66.",
+      "$42."
+    ],
+    "right": 3,
+    "why": "12 本的裝訂費是 12 × 4 = 48 元。數量達十本且下午四點後取件，整單減 6 元，應付 42 元。"
+  },
+  {
+    "id": "ml01",
+    "mode": "L",
+    "part": 2,
+    "skill": "確認建議的日期",
+    "material": "Would Friday morning work for the equipment inspection?",
+    "prompt": "Choose the best response.",
+    "choices": [
+      "It works on batteries.",
+      "The equipment is brand new.",
+      "The workshop is empty then, so yes."
+    ],
+    "right": 2,
+    "why": "Would ... work? 在這裡是詢問時間是否合適。對方說那時工作間沒人使用，表示可以安排檢查。"
+  },
+  {
+    "id": "ml02",
+    "mode": "L",
+    "part": 2,
+    "skill": "判斷數量需求",
+    "material": "Do we need to order more visitor wristbands?",
+    "prompt": "Choose the best response.",
+    "choices": [
+      "There’s an unopened box under my desk.",
+      "The visitors wore blue shirts.",
+      "The band plays at seven."
+    ],
+    "right": 0,
+    "why": "詢問是否需要補訂時，指出桌下還有一盒未開封的手環，是提供庫存資訊讓對方判斷。"
+  },
+  {
+    "id": "ml03",
+    "mode": "L",
+    "part": 3,
+    "skill": "理解電話轉接安排",
+    "material": "I have a caller asking about the rent on an empty shop. Should I put her through to repairs?||Send her to leasing. Repairs only handles problems reported by our current tenants.",
+    "prompt": "Which team should receive the call?",
+    "choices": [
+      "Repairs.",
+      "Leasing.",
+      "Payroll.",
+      "Security."
+    ],
+    "right": 1,
+    "why": "來電者打聽空店面的租金，應找租賃部門 leasing。維修部門只處理現有房客通報的問題。"
+  },
+  {
+    "id": "ml04",
+    "mode": "L",
+    "part": 3,
+    "skill": "判讀先決條件",
+    "material": "Can I start packing these donated books for the school?||Please wait until I’ve counted them. The school needs the exact number for its records, and it’s easier to count them on the shelves.",
+    "prompt": "What must happen before the books are packed?",
+    "choices": [
+      "The shelves must be moved.",
+      "The school must send more boxes.",
+      "The book titles must be translated.",
+      "Someone must determine the total number of books."
+    ],
+    "right": 3,
+    "why": "wait until I’ve counted them 表示要先清點再裝箱；學校需要確切數量做紀錄。"
+  },
+  {
+    "id": "ml05",
+    "mode": "L",
+    "part": 4,
+    "skill": "從廣播找出服務對象",
+    "material": "Attention, passengers. A coach will leave from bay eight for Lakeview in ten minutes. It replaces the canceled train and will accept tickets for that train. Passengers traveling beyond Lakeview should speak to the agent by the timetable for onward travel arrangements.",
+    "prompt": "Who should speak to the agent?",
+    "choices": [
+      "Everyone boarding at bay eight.",
+      "Passengers whose final stop is past Lakeview.",
+      "Only people buying new train tickets.",
+      "Passengers ending their journey at Lakeview."
+    ],
+    "right": 1,
+    "why": "beyond Lakeview 指目的地還在 Lakeview 更遠處。這些旅客要找服務人員安排後續行程。"
+  },
+  {
+    "id": "ml06",
+    "mode": "L",
+    "part": 4,
+    "skill": "辨認試用服務的下一步",
+    "material": "Thanks for borrowing our demonstration coffee grinder. We have included a prepaid return label in the box. At the end of the trial, put the grinder back in its packaging, attach the label, and leave it with the courier at your regular afternoon pickup.",
+    "prompt": "What does the company provide for returning the grinder?",
+    "choices": [
+      "A new grinder.",
+      "A special morning pickup.",
+      "A label with postage already paid.",
+      "A refund for buying packaging."
+    ],
+    "right": 2,
+    "why": "prepaid return label 指郵資已付的退貨標籤。客戶用原包裝裝好後，交給平日下午來收件的快遞員即可。"
+  },
+  {
+    "id": "ml07",
+    "mode": "R",
+    "part": 5,
+    "skill": "辨別修飾對象",
+    "material": "",
+    "prompt": "The museum hired a guide who speaks both languages _____.",
+    "choices": [
+      "fluent",
+      "fluency",
+      "fluencies",
+      "fluently"
+    ],
+    "right": 3,
+    "why": "空格修飾動詞 speaks，應用副詞 fluently，表示能流利使用兩種語言。"
+  },
+  {
+    "id": "ml08",
+    "mode": "R",
+    "part": 5,
+    "skill": "現在完成式的被動語態",
+    "material": "",
+    "prompt": "Since January, three neighborhood shops have _____ into shared studios.",
+    "choices": [
+      "been converted",
+      "converting",
+      "convert",
+      "conversion"
+    ],
+    "right": 0,
+    "why": "店面是被改建的對象。have been converted into 表示從一月以來已有三間店面被改成共用工作室。"
+  },
+  {
+    "id": "ml09",
+    "mode": "R",
+    "part": 6,
+    "skill": "推論委婉提醒",
+    "material": "Dear speakers, your session includes ten minutes for questions. _____. If your slides take up the entire session, the audience will have no chance to ask about your work.",
+    "prompt": "Which sentence best fills the gap?",
+    "choices": [
+      "Our guests have already left the building.",
+      "Please allow for those ten minutes when planning your talk.",
+      "The projector comes with a spare cable.",
+      "The audience will choose the venue."
+    ],
+    "right": 1,
+    "why": "後句提醒投影片講太久就沒有提問時間，因此前一句要請講者規劃內容時預留十分鐘。"
+  },
+  {
+    "id": "ml10",
+    "mode": "R",
+    "part": 6,
+    "skill": "由時間線選擇時態",
+    "material": "We tested our new return kiosk at one store last month. During that trial, customers _____ nearly 300 items without assistance. We now plan to install kiosks at two more stores.",
+    "prompt": "Which word best fills the gap?",
+    "choices": [
+      "returning",
+      "will return",
+      "returned",
+      "to return"
+    ],
+    "right": 2,
+    "why": "last month 說明試辦已結束。During that trial 描述試辦期間發生的事，應用過去式 returned。"
+  },
+  {
+    "id": "ml11",
+    "mode": "R",
+    "part": 7,
+    "skill": "解讀交換活動規則",
+    "material": "Plant swap rules • Bring one healthy plant in a pot and receive one swap token. Exchange a token for any plant on the swap tables. Pots on the display shelf are on loan from the garden club and are excluded from the swap.",
+    "prompt": "Which plant may a visitor take with a swap token?",
+    "choices": [
+      "Any plant on the swap tables.",
+      "Any plant on the garden club’s display shelf.",
+      "Only a plant of the same size as the one brought.",
+      "Only a plant supplied by the garden club."
+    ],
+    "right": 0,
+    "why": "代幣可換交換桌上的任一盆植物。展示架上的盆栽由園藝社出借，並未開放交換。"
+  },
+  {
+    "id": "ml12",
+    "mode": "R",
+    "part": 7,
+    "skill": "比對交通與報到時限",
+    "material": "Visitor instructions • Check in at reception no later than 9:40. Allow 15 minutes to walk from North Station to reception.\nTrain arrivals at North Station • 8:55, 9:20, 9:30, 9:50.",
+    "prompt": "Which is the latest listed train arrival that allows enough time to check in?",
+    "choices": [
+      "8:55.",
+      "9:30.",
+      "9:50.",
+      "9:20."
+    ],
+    "right": 3,
+    "why": "最晚 9:40 報到，要預留 15 分鐘步行，火車最晚須在 9:25 抵達。表列班次中，最後一班符合的是 9:20。"
   }
 ];
