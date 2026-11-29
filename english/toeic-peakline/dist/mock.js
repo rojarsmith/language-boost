@@ -158,7 +158,36 @@ const timedMock = (() => {
       (index < paper.length - 1 ? action('下一題', 'next') : '') + action('交卷', 'finish', index < paper.length - 1) + '</div></section>';
   }
 
-  function resultView(exam) {
+  function focusReview(exam, results) {
+    const recent = recentFirstAttempts(results, exam);
+    const rows = recent.flatMap(labels);
+    const stats = Object.entries(focusSkills).map(([type, skill]) => ({
+      type, name: skill.name, ...countFocus(rows, type)
+    })).sort((a, b) => b.wrong - a.wrong || b.blank - a.blank);
+    const mostWrong = stats[0].wrong;
+    const recommendation = mostWrong
+      ? '優先加練' + stats.filter(s => s.wrong === mostWrong).map(s => '「' + s.name + '」').join('、') + '，答錯 ' + mostWrong + ' 題。'
+      : stats.some(s => s.blank) ? '這幾卷在四項技巧中沒有答錯紀錄。可從未作答的技巧開始練習。'
+      : '這幾卷考到的技巧題都答對了，可自選技巧加練。';
+    return '<section class="panel resource"><h2>弱項加練</h2><p>採計 ' +
+      recent.map(r => r.form).join('、') + ' 卷的首次作答（最近 ' + recent.length + ' 份）。</p><p>' + recommendation + '</p>' +
+      stats.map(s => '<div class="focus-row"><div><strong>' + s.name + '</strong><div class="meta">' +
+        (s.total ? '共 ' + s.total + ' 題 · 答錯 ' + s.wrong + ' 題 · 未作答 ' + s.blank + ' 題' : '這幾卷未出題') +
+        '</div></div>' + btn('加練' + s.name + '（3 題）', 'start-' + s.type, 'action light') + '</div>').join('') + '</section>';
+  }
+
+  function focusOutcome(exam, rows) {
+    if (!exam.focusChecks?.length) return '';
+    const items = exam.focusChecks.map(({type}) => {
+      const counts = countFocus(rows, type);
+      return '<li>' + focusSkills[type].name + ' · ' + (counts.total
+        ? '答對 ' + counts.right + ' / ' + counts.total + ' 題'
+        : '本卷未出題，將在下一份新卷繼續追蹤') + '</li>';
+    });
+    return '<section class="panel resource"><h2>加練後的同技巧表現</h2><ul>' + items.join('') + '</ul></section>';
+  }
+
+  function resultView(exam, results) {
     const rows = labels(exam);
     const score = rows.filter(row => row.correct).length;
     const missing = rows.filter(row => row.choice === null).length;
@@ -177,7 +206,8 @@ const timedMock = (() => {
       ' 題</p><div class="result-number">' + score + ' <small>/ 12 題答對</small></div><p>聽力 ' + byMode('L') +
       ' / 6　 ·　閱讀 ' + byMode('R') + ' / 6</p><p class="meta">短模測只記錄原始答對題數。</p><div class="result-buttons">' +
       '<a class="action light" href="#home">查看今日訓練</a><a class="action light" href="#review">開啟錯題本</a>' +
-      action('返回模測清單', 'list', true) + '</div></section><section class="panel resource"><h2>逐題檢討</h2>' + details + '</section>';
+      action('返回模測清單', 'list', true) + '</div></section>' + focusOutcome(exam, rows) + focusReview(exam, results) +
+      '<section class="panel resource"><h2>逐題檢討</h2>' + details + '</section>';
   }
 
   function page() {
@@ -192,7 +222,7 @@ const timedMock = (() => {
       return questionView(record.active);
     }
     const result = record.results.find(r => r.id === selectedResult);
-    return result ? resultView(result) : landing(record);
+    return result ? resultView(result, record.results) : landing(record);
   }
 
   function matches(exam, element) {
@@ -231,6 +261,7 @@ const timedMock = (() => {
         if (exam) return false;
         const form = name.slice(6);
         record.active = {id: crypto.randomUUID(), form, started: now, deadline: now + duration,
+          focusChecks: pendingFocusChecks(state.history, record.results, form),
           index: 0, choices: Array(papers[form].length).fill(null)};
         selectedResult = null;
       } else if (!matches(exam, control)) return false;

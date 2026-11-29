@@ -22,7 +22,7 @@ const icons = {
 };
 function icon(name){return '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[name]+'</svg>'}
 document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
-const byId=new Map([...questions,...mockQuestions].map(q=>[q.id,q]));
+const byId=new Map([...questions,...mockQuestions,...focusQuestions].map(q=>[q.id,q]));
 const main=document.querySelector('#main'), dialog=document.querySelector('#quiz');
 const key='peakline-toeic-v1';
 const defaults=()=>({stage:0, history:[], review:{}, drafts:{}});
@@ -75,6 +75,7 @@ function dateLabel(){return new Intl.DateTimeFormat('zh-TW',{month:'long',day:'n
 function accuracy(rs){return rs.length?Math.round(100*rs.filter(r=>r.correct).length/rs.length)+'%':'—'}
 function streak(){const days=new Set(state.history.map(h=>h.day));let offset=days.has(day())?0:-1,count=0;while(days.has(day(offset--)))count++;return count}
 const trainingNames={diagnosis:'起點診斷',L:'聽力訓練',R:'閱讀訓練',review:'錯題複習',mix:'聽讀綜合練習'};
+for(const [type,skill] of Object.entries(focusSkills))trainingNames[type]=skill.name+'加練';
 function btn(label,act,cls='action'){return '<button class="'+cls+'" data-act="'+act+'">'+label+'</button>'}
 function heading(title){return '<div class="section-top"><h1>'+title+'</h1><span class="date">'+icon('calendar')+dateLabel()+'</span></div>'}
 function taskRow(type,title,meta,symbol,color,done){
@@ -158,6 +159,7 @@ window.addEventListener('storage',e=>{
 });
 window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0);main.focus({preventScroll:true})});
 function idsFor(type,fullStage=false){
+  if(Object.hasOwn(focusSkills,type))return focusQuestions.filter(q=>q.skill===focusSkills[type].name).map(q=>q.id);
   if(type==='diagnosis')return questions.filter(q=>q.id.startsWith('d')).map(q=>q.id);
   if(type==='review'){
     const all=reviewIds(),due=all.filter(id=>reviewQueue[id].due<=day());return (due.length?due:all).slice(0,6);
@@ -184,7 +186,7 @@ function start(type,fullStage=false){
   if(!ids.length){go('review');return}
   active=type;
   const draft=state.drafts[type];
-  if(!draft||(type!=='diagnosis'&&type!=='review'&&draft.stage!==state.stage)){
+  if(!draft||(!Object.hasOwn(focusSkills,type)&&type!=='diagnosis'&&type!=='review'&&draft.stage!==state.stage)){
     state.drafts[type]={stage:state.stage,ids,responses:[],index:0,intro:type==='L'||type==='R'};
     if(type==='review'){
       const draft=state.drafts[type];
@@ -204,7 +206,7 @@ function showQuestion(){
   const passage=q.material.replaceAll('||','\n');
   const context=listen?'<audio class="audio" controls preload="metadata" aria-label="英文題目錄音" src="audio/'+q.id+'.mp3"></audio>':passage?'<div class="passage" lang="en">'+passage+'</div>':'';
   modal(quizHeading(trainingNames[active],(s.index+1)+' / '+s.ids.length+' 題 · '+(listen?'聽力':'閱讀')+' Part '+q.part)+'<progress class="progress" aria-label="本組進度" value="'+s.index+'" max="'+s.ids.length+'"></progress>'+context+
-  '<h3 class="quiz-prompt">'+q.prompt+'</h3><div class="answer-grid">'+q.choices.map((c,i)=>'<button class="choice '+(r?(i===q.right?'correct':i===r.choice?'wrong':''):'')+'" data-act="answer-'+i+'" '+(r?'disabled':'')+'><span class="letter">'+String.fromCharCode(65+i)+'</span><span lang="en">'+c+'</span></button>').join('')+'</div>'+
+  '<h3 class="quiz-prompt">'+q.prompt+'</h3><div class="answer-grid">'+q.choices.map((c,i)=>'<button class="choice '+(r?(i===q.right?'correct':i===r.choice?'wrong':''):'')+'" data-act="answer-'+i+'" '+(r?'disabled':'')+'><span class="letter">'+String.fromCharCode(65+i)+'</span><span lang="en">'+(!r&&q.part===2&&q.id.startsWith('focus-')?'':c)+'</span></button>').join('')+'</div>'+
   (r?'<div class="feedback"><b>'+(r.correct?'答對了':'正解是 '+String.fromCharCode(65+q.right))+' · '+q.skill+'</b><p>'+q.why+'</p>'+(listen?'<details><summary>查看聽力原文</summary><p class="passage" lang="en">'+passage+'</p></details>':'')+btn(s.index===s.ids.length-1?'查看練習結果':'下一題','next')+'</div>':''));
   if(r)dialog.querySelector('.feedback .action').focus({preventScroll:true});
 }
@@ -218,12 +220,17 @@ function record(s){
     else delete state.review[r.id];
   }
   const entry={day:day(),type,stage:s.stage,responses:s.responses};
+  if(Object.hasOwn(focusSkills,type))entry.drillId=crypto.randomUUID();
   if(type==='diagnosis'&&!diagnosed()){
     const passedPair=(a,b)=>s.responses.find(r=>r.id===a)?.correct&&s.responses.find(r=>r.id===b)?.correct;
     state.stage=passedPair('d1','d2')?(passedPair('d3','d4')?(passedPair('d5','d6')?3:2):1):0;
   }
   state.history.push(entry);delete state.drafts[type];save();render();
   const num=s.responses.filter(r=>r.correct).length;
+  if(entry.drillId){
+    modal(quizHeading('加練完成',trainingNames[type])+'<div class="result-number">'+num+' <small>/ '+s.ids.length+' 題答對</small></div><p>下一份首次作答的試卷會顯示「'+focusSkills[type].name+'」的答對題數。'+(num<s.ids.length?'本組錯題已加入錯題本。':'')+'</p>'+btn('回到模測檢討','close'));
+    return;
+  }
   const summary=['L','R'].map(m=>{const group=s.responses.filter(r=>byId.get(r.id).mode===m);return group.length?(m==='L'?'聽力':'閱讀')+' '+accuracy(group):''}).filter(Boolean).join('　／　');
   const next=recommended(),label=trainingNames[next];
   const advice=type==='diagnosis'?'建議從「'+stageInfo[state.stage].title+'」開始。你可以在學習路線中調整起點。':next==='advance'?'本階段八題皆已答對，可以選擇下一階段。':next==='route'?'本階段已完成，接著用未見過的完整模考檢查時間分配。':'下一組建議練習「'+label+'」。';

@@ -1,0 +1,99 @@
+const assert = require('node:assert/strict');
+const {test} = require('node:test');
+const {resolve} = require('node:path');
+const {pathToFileURL} = require('node:url');
+const {chromium} = require(process.env.PLAYWRIGHT_PACKAGE || 'playwright');
+
+test('first-attempt window, four resumable drills, and verification on unseen papers', async () => {
+  const browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE});
+  try {
+    const page = await browser.newPage({viewport:{width:320,height:800}});
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    const url = process.env.PEAKLINE_URL || pathToFileURL(resolve(__dirname, '../dist/index.html')).href;
+    await page.goto(url + '#mock');
+    const mock = name => page.locator('[data-mock="'+name+'"]').click();
+    const act = name => page.locator('[data-act="'+name+'"]:visible').click();
+    const focusPanel = page.locator('section').filter({has:page.getByRole('heading',{name:'弱項加練',exact:true})});
+    const outcome = page.locator('section').filter({has:page.getByRole('heading',{name:'加練後的同技巧表現'})});
+    await page.evaluate(() => {
+      const attempts = ['A','B','G','A','C'].map((form,index) => {
+        const choices = mockQuestions.filter(q => q.id.startsWith('m'+form.toLowerCase())).map(q => {
+          if (index === 3) return null;
+          if (['ma02','mg06','mc12'].includes(q.id)) return (q.right+1)%q.choices.length;
+          if (q.id === 'mg02') return null;
+          return q.right;
+        });
+        return {form,id:'old-'+index,choices,started:index*10000,finished:index*10000+8000};
+      });
+      localStorage.setItem('peakline-timed-mock-v1',JSON.stringify({active:null,results:attempts.reverse()}));
+    });
+    await page.reload();
+    await mock('result-old-3');
+    assert.match(await focusPanel.innerText(), /A、B、G/);
+    assert.match(await focusPanel.locator('.focus-row').filter({hasText:'間接回應'}).innerText(), /答錯 1 題 · 未作答 1 題/);
+    await mock('list');
+    await mock('result-old-4');
+    assert.match(await focusPanel.innerText(), /B、G、C/);
+    assert.match(await focusPanel.innerText(), /優先加練「時間變更」、「跨文件核對」/);
+    assert.match(await focusPanel.locator('.focus-row').filter({hasText:'間接回應'}).innerText(), /答錯 0 題 · 未作答 1 題/);
+    const bank = await page.evaluate(() => focusQuestions);
+    assert.equal(bank.length,12);
+    assert.equal(new Set(bank.map(q => q.id)).size,12);
+    assert(await page.evaluate(() => Object.values(focusSkills).every(skill =>
+      skill.mockIds.every(id => mockQuestions.some(q => q.id === id))) &&
+      focusQuestions.every(q => ![...questions,...mockQuestions].some(old => old.id===q.id || old.material && old.material===q.material) && q.choices[q.right])));
+    for (const type of ['focus-time','focus-reply','focus-word','focus-docs']) {
+      await act('start-'+type);
+      const group = bank.filter(q => q.id.startsWith(type+'-'));
+      assert.equal(group.length,3);
+      for (const [i,q] of group.entries()) {
+        if (q.mode === 'L') await page.locator('#quiz audio').evaluate(async audio => {
+          await audio.play(); audio.pause(); if (!(audio.duration>0)) throw Error('Empty drill audio');
+        });
+        if (q.part === 2) assert.equal(await page.locator('#quiz .choice').first().innerText(),'A');
+        await act('answer-'+(i===0?(q.right+1)%q.choices.length:q.right));
+        assert.match(await page.locator('#quiz .feedback').innerText(),new RegExp(q.skill));
+        if (i===0 && type==='focus-time') {
+          await page.reload();
+          await mock('result-old-4');
+          await act('start-'+type);
+          assert.equal(await page.locator('#quiz .wrong').count(),1);
+          assert.equal(await page.evaluate(() => state.history.filter(h=>h.drillId).length),0);
+        }
+        await act('next');
+      }
+      assert.match(await page.locator('#quiz').innerText(),/2\s*\/ 3 題答對/);
+      await page.getByRole('button',{name:'回到模測檢討'}).click();
+    }
+    assert.equal(await page.evaluate(()=>Object.keys(state.review).filter(id=>id.startsWith('focus-')).length),4);
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    async function finish(form, answerLast = false) {
+      await mock('list');
+      await mock('start-'+form);
+      if (answerLast) {
+        for (let i=0; i<11; i++) await mock('next');
+        const right = await page.evaluate(form=>byId.get('m'+form.toLowerCase()+'12').right,form);
+        await page.getByRole('radio').nth(right).check();
+      }
+      page.once('dialog', d => d.accept());
+      await mock('finish');
+      await page.locator('#mock-result-title').waitFor();
+    }
+    await finish('A');
+    assert.equal(await outcome.count(),0);
+    await finish('D',true);
+    assert.match(await outcome.innerText(),/跨文件核對 · 答對 1 \/ 1 題/);
+    assert.match(await outcome.innerText(),/時間變更 · 本卷未出題/);
+    const dId = await page.evaluate(()=>JSON.parse(localStorage.getItem('peakline-timed-mock-v1')).results[0].id);
+    await finish('K');
+    assert.equal(await outcome.locator('li').count(),3);
+    assert.match(await outcome.innerText(),/時間變更 · 答對 0 \/ 1 題/);
+    await finish('H');
+    assert.equal(await outcome.count(),0);
+    await page.reload();
+    await mock('result-'+dId);
+    assert.equal(await outcome.locator('li').count(),4);
+    assert.deepEqual(errors,[]);
+  } finally { await browser.close(); }
+});

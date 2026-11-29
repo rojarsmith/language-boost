@@ -1,0 +1,47 @@
+// Only tag questions whose correct answer actually requires the skill.
+const focusSkills = {
+  'focus-time': {name: '時間變更', mockIds: ['mg06', 'mk11', 'mm05']},
+  'focus-reply': {name: '間接回應', mockIds: ['ma02', 'mc02', 'me02', 'mf02', 'mg02', 'mh02', 'mi02', 'mj02', 'mk02', 'ml02']},
+  'focus-word': {name: '詞性判斷', mockIds: ['ma08', 'me08', 'mf07', 'mg08', 'mi08', 'mj08', 'mk08', 'ml07', 'mn08']},
+  'focus-docs': {name: '跨文件核對', mockIds: ['ma12', 'mb12', 'mc12', 'md12', 'me12', 'mf12', 'mg12', 'mh12', 'mi12', 'mj12', 'mk12', 'ml12', 'mm12', 'mn12']}
+};
+
+function countFocus(rows, type) {
+  const counts = {right: 0, wrong: 0, blank: 0, total: 0};
+  for (const {q, choice, correct} of rows) {
+    if (!focusSkills[type].mockIds.includes(q.id)) continue;
+    counts.total++;
+    if (choice == null) counts.blank++;
+    else if (correct) counts.right++;
+    else counts.wrong++;
+  }
+  return counts;
+}
+
+// Results are stored newest first. Reconstruct the window as it was at submission.
+function recentFirstAttempts(results, selected) {
+  const firstByForm = new Map();
+  for (let i = results.length - 1; i >= 0; i--) {
+    const exam = results[i];
+    if (!firstByForm.has(exam.form)) firstByForm.set(exam.form, exam);
+    if (exam.id === selected.id) break;
+  }
+  return [...firstByForm.values()].slice(-3);
+}
+
+function pendingFocusChecks(history, results, form) {
+  if (results.some(exam => exam.form === form)) return [];
+  const measured = new Set();
+  for (const exam of results) {
+    for (const check of exam.focusChecks || []) {
+      if (focusSkills[check.type].mockIds.some(id => id.startsWith('m' + exam.form.toLowerCase()))) {
+        measured.add(check.drillId);
+      }
+    }
+  }
+  const latest = new Map();
+  for (const {type, drillId} of history) {
+    if (drillId && Object.hasOwn(focusSkills, type)) latest.set(type, {type, drillId});
+  }
+  return [...latest.values()].filter(check => !measured.has(check.drillId));
+}

@@ -12,4 +12,5 @@ dialog{width:min(600px,calc(100% - 28px));max-height:90vh;max-height:90dvh;borde
 .mock-options label { cursor:pointer; }
 .mock-options label:has(:checked) { border-color:var(--green); background:#edf4e8; }
 #mock-clock { font-variant-numeric:tabular-nums; }
+.focus-row { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding:12px 0; border-top:1px solid var(--line); }
 @media(max-width:650px) { nav a { flex-direction:column; gap:3px; } }
