@@ -22,10 +22,10 @@ test('timed papers, resume, deadlines and result history', async () => {
     const act = name => page.locator('[data-mock="' + name + '"]').click();
     const pick = index => page.getByRole('radio').nth(index).check();
     const bank = await page.evaluate(() => mockQuestions);
-    assert.equal(bank.length, 168);
-    assert.equal(new Set(bank.map(q => q.id)).size, 168);
+    assert.equal(bank.length, 192);
+    assert.equal(new Set(bank.map(q => q.id)).size, 192);
     assert(await page.evaluate(() => mockQuestions.every(q => !questions.some(practice => practice.id === q.id) && q.choices[q.right])));
-    for (const form of ['ma', 'mb', 'mc', 'md', 'me', 'mf', 'mg', 'mh', 'mi', 'mj', 'mk', 'ml', 'mm', 'mn']) {
+    for (const form of ['ma', 'mb', 'mc', 'md', 'me', 'mf', 'mg', 'mh', 'mi', 'mj', 'mk', 'ml', 'mm', 'mn', 'mo', 'mp']) {
       const questions = bank.filter(q => q.id.startsWith(form));
       assert.equal(questions.filter(q => q.mode === 'R').length, 6);
       assert.equal(questions.filter(q => q.mode === 'L').length, 6);
@@ -209,7 +209,8 @@ test('forms E and F play, resume, populate review and update daily training', ()
 test('forms G and H play, resume, populate review and update daily training', () => checkPaperPair('G','H','I'));
 test('forms I and J play, resume, populate review and update daily training', () => checkPaperPair('I','J','K'));
 test('forms K and L play, resume, populate review and update daily training', () => checkPaperPair('K','L','M'));
-test('forms M and N play, resume, populate review and update daily training', () => checkPaperPair('M','N','A'));
+test('forms M and N play, resume, populate review and update daily training', () => checkPaperPair('M','N','O'));
+test('forms O and P play, resume, populate review and update daily training', () => checkPaperPair('O','P','A'));
 
 test('old submissions, review intervals, repeat misses and adaptive drill sizes', async () => {
   const browser = await chromium.launch({executablePath: process.env.PLAYWRIGHT_EXECUTABLE});

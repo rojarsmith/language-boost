@@ -2658,5 +2658,385 @@ const mockQuestions = [
     ],
     "right": 3,
     "why": "架設與錄音合計需要連續 70 分鐘。三個時段分別為 45、90、60 分鐘，只有 10:00 到 11:30 足夠。"
+  },
+  {
+    "id": "mo01",
+    "mode": "L",
+    "part": 2,
+    "skill": "辨認文件位置",
+    "material": "Where should I file the signed leases?",
+    "prompt": "Choose the best response.",
+    "choices": [
+      "For another twelve months.",
+      "In the blue cabinet behind reception.",
+      "The landlord signed yesterday."
+    ],
+    "right": 1,
+    "why": "Where 詢問歸檔地點，只有接待處後方的藍色櫃子回答了位置。"
+  },
+  {
+    "id": "mo02",
+    "mode": "L",
+    "part": 2,
+    "skill": "間接回應",
+    "material": "Is the pottery wheel free for my demonstration this morning?",
+    "prompt": "Choose the best response.",
+    "choices": [
+      "The clay comes in ten-pound bags.",
+      "The wheel turns clockwise.",
+      "Rita's class has it until lunch."
+    ],
+    "right": 2,
+    "why": "Rita 的班級會用陶輪到午餐時間，暗示上午無法借用。"
+  },
+  {
+    "id": "mo03",
+    "mode": "L",
+    "part": 3,
+    "skill": "聽出尺寸限制",
+    "material": "Can we take the framed map through the front entrance?||I measured the doorway. The frame fits through it, but the corner beyond it is too tight to turn.||Let's use the straight corridor from the loading bay.",
+    "prompt": "Why will the speakers use the loading bay?",
+    "choices": [
+      "There is too little turning space near the front entrance.",
+      "The frame is taller than the front doorway.",
+      "The front entrance is locked.",
+      "The loading bay has a lift."
+    ],
+    "right": 0,
+    "why": "門框能通過，問題是進門後的轉角空間太小。卸貨區連接的是直走廊。"
+  },
+  {
+    "id": "mo04",
+    "mode": "L",
+    "part": 3,
+    "skill": "辨認決定依據",
+    "material": "I have two versions of the booklet cover. Do you prefer the glossy one?||It catches the light when people read outdoors. Let's use the matte finish.||All right. I'll tell the printer.",
+    "prompt": "Why does the second speaker prefer the matte cover?",
+    "choices": [
+      "It costs less to print.",
+      "It dries more quickly.",
+      "It has space for a larger title.",
+      "It produces less glare outdoors."
+    ],
+    "right": 3,
+    "why": "說話者指出亮面在戶外會反光，因此選擇霧面封面。"
+  },
+  {
+    "id": "mo05",
+    "mode": "L",
+    "part": 4,
+    "skill": "時間變更",
+    "material": "A message for the team fitting the new shelves. The truck was due at a quarter past ten. The driver now expects to reach the shop twenty minutes later than that. Please meet the truck when it arrives. The shop will open at eleven as usual.",
+    "prompt": "When should the team meet the truck?",
+    "choices": [
+      "At 10:15.",
+      "At 10:35.",
+      "At 10:55.",
+      "At 11:00."
+    ],
+    "right": 1,
+    "why": "原訂 10:15，司機預計晚 20 分鐘抵達，因此接車時間是 10:35。11:00 是商店開門時間。"
+  },
+  {
+    "id": "mo06",
+    "mode": "L",
+    "part": 4,
+    "skill": "依分類選擇處理方式",
+    "material": "This is a reminder for stallholders at the flower market. Leave empty wooden crates beside your stall for the growers to collect. Flatten any cardboard cartons and take those to the bin by the gate. Please keep the walkway clear.",
+    "prompt": "What should stallholders do with wooden crates?",
+    "choices": [
+      "Flatten them before closing.",
+      "Put them in the bin by the gate.",
+      "Leave them beside their stalls.",
+      "Return them to the market office."
+    ],
+    "right": 2,
+    "why": "種植者會到攤位旁收木箱。壓平後送到門邊回收桶的是紙箱。"
+  },
+  {
+    "id": "mo07",
+    "mode": "R",
+    "part": 5,
+    "skill": "辨認完成時態",
+    "material": "",
+    "prompt": "By the time the electrician arrived yesterday, the caretaker _____ the power to the damaged sign.",
+    "choices": [
+      "will disconnect",
+      "is disconnecting",
+      "had disconnected",
+      "disconnects"
+    ],
+    "right": 2,
+    "why": "切斷電源發生在昨天技師抵達之前，較早的過去動作用 had disconnected。"
+  },
+  {
+    "id": "mo08",
+    "mode": "R",
+    "part": 5,
+    "skill": "詞性判斷",
+    "material": "",
+    "prompt": "The tailor took a final _____ of the sleeve before cutting the cloth.",
+    "choices": [
+      "measurable",
+      "measurably",
+      "measured",
+      "measurement"
+    ],
+    "right": 3,
+    "why": "a final 後需要名詞，take a measurement of 表示測量某物的尺寸。"
+  },
+  {
+    "id": "mo09",
+    "mode": "R",
+    "part": 6,
+    "skill": "連結措施與原因",
+    "material": "We used to send every workshop participant a printed map. Many visitors told us they arrived by different routes. _____. The links in that message open walking, cycling, and driving directions.",
+    "prompt": "Which sentence best fills the gap?",
+    "choices": [
+      "We now email a choice of routes before each workshop.",
+      "We ordered thicker paper for future maps.",
+      "The main road was built in the last century.",
+      "Registration closes when all seats are filled."
+    ],
+    "right": 0,
+    "why": "後句的 that message 和 links 呼應改用電子郵件提供多條路線，也解決參加者來程不同的問題。"
+  },
+  {
+    "id": "mo10",
+    "mode": "R",
+    "part": 6,
+    "skill": "選擇合理的篇章連接詞",
+    "material": "Routine polishing can be done while the hall is open. Replacing a cracked floor tile, _____, requires us to close the affected area until the adhesive dries.",
+    "prompt": "Which expression best fills the gap?",
+    "choices": [
+      "for example",
+      "by contrast",
+      "as a result",
+      "in addition to"
+    ],
+    "right": 1,
+    "why": "兩句對照不同的施工條件，前者可照常開放，後者需要封閉區域，選 by contrast。"
+  },
+  {
+    "id": "mo11",
+    "mode": "R",
+    "part": 7,
+    "skill": "辨識取件授權條件",
+    "material": "Photo desk policy • To collect your own order, show the order code. Someone collecting it for you must present the code and a note signed by you. We accept a clear photo of the signed note on a phone.",
+    "prompt": "What must a neighbor bring to collect a customer's order?",
+    "choices": [
+      "The customer's phone and a receipt.",
+      "A printed note and two photographs.",
+      "Only the order code.",
+      "The order code and the customer's signed authorization."
+    ],
+    "right": 3,
+    "why": "代領者需出示訂單代碼及由顧客簽名的授權書，手機中的清晰照片也可。"
+  },
+  {
+    "id": "mo12",
+    "mode": "R",
+    "part": 7,
+    "skill": "跨文件核對",
+    "material": "Linen supplier's price list • Standard tablecloths rent for $6 each. Extra-long cloths rent for $9 each. Orders of ten cloths or more qualify for free delivery. Smaller orders carry an $8 delivery fee.\nBanquet team's order • Please deliver seven standard cloths and two extra-long ones for Friday's dinner.",
+    "prompt": "What is the total charge for the banquet team's order?",
+    "choices": [
+      "$60.",
+      "$62.",
+      "$68.",
+      "$76."
+    ],
+    "right": 2,
+    "why": "訂單有 7 條標準和 2 條加長桌布，租金為 7 × 6 加 2 × 9，共 60 元。合計 9 條未達免運門檻，加運費 8 元為 68 元。"
+  },
+  {
+    "id": "mp01",
+    "mode": "L",
+    "part": 2,
+    "skill": "確認交付方式",
+    "material": "How would you like us to send the revised floor plan?",
+    "prompt": "Choose the best response.",
+    "choices": [
+      "As a PDF attachment, please.",
+      "The second floor is closed.",
+      "I revised the plan on Monday."
+    ],
+    "right": 0,
+    "why": "How 詢問寄送方式，以 PDF 附件寄送直接回答了問題。"
+  },
+  {
+    "id": "mp02",
+    "mode": "L",
+    "part": 2,
+    "skill": "間接回應",
+    "material": "Should we print another hundred menus tonight?",
+    "prompt": "Choose the best response.",
+    "choices": [
+      "The soup changes every Monday.",
+      "There are two unopened cartons from yesterday's print run.",
+      "I had lunch at the new café."
+    ],
+    "right": 1,
+    "why": "對方指出昨天印的菜單還有兩箱未開，暗示可以先用現有庫存。"
+  },
+  {
+    "id": "mp03",
+    "mode": "L",
+    "part": 3,
+    "skill": "時間變更",
+    "material": "I put the safety walk on my calendar for Wednesday afternoon. Is that still right?||The inspector has to leave town on Wednesday morning, so we've brought it forward to Tuesday. The two o'clock start stays the same.||Thanks. I'll meet you at the main gate.",
+    "prompt": "When will the safety walk take place?",
+    "choices": [
+      "Wednesday at two.",
+      "Tuesday morning.",
+      "Tuesday at two.",
+      "Wednesday morning."
+    ],
+    "right": 2,
+    "why": "brought it forward to Tuesday 表示提前到週二，開始時間仍是下午兩點。"
+  },
+  {
+    "id": "mp04",
+    "mode": "L",
+    "part": 3,
+    "skill": "找出尚待確認的細節",
+    "material": "Your estimate lists the oak frame and the glass. Does it include hanging the mirror?||No, that depends on the wall. Could you send us a close-up of its surface?||I'll take one before the decorators arrive.",
+    "prompt": "What will the customer do next?",
+    "choices": [
+      "Buy a different mirror.",
+      "Ask for a wooden wall.",
+      "Install the frame.",
+      "Send a photograph of the wall."
+    ],
+    "right": 3,
+    "why": "報價尚未含安裝，店家要先看牆面。顧客最後答應拍近照。"
+  },
+  {
+    "id": "mp05",
+    "mode": "L",
+    "part": 4,
+    "skill": "掌握公告目的",
+    "material": "A note for stall assistants at today's book fair. Our receipt printer has run out of paper. Until the replacement roll arrives, use the numbered receipt pads under the counter. Give the top copy to the buyer and keep the second copy in the pad.",
+    "prompt": "Why is the announcement being made?",
+    "choices": [
+      "To explain a temporary way to issue receipts.",
+      "To announce a change in book prices.",
+      "To ask buyers to return their receipts.",
+      "To introduce a new numbering system."
+    ],
+    "right": 0,
+    "why": "收據機缺紙，廣播說明紙捲抵達前如何用手寫收據及如何分配兩聯。"
+  },
+  {
+    "id": "mp06",
+    "mode": "L",
+    "part": 4,
+    "skill": "辨認必備文件",
+    "material": "Thank you for calling the harbor permit office. To renew a permit online, upload a copy of your current insurance certificate. We can retrieve your original application ourselves, so there is no need to send it again. You will receive an email once the renewal is approved.",
+    "prompt": "Which document should a permit holder upload?",
+    "choices": [
+      "The approval email.",
+      "The original application.",
+      "A payment receipt.",
+      "A current insurance certificate."
+    ],
+    "right": 3,
+    "why": "續證時須上傳有效保險證明。原始申請書由辦公室自行調閱，核准信則在完成後寄出。"
+  },
+  {
+    "id": "mp07",
+    "mode": "R",
+    "part": 5,
+    "skill": "選擇關係副詞",
+    "material": "",
+    "prompt": "The depot has a covered area _____ drivers can inspect their vans before departure.",
+    "choices": [
+      "whose",
+      "where",
+      "which",
+      "what"
+    ],
+    "right": 1,
+    "why": "後面已有完整子句 drivers can inspect their vans，where 表示「在該區域」。"
+  },
+  {
+    "id": "mp08",
+    "mode": "R",
+    "part": 5,
+    "skill": "詞性判斷",
+    "material": "",
+    "prompt": "To protect the lenses, pack each projector _____ in its own padded case.",
+    "choices": [
+      "separate",
+      "separation",
+      "separately",
+      "separates"
+    ],
+    "right": 2,
+    "why": "空格修飾動作 pack，要用副詞 separately，表示每台投影機分開裝箱。"
+  },
+  {
+    "id": "mp09",
+    "mode": "R",
+    "part": 6,
+    "skill": "辨別用字與語境",
+    "material": "The new aprons will be available in four sizes. Before we place the bulk order, each team leader should _____ how many aprons of each size the team needs. Send the figures to Purchasing by Friday.",
+    "prompt": "Which verb best fills the gap?",
+    "choices": [
+      "polish",
+      "postpone",
+      "fasten",
+      "confirm"
+    ],
+    "right": 3,
+    "why": "採購需要各尺寸的確切數量，故請各組長確認數字，選 confirm。"
+  },
+  {
+    "id": "mp10",
+    "mode": "R",
+    "part": 6,
+    "skill": "推論後文所指物件",
+    "material": "Some artists ship their pieces to our gallery in reusable cases. _____. We attach those tags to the empty cases so we can return each one to the right artist after the exhibition.",
+    "prompt": "Which sentence best fills the gap?",
+    "choices": [
+      "We ask each artist to include two tags bearing their name.",
+      "We hang large pieces near the entrance.",
+      "We have extended weekend opening hours.",
+      "We photograph every piece before unpacking the next one."
+    ],
+    "right": 0,
+    "why": "those tags 需要先出現的標籤作指涉；寫上藝術家姓名才方便依標籤歸還箱子。"
+  },
+  {
+    "id": "mp11",
+    "mode": "R",
+    "part": 7,
+    "skill": "辨識報銷憑證",
+    "material": "Travel desk memo • To claim a taxi fare, attach an itemized receipt. If the driver cannot provide one, submit the trip record from the booking app instead. A bank statement alone is insufficient because it does not show the route.",
+    "prompt": "What may an employee submit when an itemized taxi receipt is unavailable?",
+    "choices": [
+      "A bank statement showing the payment.",
+      "The trip record from the booking app.",
+      "A copy of the driver's schedule.",
+      "A map of all local taxi routes."
+    ],
+    "right": 1,
+    "why": "備忘錄准許用叫車 App 的行程紀錄替代明細收據，銀行對帳單缺少路線資料。"
+  },
+  {
+    "id": "mp12",
+    "mode": "R",
+    "part": 7,
+    "skill": "跨文件核對",
+    "material": "Kiln booking chart • Kiln A holds pieces up to 30 cm tall and is free on Tuesday. Kiln B holds pieces up to 50 cm tall and is free on Friday. Kiln C holds pieces up to 45 cm tall and is free on Wednesday.\nArtist's message • My new vase is 42 cm tall. I can bring it any day this week, but it must be fired before Friday.",
+    "prompt": "Which kiln should the artist reserve?",
+    "choices": [
+      "Kiln A on Tuesday.",
+      "Kiln B on Friday.",
+      "Kiln C on Wednesday.",
+      "Either Kiln A or Kiln B."
+    ],
+    "right": 2,
+    "why": "花瓶高 42 公分且須在週五前燒製。A 的高度不足，B 的時段太晚，只有週三的 C 同時符合兩項要求。"
   }
 ];
