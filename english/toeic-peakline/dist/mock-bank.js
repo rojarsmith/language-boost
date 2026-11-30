@@ -4178,5 +4178,385 @@ const mockQuestions = [
     ],
     "right": 3,
     "why": "展示盤需要至少 80 公分內寬，還要能上鎖。Cedar 沒有鎖，Ash 寬度不夠，只有 Pine 同時符合。"
+  },
+  {
+    "id": "mw01",
+    "mode": "L",
+    "part": 2,
+    "skill": "確認預約長度",
+    "material": "How long is each appointment at the fitting clinic?",
+    "prompt": "Choose the best response.",
+    "choices": [
+      "Half an hour per customer.",
+      "On the second floor.",
+      "The jacket fits quite well."
+    ],
+    "right": 0,
+    "why": "How long 詢問每次預約的時長。half an hour per customer 表示每位顧客有三十分鐘。"
+  },
+  {
+    "id": "mw02",
+    "mode": "L",
+    "part": 2,
+    "skill": "間接回應",
+    "material": "Could you translate the warranty into Italian by tomorrow?",
+    "prompt": "Choose the best response.",
+    "choices": [
+      "It covers the first two years.",
+      "My working languages are English and Portuguese.",
+      "Tomorrow's shipment is from Milan."
+    ],
+    "right": 1,
+    "why": "對方說明自己使用的工作語言是英語及葡萄牙語，間接指出無法承接義大利文翻譯。"
+  },
+  {
+    "id": "mw03",
+    "mode": "L",
+    "part": 3,
+    "skill": "辨認更正原因",
+    "material": "The proof says the gallery is closed on Mondays. Can I send it to the printer?||Hold on. We open on Mondays during the summer, and this leaflet is for July.||Good catch. I'll change that line.",
+    "prompt": "Why does the leaflet need a correction?",
+    "choices": [
+      "The printer has changed its address.",
+      "The exhibition ends before July.",
+      "The gallery follows different hours in summer.",
+      "The gallery no longer prints leaflets."
+    ],
+    "right": 2,
+    "why": "傳單適用於七月，而藝廊夏季週一有開放，所以不能沿用週一公休的資訊。"
+  },
+  {
+    "id": "mw04",
+    "mode": "L",
+    "part": 3,
+    "skill": "時間變更",
+    "material": "The airport bus was going to pick us up at ten past eight. Is that still the plan?||The driver called. Roadworks will slow the trip, so she's moved the pickup twenty minutes earlier. Our flight time hasn't changed.||I'll pass the new pickup time on to everyone.",
+    "prompt": "When will the bus pick up the group?",
+    "choices": [
+      "At 7:30.",
+      "At 8:10.",
+      "At 8:30.",
+      "At 7:50."
+    ],
+    "right": 3,
+    "why": "ten past eight 是 8:10。出發時間提前二十分鐘，接車時間為 7:50。"
+  },
+  {
+    "id": "mw05",
+    "mode": "L",
+    "part": 4,
+    "skill": "分辨領取憑證",
+    "material": "Welcome to the craft fair. Your wristband lets you return to the exhibition hall all day. To collect a free sample from the soap stall, take the small green coupon from your program and hand it to the stall assistant. Please keep your wristband on.",
+    "prompt": "What should visitors give the assistant to receive a sample?",
+    "choices": [
+      "Their wristband.",
+      "The green coupon.",
+      "The entire program.",
+      "Their admission receipt."
+    ],
+    "right": 1,
+    "why": "兌換肥皂試用品要交出節目單裡的綠色兌換券。手環是再次入場時用的。"
+  },
+  {
+    "id": "mw06",
+    "mode": "L",
+    "part": 4,
+    "skill": "判斷留言中的下一步",
+    "material": "This is the office furniture workshop calling about your desk. The new drawer is ready. Before I send it out, could you measure the gap between the two metal rails inside the desk? I want to make sure the drawer will slide between them.",
+    "prompt": "What is the customer asked to measure?",
+    "choices": [
+      "The height of the desk.",
+      "The depth of the new drawer.",
+      "The distance between the rails.",
+      "The length of each handle."
+    ],
+    "right": 2,
+    "why": "來電者需要桌內兩條金屬滑軌之間的距離，才能確認抽屜放得進去。"
+  },
+  {
+    "id": "mw07",
+    "mode": "R",
+    "part": 5,
+    "skill": "辨認表示期限的介系詞",
+    "material": "",
+    "prompt": "To appear in the printed directory, all corrections must reach the editor _____ noon on Friday.",
+    "choices": [
+      "by",
+      "among",
+      "during",
+      "since"
+    ],
+    "right": 0,
+    "why": "by noon on Friday 表示最遲須在週五中午前送達，符合收件截止時間的語意。"
+  },
+  {
+    "id": "mw08",
+    "mode": "R",
+    "part": 5,
+    "skill": "詞性判斷",
+    "material": "",
+    "prompt": "The glass partitions provide enough _____ for staff to hold private conversations.",
+    "choices": [
+      "private",
+      "privately",
+      "privatize",
+      "privacy"
+    ],
+    "right": 3,
+    "why": "enough 後面需要名詞作 provide 的受詞。privacy 指能讓人私下交談的隱私空間。"
+  },
+  {
+    "id": "mw09",
+    "mode": "R",
+    "part": 6,
+    "skill": "理解通知中的先後步驟",
+    "material": "Your ceramics order is ready for collection. Please check the pieces for chips before signing the collection slip. _____. If you find damage, leave the slip unsigned and speak to the counter staff.",
+    "prompt": "Which sentence best fills the gap?",
+    "choices": [
+      "The shop window faces the main street.",
+      "Your signature confirms that you received the pieces in good condition.",
+      "Several potters use the same kiln.",
+      "You may choose a different glaze when ordering."
+    ],
+    "right": 1,
+    "why": "簽名表示確認陶器完好，這句說明為何要先檢查，也銜接下文發現破損時不要簽名的指示。"
+  },
+  {
+    "id": "mw10",
+    "mode": "R",
+    "part": 6,
+    "skill": "選擇符合語境的動詞",
+    "material": "The stationery cupboard is almost empty. A fresh supply of envelopes arrives tomorrow. Until then, please _____ the remaining envelopes for letters that must go out today.",
+    "prompt": "Which verb best fills the gap?",
+    "choices": [
+      "weigh",
+      "decorate",
+      "reserve",
+      "unpack"
+    ],
+    "right": 2,
+    "why": "新貨隔天才到，目前應把所剩信封保留給今天一定要寄的信，選 reserve。"
+  },
+  {
+    "id": "mw11",
+    "mode": "R",
+    "part": 7,
+    "skill": "依條件選擇申報方式",
+    "material": "Found property notice • We keep ordinary items for 30 days. To claim one, describe it and say where you lost it. For items bearing a serial number, you must also supply that number. Photographs are helpful but optional.",
+    "prompt": "What additional information is required to claim a missing camera that bears a serial number?",
+    "choices": [
+      "The date it was purchased.",
+      "A photograph of the camera.",
+      "The name of the manufacturer.",
+      "The camera's serial number."
+    ],
+    "right": 3,
+    "why": "除了一般物品所需的描述與遺失地點，有序號的物品還必須提供該序號。照片可自行決定是否附上。"
+  },
+  {
+    "id": "mw12",
+    "mode": "R",
+    "part": 7,
+    "skill": "跨文件核對",
+    "material": "Private ferry fare sheet • A boat for up to six passengers costs $48 per crossing. A boat for seven to twelve passengers costs $72 per crossing. Bicycles cost $4 each in addition to the boat fare. There is no charge for backpacks.\nBooking request • Eight walkers and two cyclists would like to cross together in one direction. Each cyclist is bringing one bicycle.",
+    "prompt": "What is the total fare for the requested crossing?",
+    "choices": [
+      "$80.",
+      "$72.",
+      "$56.",
+      "$88."
+    ],
+    "right": 0,
+    "why": "步行者與騎士合計十人，要選 72 元的船。兩輛自行車加收 2 × 4 元，單程共 80 元。"
+  },
+  {
+    "id": "mx01",
+    "mode": "L",
+    "part": 2,
+    "skill": "辨認指定路線",
+    "material": "Which staircase leads to the roof garden?",
+    "prompt": "Choose the best response.",
+    "choices": [
+      "The garden closes at sunset.",
+      "There are chairs on the roof.",
+      "The one beside the west elevator."
+    ],
+    "right": 2,
+    "why": "Which staircase 詢問應走哪座樓梯。西側電梯旁的那座樓梯回答了位置。"
+  },
+  {
+    "id": "mx02",
+    "mode": "L",
+    "part": 2,
+    "skill": "間接回應",
+    "material": "Are we allowed to put these notices on the lobby wall?",
+    "prompt": "Choose the best response.",
+    "choices": [
+      "The building manager took down the last ones we put there.",
+      "We printed them in large type.",
+      "The lobby has a marble floor."
+    ],
+    "right": 0,
+    "why": "上次貼在那裡的公告被管理員取下，暗示直接張貼很可能不被允許。"
+  },
+  {
+    "id": "mx03",
+    "mode": "L",
+    "part": 3,
+    "skill": "辨認服務範圍",
+    "material": "Does the fee for scanning these old letters include typing out the text?||It covers image files only. If you need a searchable transcript as well, I can send you a separate estimate.||Please do. Our researchers need to search for family names.",
+    "prompt": "What will the second speaker send?",
+    "choices": [
+      "The original letters.",
+      "A list of family names.",
+      "A receipt for the image files.",
+      "A price estimate for the transcript."
+    ],
+    "right": 3,
+    "why": "掃描費只含影像檔，第二位說話者答應另提供可搜尋逐字稿的報價。"
+  },
+  {
+    "id": "mx04",
+    "mode": "L",
+    "part": 3,
+    "skill": "理解替換零件的理由",
+    "material": "Is there a problem with the wheels on the display rack?||They roll smoothly, but there's no way to lock them. The rack moves every time someone lifts off a heavy sample.||I'll order wheels with brakes.",
+    "prompt": "Why will the speakers replace the wheels?",
+    "choices": [
+      "The wheels scratch the samples.",
+      "The rack needs to stay still during use.",
+      "The rack cannot pass through the door.",
+      "The wheels are difficult to turn."
+    ],
+    "right": 1,
+    "why": "現有輪子轉動順暢，卻無法鎖定；更換有煞車的輪子可固定展示架。"
+  },
+  {
+    "id": "mx05",
+    "mode": "L",
+    "part": 4,
+    "skill": "掌握登記時需提供的資料",
+    "material": "A reminder for exhibitors at the textile show. If you would like us to announce a demonstration over the loudspeaker, bring your booth number and the title of the demonstration to the information desk. We already have your contact details on file.",
+    "prompt": "Which two details should exhibitors bring to the desk?",
+    "choices": [
+      "Their phone number and company name.",
+      "The fabric price and the booth number.",
+      "Their booth number and the demonstration title.",
+      "The speaker's address and phone number."
+    ],
+    "right": 2,
+    "why": "服務台需要攤位編號與示範活動名稱。聯絡資料已經建檔。"
+  },
+  {
+    "id": "mx06",
+    "mode": "L",
+    "part": 4,
+    "skill": "時間變更",
+    "material": "A scheduling update for the spring lecture series. The lecture on urban gardens was listed for the second Thursday in April. At the speaker's request, it will take place one week later, on the third Thursday. The doors will open at six as originally planned.",
+    "prompt": "When will the lecture on urban gardens take place?",
+    "choices": [
+      "On the second Thursday in April.",
+      "On the third Thursday in April.",
+      "On the first Thursday in April.",
+      "On the third Friday in April."
+    ],
+    "right": 1,
+    "why": "講座由四月第二個星期四延後一週，改至第三個星期四。六點仍是開門時間。"
+  },
+  {
+    "id": "mx07",
+    "mode": "R",
+    "part": 5,
+    "skill": "詞性判斷",
+    "material": "",
+    "prompt": "The two versions of the brochure differ _____ in length, although they contain the same photographs.",
+    "choices": [
+      "considerable",
+      "consideration",
+      "consider",
+      "considerably"
+    ],
+    "right": 3,
+    "why": "空格修飾動詞 differ，要用副詞 considerably，表示長度相差很大。"
+  },
+  {
+    "id": "mx08",
+    "mode": "R",
+    "part": 5,
+    "skill": "辨認過去進行式",
+    "material": "",
+    "prompt": "When the courier rang the bell yesterday, the assistants _____ the last parcel and had to ask him to wait.",
+    "choices": [
+      "were still wrapping",
+      "have already wrapped",
+      "will have wrapped",
+      "are still wrapping"
+    ],
+    "right": 0,
+    "why": "快遞昨天按鈴時，包裝的動作仍在進行。複數主詞 the assistants 搭配 were still wrapping。"
+  },
+  {
+    "id": "mx09",
+    "mode": "R",
+    "part": 6,
+    "skill": "理解篇章中的因果關係",
+    "material": "Our outdoor noticeboard has no cover. The ink on ordinary paper runs as soon as it rains. _____, please put every notice in a waterproof sleeve before pinning it up.",
+    "prompt": "Which expression best fills the gap?",
+    "choices": [
+      "In the meantime",
+      "In comparison",
+      "For this reason",
+      "For instance"
+    ],
+    "right": 2,
+    "why": "前面說明雨水會讓墨水暈開，後面因此要求使用防水套，選 For this reason。"
+  },
+  {
+    "id": "mx10",
+    "mode": "R",
+    "part": 6,
+    "skill": "連結措施與指涉對象",
+    "material": "We want callers to reach the right repair team on their first try. _____. Callers who choose the option for large appliances now speak directly to a technician in that department.",
+    "prompt": "Which sentence best fills the gap?",
+    "choices": [
+      "Most technicians keep spare parts in their vans.",
+      "We added a menu to the phone line that lists the types of equipment we repair.",
+      "The service counter is opposite a bus stop.",
+      "We recently bought larger tools for our workshop."
+    ],
+    "right": 1,
+    "why": "後句的 option 指電話選單中的選項。依設備種類分流，可把來電直接轉給對應的維修人員。"
+  },
+  {
+    "id": "mx11",
+    "mode": "R",
+    "part": 7,
+    "skill": "辨識入場時段規則",
+    "material": "Harbor tower tickets • Tickets show a 30-minute entry window. Arrive at any time during that window. Once admitted, you may stay until closing. Late arrivals may enter only if space is available in a later window.",
+    "prompt": "A visitor enters during the time printed on her ticket. How long may she stay?",
+    "choices": [
+      "For ten minutes after admission.",
+      "Only until the entry window ends.",
+      "Until the next group arrives.",
+      "Until the tower closes."
+    ],
+    "right": 3,
+    "why": "三十分鐘限制的是入場時段。於時段內入場後，訪客可停留至關閉。"
+  },
+  {
+    "id": "mx12",
+    "mode": "R",
+    "part": 7,
+    "skill": "跨文件核對",
+    "material": "Cold storage directory • Bay A stays at 4 degrees Celsius and accepts loads up to 90 kg. Bay B stays at 4 degrees and accepts up to 150 kg. Bay C stays at minus 18 degrees and accepts up to 200 kg.\nDelivery note • The cheese pallet weighs 120 kg. Store it as one unit between 2 and 6 degrees Celsius. Do not freeze.",
+    "prompt": "Which bay can accept this delivery?",
+    "choices": [
+      "Bay B only.",
+      "Bay A only.",
+      "Bay C only.",
+      "Both Bays B and C."
+    ],
+    "right": 0,
+    "why": "整托盤重 120 公斤，必須存放在攝氏 2 至 6 度。A 的重量上限不足，C 的溫度過低，只有 B 同時符合。"
   }
 ];
