@@ -4,7 +4,7 @@ const {resolve} = require('node:path');
 const {pathToFileURL} = require('node:url');
 const {chromium} = require(process.env.PLAYWRIGHT_PACKAGE || 'playwright');
 
-test('papers O through X report all four practiced skills from their own scored questions', async () => {
+test('papers O through Z report all four practiced skills from their own scored questions', async () => {
   const browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE});
   try {
     const page = await browser.newPage();
@@ -28,7 +28,9 @@ test('papers O through X report all four practiced skills from their own scored 
       {form:'U', blank:'mu02', wrong:'mu05', missedSkills:['間接回應','時間變更']},
       {form:'V', blank:'mv08', wrong:'mv12', missedSkills:['詞性判斷','跨文件核對']},
       {form:'W', blank:'mw08', wrong:'mw04', missedSkills:['詞性判斷','時間變更']},
-      {form:'X', blank:'mx12', wrong:'mx02', missedSkills:['跨文件核對','間接回應']}
+      {form:'X', blank:'mx12', wrong:'mx02', missedSkills:['跨文件核對','間接回應']},
+      {form:'Y', blank:'my12', wrong:'my03', missedSkills:['跨文件核對','時間變更']},
+      {form:'Z', blank:'mz02', wrong:'mz08', missedSkills:['間接回應','詞性判斷']}
     ];
     for (const {form, blank, wrong, missedSkills} of scenarios) {
       for (const type of ['focus-time','focus-reply','focus-word','focus-docs']) {

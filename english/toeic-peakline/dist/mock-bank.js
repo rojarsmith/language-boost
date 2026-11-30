@@ -4558,5 +4558,385 @@ const mockQuestions = [
     ],
     "right": 0,
     "why": "整托盤重 120 公斤，必須存放在攝氏 2 至 6 度。A 的重量上限不足，C 的溫度過低，只有 B 同時符合。"
+  },
+  {
+    "id": "my01",
+    "mode": "L",
+    "part": 2,
+    "skill": "辨認指定部門",
+    "material": "Which department handles requests for a replacement staff badge?",
+    "prompt": "Choose the best response.",
+    "choices": [
+      "Only during office hours.",
+      "The security office downstairs.",
+      "I clipped mine to my jacket."
+    ],
+    "right": 1,
+    "why": "Which department 詢問負責單位。樓下的保全辦公室是三個選項中唯一的部門。"
+  },
+  {
+    "id": "my02",
+    "mode": "L",
+    "part": 2,
+    "skill": "間接回應",
+    "material": "Could you lend me your bicycle for the trip to the depot?",
+    "prompt": "Choose the best response.",
+    "choices": [
+      "The depot sells packing tape.",
+      "I usually take the canal path.",
+      "The repair shop still has it."
+    ],
+    "right": 2,
+    "why": "腳踏車還在維修店，對方藉由說明車子的去向，表示現在無法出借。"
+  },
+  {
+    "id": "my03",
+    "mode": "L",
+    "part": 3,
+    "skill": "時間變更",
+    "material": "Is the glass delivery still booked for a quarter past one?||The lift is reserved for the painters then. I called the supplier and put the delivery back by fifty minutes.||All right. I'll meet the driver downstairs.",
+    "prompt": "When is the glass delivery now scheduled?",
+    "choices": [
+      "At 1:05.",
+      "At 1:15.",
+      "At 1:50.",
+      "At 2:05."
+    ],
+    "right": 3,
+    "why": "a quarter past one 是 1:15。put the delivery back by fifty minutes 指延後五十分鐘，新的送達時間是 2:05。"
+  },
+  {
+    "id": "my04",
+    "mode": "L",
+    "part": 3,
+    "skill": "辨認保留物件的用意",
+    "material": "Can I recycle this torn carton now that we've checked the lamps?||Keep it until the supplier answers. They may want a picture of the dent to see how the shades got bent.||I'll put it beside my desk.",
+    "prompt": "Why does the second speaker want to keep the carton?",
+    "choices": [
+      "It may provide evidence of shipping damage.",
+      "It contains a spare lampshade.",
+      "It must go back with the next order.",
+      "It is the right size for a desk lamp."
+    ],
+    "right": 0,
+    "why": "供應商可能需要外箱凹痕的照片，藉此查明燈罩受損原因，因此要先保留外箱。"
+  },
+  {
+    "id": "my05",
+    "mode": "L",
+    "part": 4,
+    "skill": "辨認公告適用條件",
+    "material": "A reminder for participants in the design competition. If your entry fits in a standard envelope, send it to our post office box. Larger entries must be taken to the arts center in person. The reception team will give you a receipt when you arrive.",
+    "prompt": "How should a participant submit an entry that is too large for a standard envelope?",
+    "choices": [
+      "Mail it to the post office box.",
+      "Photograph it and email the receipt.",
+      "Deliver it to the arts center in person.",
+      "Wait for the reception team to collect it."
+    ],
+    "right": 2,
+    "why": "公告依作品尺寸區分收件方式。放不進標準信封的作品必須親自送到藝術中心。"
+  },
+  {
+    "id": "my06",
+    "mode": "L",
+    "part": 4,
+    "skill": "理解留言中的請求",
+    "material": "This is Eli from the kitchen showroom. The faucet you ordered is here. Before I book the installer, would you email a photo of the space beneath your sink? She needs to see where the pipes are. I'll call with appointment options after she checks it.",
+    "prompt": "What does Eli ask the customer to send?",
+    "choices": [
+      "A copy of the installation invoice.",
+      "A photo of the area below the sink.",
+      "A list of possible appointment dates.",
+      "The measurements of the faucet."
+    ],
+    "right": 1,
+    "why": "安裝人員需要先看到管線位置，因此 Eli 請顧客寄水槽下方的照片，之後才安排時段。"
+  },
+  {
+    "id": "my07",
+    "mode": "R",
+    "part": 5,
+    "skill": "詞性判斷",
+    "material": "",
+    "prompt": "The stage manager praised the crew for the _____ of their equipment checks.",
+    "choices": [
+      "thoroughly",
+      "thorough",
+      "more thorough",
+      "thoroughness"
+    ],
+    "right": 3,
+    "why": "the 和 of 之間需要名詞。thoroughness 指檢查的仔細程度。"
+  },
+  {
+    "id": "my08",
+    "mode": "R",
+    "part": 5,
+    "skill": "分辨完成式與過去式",
+    "material": "",
+    "prompt": "Since the booking desk opened in May, the number of online reservations _____ steadily.",
+    "choices": [
+      "has risen",
+      "rose",
+      "had risen",
+      "will rise"
+    ],
+    "right": 0,
+    "why": "Since 引出五月的起點，敘述持續至今的變化，用現在完成式。主詞 the number 是單數，選 has risen。"
+  },
+  {
+    "id": "my09",
+    "mode": "R",
+    "part": 6,
+    "skill": "辨認上下句所指措施",
+    "material": "Visitors kept asking which garden beds they were allowed to walk between. _____. The green symbols on these signs identify paths that are open to the public.",
+    "prompt": "Which sentence best fills the gap?",
+    "choices": [
+      "The visitors arrived in small groups.",
+      "The gardeners water the beds in the evening.",
+      "We installed a sign at the entrance to each row.",
+      "We ordered more seeds for next season."
+    ],
+    "right": 2,
+    "why": "these signs 需要前文先提到標示。每排入口裝設的標示，也能解決訪客不清楚開放動線的問題。"
+  },
+  {
+    "id": "my10",
+    "mode": "R",
+    "part": 6,
+    "skill": "從語境判斷動詞",
+    "material": "We have received both versions of your advertisement. To avoid printing the wrong one, please _____ which version you want us to use. Production will begin once we have your reply.",
+    "prompt": "Which verb best fills the gap?",
+    "choices": [
+      "weigh",
+      "specify",
+      "fold",
+      "postpone"
+    ],
+    "right": 1,
+    "why": "印刷方手上有兩個版本，須請客戶明確指定其中一個。specify 表示明確指出。"
+  },
+  {
+    "id": "my11",
+    "mode": "R",
+    "part": 7,
+    "skill": "辨認換貨規定",
+    "material": "Staff uniform exchanges • Unworn standard shirts may be exchanged for another size within 14 days. Bring your issue slip. Shirts with an employee's name stitched onto them can be exchanged only if the name was stitched incorrectly.",
+    "prompt": "Which shirt qualifies for exchange solely because it is the wrong size?",
+    "choices": [
+      "A named shirt with the name spelled correctly.",
+      "A standard shirt worn for one shift.",
+      "An unworn standard shirt issued a month ago.",
+      "An unworn standard shirt issued yesterday, with its issue slip."
+    ],
+    "right": 3,
+    "why": "單因尺寸不合而換貨，須是未穿過的標準襯衫，且在領取後十四天內附領用單辦理。"
+  },
+  {
+    "id": "my12",
+    "mode": "R",
+    "part": 7,
+    "skill": "跨文件核對",
+    "material": "Translation service quote • Standard delivery takes five working days at $18 per page. Priority delivery takes two working days at $24 per page. A single $9 handling fee applies to each order.\nClient email • I need all four pages of our leaflet translated within three working days. Please send the pages together as one order.",
+    "prompt": "What is the lowest quoted total that meets the client's deadline?",
+    "choices": [
+      "$72.",
+      "$81.",
+      "$96.",
+      "$105."
+    ],
+    "right": 3,
+    "why": "客戶三個工作天內需要成品，只有兩天的優先方案符合。四頁各 24 元，再加一次 9 元處理費，共 105 元。"
+  },
+  {
+    "id": "mz01",
+    "mode": "L",
+    "part": 2,
+    "skill": "辨認物品歸屬",
+    "material": "Whose initials should appear beside each inspection result?",
+    "prompt": "Choose the best response.",
+    "choices": [
+      "The technician who performed the check should initial it.",
+      "Each result goes on a separate line.",
+      "The inspection took place last week."
+    ],
+    "right": 0,
+    "why": "Whose initials 詢問該由誰簽姓名縮寫，應由實際檢查的技術員簽註。"
+  },
+  {
+    "id": "mz02",
+    "mode": "L",
+    "part": 2,
+    "skill": "間接回應",
+    "material": "Would this spot by the entrance work for the tasting table?",
+    "prompt": "Choose the best response.",
+    "choices": [
+      "We have enough spoons.",
+      "The fire exit has to stay clear.",
+      "I tasted both recipes."
+    ],
+    "right": 1,
+    "why": "對方提醒逃生出口必須保持暢通，暗示這裡不適合擺桌。"
+  },
+  {
+    "id": "mz03",
+    "mode": "L",
+    "part": 3,
+    "skill": "辨認調整包裝的原因",
+    "material": "The invoices keep coming back with a crease through the barcode.||The envelopes are too short, so the team folds each invoice across the middle. Let's try the longer envelopes in this drawer.||I'll test one with the scanner.",
+    "prompt": "Why does the second speaker suggest longer envelopes?",
+    "choices": [
+      "To include more than one invoice.",
+      "To make the envelopes easier to weigh.",
+      "To leave room for an address label.",
+      "To avoid folding the barcode."
+    ],
+    "right": 3,
+    "why": "短信封迫使人員從發票中間折起，折痕正好壓過條碼。換長信封可免折條碼。"
+  },
+  {
+    "id": "mz04",
+    "mode": "L",
+    "part": 3,
+    "skill": "判斷下一個步驟",
+    "material": "The draft poster looks good on my screen, but I'm worried the light blue text will disappear against the paper.||Let's print just the heading on a scrap from the actual batch. That should tell us before we order a full run.||I'll get a sheet.",
+    "prompt": "What do the speakers plan to do first?",
+    "choices": [
+      "Order paper in a darker color.",
+      "Send the full poster to a printer.",
+      "Print a small test on the intended paper.",
+      "Remove the heading from the design."
+    ],
+    "right": 2,
+    "why": "兩人想先用正式紙材試印標題，確認淺藍字的可讀性，再決定是否大量印刷。"
+  },
+  {
+    "id": "mz05",
+    "mode": "L",
+    "part": 4,
+    "skill": "時間變更",
+    "material": "An update for participants in the evening ceramics course. The final session was planned for the last Monday in June. The instructor will be away that week, so we have brought the session forward by one week. It will still be held on a Monday evening in the same room.",
+    "prompt": "When will the final session take place?",
+    "choices": [
+      "On the Monday one week before the original date.",
+      "On the last Monday in June as planned.",
+      "On the Monday one week after the original date.",
+      "On the Sunday before the original date."
+    ],
+    "right": 0,
+    "why": "brought the session forward by one week 表示提前一週，星期與時段均維持原安排。"
+  },
+  {
+    "id": "mz06",
+    "mode": "L",
+    "part": 4,
+    "skill": "辨認分流對象",
+    "material": "Welcome to the business breakfast. If you requested a vegetarian meal when you registered, pick up a green place card from the desk beside the coffee urn. The servers use those cards to identify the correct tables. All other guests can go straight to their seats.",
+    "prompt": "Who should collect a green place card?",
+    "choices": [
+      "Everyone attending the breakfast.",
+      "The staff who serve the coffee.",
+      "Guests who arrive without registering.",
+      "Guests who ordered a vegetarian meal in advance."
+    ],
+    "right": 3,
+    "why": "綠色座位卡供報名時已預訂素食的來賓領取，方便服務人員辨識送餐位置。"
+  },
+  {
+    "id": "mz07",
+    "mode": "R",
+    "part": 5,
+    "skill": "辨認條件連接詞",
+    "material": "",
+    "prompt": "Renters may use the workshop after hours _____ a supervisor is present throughout the session.",
+    "choices": [
+      "despite",
+      "provided that",
+      "because of",
+      "instead of"
+    ],
+    "right": 1,
+    "why": "空格後是完整子句，內容是下班後使用工作室的條件。provided that 表示「只要」。"
+  },
+  {
+    "id": "mz08",
+    "mode": "R",
+    "part": 5,
+    "skill": "詞性判斷",
+    "material": "",
+    "prompt": "The supplier agreed to replace the _____ components before the assembly line restarted.",
+    "choices": [
+      "defectively",
+      "defects",
+      "defective",
+      "defectiveness"
+    ],
+    "right": 2,
+    "why": "components 是名詞，需要形容詞 defective 修飾，表示有瑕疵的零件。"
+  },
+  {
+    "id": "mz09",
+    "mode": "R",
+    "part": 6,
+    "skill": "理解舉例關係",
+    "material": "Our front desk can arrange several services for conference guests. _____, staff can book a taxi to the airport and print a boarding pass while you wait.",
+    "prompt": "Which expression best fills the gap?",
+    "choices": [
+      "For example",
+      "Nevertheless",
+      "Otherwise",
+      "As a result"
+    ],
+    "right": 0,
+    "why": "第二句列舉櫃檯可代辦的具體服務，是前句的例子。"
+  },
+  {
+    "id": "mz10",
+    "mode": "R",
+    "part": 6,
+    "skill": "推論缺句的內容",
+    "material": "The gallery used to lend tablets to visitors without recording which one each person took. This made it difficult to trace missing devices. _____. We now know exactly which visitor signed out each tablet.",
+    "prompt": "Which sentence best fills the gap?",
+    "choices": [
+      "We bought thicker protective covers.",
+      "A local artist designed the welcome screen.",
+      "The gallery now opens earlier on Fridays.",
+      "Staff now log the tablet number beside each borrower's name."
+    ],
+    "right": 3,
+    "why": "若要追查遺失的平板，必須把設備編號與借用人配對。這也解釋了後句為何現在能查到借用人。"
+  },
+  {
+    "id": "mz11",
+    "mode": "R",
+    "part": 7,
+    "skill": "核對服務範圍",
+    "material": "Costume cleaning service • Our standard service includes cleaning and pressing. We remove detachable buttons before cleaning and sew the same buttons back on at no extra cost. Supplying replacements for missing buttons is a separate, paid service.",
+    "prompt": "Which task carries an additional charge?",
+    "choices": [
+      "Pressing a costume after cleaning.",
+      "Sewing the original buttons back on.",
+      "Supplying new buttons to replace missing ones.",
+      "Removing detachable buttons before cleaning."
+    ],
+    "right": 2,
+    "why": "拆下並縫回原有鈕扣包含在標準服務內。提供新鈕扣補上原本缺少的部分才要加收費用。"
+  },
+  {
+    "id": "mz12",
+    "mode": "R",
+    "part": 7,
+    "skill": "跨文件核對",
+    "material": "Equipment desk inventory • Kit A includes a projector with an HDMI input and no speakers. Kit B includes a projector with an HDMI input and two speakers. Kit C includes a projector with two speakers but only a VGA input. No adapters are available.\nTrainer's request • My laptop has only an HDMI output. The room has no sound system, and participants need to hear the audio in my presentation. Please reserve a single kit.",
+    "prompt": "Which kit meets both of the trainer's requirements?",
+    "choices": [
+      "Kit A only.",
+      "Kit B only.",
+      "Kit C only.",
+      "Either Kit A or Kit C."
+    ],
+    "right": 1,
+    "why": "講師需要 HDMI 連接，也需要喇叭。A 缺喇叭，C 只有 VGA 且無轉接器，只有 B 同時符合。"
   }
 ];
