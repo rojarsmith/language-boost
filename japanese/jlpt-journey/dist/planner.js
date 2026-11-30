@@ -1,6 +1,7 @@
 // The first four lessons in each level retain their original indices and scores.
 // Each further block of four follows the same skill order.
 function questionSkill(course, id) {
+  if (focusQuestions.has(id)) return 1;
   const [level, lesson, q] = id.split("-");
   return lesson === "d"
     ? course[level].diagnostic[q].skill
@@ -21,7 +22,7 @@ function lessonComplete(course, state, level, index) {
   );
 }
 
-function dailyPlan(course, state, date, mockHistory = []) {
+function dailyPlan(course, state, date, mockHistory = [], reservedId) {
   const level = state.level;
   const previousWeek = shiftStudyDate(weekMonday(date), -7);
   const { targets } = weeklySummary(
@@ -32,7 +33,7 @@ function dailyPlan(course, state, date, mockHistory = []) {
   );
   const reviewPriority = (id) =>
     Number(targets[questionSkill(course, id)].review);
-  const log = state.activity[date] || [];
+  const log = (state.activity[date] || []).filter((item) => item.kind !== "focusSignal");
   const spent = log.reduce((n, item) => n + item.minutes, 0);
   const seen = new Set(log.map((item) => item.id));
   const tasks = [];
@@ -44,6 +45,17 @@ function dailyPlan(course, state, date, mockHistory = []) {
     seen.add(id);
     remaining -= minutes;
     return true;
+  }
+  // Each due concept contributes at most one question. Keep room for lessons
+  // and original mistakes even on a five-minute study day.
+  let focusMinutes = Math.max(2, Math.floor(state.minutes / 3)) -
+    log.filter((t) => ["focusCheck", "focusPractice"].includes(t.kind))
+      .reduce((sum, t) => sum + t.minutes, 0);
+  for (const row of focusProgress(state, mockHistory, date)) {
+    if (focusMinutes < 2 || remaining < 2) break;
+    if (!row.due || row.due > date || row.topic.level > level) continue;
+    const task = nextFocusTask(row, state.focusSeen, date, reservedId);
+    if (add(task.id, task.kind)) focusMinutes -= 2;
   }
   const relevant = Object.entries(state.review).filter(([id]) => {
     const [i, j, k] = id.split("-");

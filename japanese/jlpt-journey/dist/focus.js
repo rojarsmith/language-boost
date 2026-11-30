@@ -1,0 +1,73 @@
+"use strict";
+
+const focusQuestions = new Map();
+const focusSources = new Map();
+const focusMockSources = new Map();
+for (const topic of focusBank) {
+  const prefix = topic.level + "-f" + topic.key + "-";
+  focusQuestions.set(prefix + "s", { topic, question: topic.starter });
+  topic.checks.forEach((question, i) =>
+    focusQuestions.set(prefix + i, { topic, question }),
+  );
+  for (const id of [...topic.sources, prefix + "s"]) focusSources.set(id, topic);
+  for (const id of topic.mockSources) focusMockSources.set(id, topic);
+}
+
+// Rebuild from dated evidence so past reports and pre-upgrade mistakes use
+// the same rules as today's plan. Unanswered mock items provide no evidence.
+function focusProgress(state, history, end) {
+  const events = [];
+  for (const [date, log] of Object.entries(state.activity)) {
+    if (date > end) continue;
+    for (const item of log) {
+      if (typeof item.correct !== "boolean") continue;
+      const topic = focusQuestions.get(item.id)?.topic || focusSources.get(item.id);
+      if (topic && (!item.correct || ["focusCheck", "focusPractice"].includes(item.kind)))
+        events.push({ ...item, date, topic });
+    }
+  }
+  for (const paper of history) {
+    const date = mockStudyDate(paper);
+    if (date > end) continue;
+    paper.answers.forEach((answer, i) => {
+      const topic = focusMockSources.get([paper.level, paper.form, i].join("-"));
+      if (topic && answer !== null && answer !== mockBank[paper.level][paper.form][i].answer)
+        events.push({ date, time: paper.ended, topic, correct: false });
+    });
+  }
+  events.sort((a, b) => a.date.localeCompare(b.date) || (a.time || 0) - (b.time || 0));
+  const progress = new Map();
+  for (const e of events) {
+    const row = progress.get(e.topic.key) || {
+      topic: e.topic, due: null, streak: 0, events: [], used: new Set(),
+    };
+    row.events.push(e);
+    if (e.kind === "focusCheck") {
+      row.used.add(e.id);
+      row.streak = e.correct ? row.streak + 1 : 0;
+      row.due = row.streak >= 2 ? null : shiftStudyDate(e.date, e.correct ? 7 : 3);
+    } else if (e.kind === "focusPractice" && e.correct) {
+      row.due = null;
+    } else {
+      row.streak = 0;
+      const due = shiftStudyDate(e.date, 3);
+      if (!row.due || row.due > due) row.due = due;
+      if (e.kind === "focusPractice") row.due = due;
+    }
+    progress.set(e.topic.key, row);
+  }
+  return [...progress.values()].sort((a, b) =>
+    (a.due || "9999").localeCompare(b.due || "9999") ||
+    a.topic.key.localeCompare(b.topic.key),
+  );
+}
+
+function nextFocusTask(row, exposures, asOf, reservedId) {
+  const prefix = row.topic.level + "-f" + row.topic.key + "-";
+  for (let i = 0; i < row.topic.checks.length; i++) {
+    const id = prefix + i;
+    if (!row.used.has(id) && (!exposures?.[id] || exposures[id] > asOf || id === reservedId))
+      return { id, kind: "focusCheck" };
+  }
+  return { id: prefix + "s", kind: "focusPractice" };
+}

@@ -40,20 +40,22 @@ function weeklySummary(course, activity, history, date) {
   for (let i = 0; i < 7; i++) {
     const day = shiftStudyDate(start, i);
     for (const item of activity[day] || []) {
+      if (item.kind === "focusSignal") continue;
       const [level, lesson, index] = item.id.split("-");
       const unit = course[level];
-      if (
+      const focusTopic = focusQuestions.get(item.id)?.topic;
+      if (!focusTopic && (
         !unit ||
         !(lesson === "d"
           ? unit.diagnostic[index]
           : unit.lessons[lesson]?.questions[index])
-      )
+      ))
         continue;
       const row = rows[questionSkill(course, item.id)];
       const title =
         unit.level +
         " · " +
-        (lesson === "d" ? "診斷題複習" : unit.lessons[lesson].title);
+        (focusTopic?.title || (lesson === "d" ? "診斷題複習" : unit.lessons[lesson].title));
       topics.set(title, (topics.get(title) || 0) + 1);
       studyDays.add(day);
       practice++;

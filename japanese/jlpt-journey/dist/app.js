@@ -122,6 +122,7 @@ const words = [
   ],
 ];
 const bank = new Map();
+for (const [id, entry] of focusQuestions) bank.set(id, entry.question);
 curriculum.forEach((level, i) => {
   level.lessons.forEach((lesson, j) =>
     lesson.questions.forEach((q, k) => bank.set(i + "-" + j + "-" + k, q)),
@@ -141,6 +142,7 @@ function defaults() {
     minutes: 25,
     learned: {},
     activity: {},
+    focusSeen: {},
     mockFocus: [0, 0, 0, 0],
   };
 }
@@ -280,9 +282,14 @@ function wordCard(i) {
     "</div></section>"
   );
 }
-const planNames = { review: "到期錯題", new: "新課練習", recall: "鞏固練習" };
+const planNames = {
+  review: "到期錯題", new: "新課練習", recall: "鞏固練習",
+  focusCheck: "同考點新題", focusPractice: "考點重練",
+};
 function planTitle(task) {
   const [i, j] = task.id.split("-");
+  const topic = focusQuestions.get(task.id)?.topic;
+  if (topic) return curriculum[i].level + " · " + topic.title;
   return (
     curriculum[i].level +
     " · " +
@@ -343,7 +350,7 @@ function planCard(plan) {
       "</span><span><strong>" +
       planTitle(task) +
       "</strong><small>" +
-      ((
+      (focusQuestions.has(task.id) ? "弱項補強 · " : (
         task.kind === "review"
           ? plan.weeklyTargets[skill].review
           : plan.weeklyTargets[skill].fresh
@@ -395,8 +402,8 @@ function planCard(plan) {
     "</div></section>"
   );
 }
-function currentDailyPlan() {
-  return dailyPlan(curriculum, state, day(), mockBook.history);
+function currentDailyPlan(reservedId) {
+  return dailyPlan(curriculum, state, day(), mockBook.history, reservedId);
 }
 function today() {
   const plan = currentDailyPlan();
@@ -462,7 +469,36 @@ function startPlan(requestedId) {
     index: 0,
     results: [],
   };
+  if (task.kind === "focusCheck") {
+    state.focusSeen[task.id] = day();
+    save();
+  }
   question();
+}
+function focusLibrary(level) {
+  const topics = focusBank.filter((t) => t.level === level);
+  if (!topics.length) return "";
+  const groups = ["助詞", "動詞變化"].map((family) =>
+    "<details><summary>" + family + "</summary><div class=\"tools\">" +
+    topics.filter((t) => t.family === family)
+      .map((t) => button("focus-" + t.key, t.title, "plain")).join("") +
+    "</div></details>",
+  );
+  return '<section class="paper block" id="focus-library"><h2>弱項補強</h2><p>' +
+    curriculum[level].level +
+    " 考點練習。選一個考點試答，答錯可看例句，三天後從每日課表練同考點新題。</p>" +
+    groups.join("") + "</section>";
+}
+function focusExplanation(topic) {
+  if (!topic) return "";
+  const examples = topic.examples.map((line) => {
+    const end = line.indexOf("。") + 1;
+    return '<p><span lang="ja">' + mockEscape(line.slice(0, end)) +
+      "</span><br>" + mockEscape(line.slice(end)) + "</p>";
+  });
+  return '<div class="lesson-example"><strong>' + mockEscape(topic.title) +
+    "</strong><p>" + mockEscape(topic.explanation) + "</p>" +
+    examples.join("") + "</div>";
 }
 function route() {
   const i = viewLevel,
@@ -492,7 +528,8 @@ function route() {
     button("exam-" + i, "本級限時模測", "plain") +
     "</div>" +
     lessonRows(i) +
-    '</section><section class="paper block"><h2>這一級怎麼練</h2><p>今日計畫會依你設定的時間穿插錯題與新課，優先補強較常答錯的技能。想把學過的內容用在新材料，可以挑戰下面的延伸任務。</p><div class="lesson-example"><b>' +
+    "</section>" + focusLibrary(i) +
+    '<section class="paper block"><h2>這一級怎麼練</h2><p>今日計畫會依你設定的時間穿插錯題與新課，優先補強較常答錯的技能。想把學過的內容用在新材料，可以挑戰下面的延伸任務。</p><div class="lesson-example"><b>' +
     l.level +
     " 延伸任務</b><p>" +
     transferTasks[i] +
@@ -666,6 +703,7 @@ function question() {
   const label =
     s.type === "plan"
       ? lvl + " · 今日計畫 · " + planNames[s.task.kind]
+      : s.type === "focus" ? lvl + " · 弱項補強"
       : s.type === "diagnostic"
         ? lvl + " · 程度診斷"
         : s.type === "review"
@@ -694,7 +732,7 @@ function question() {
         "</p></details>"
       : "";
   show(
-    s.type === "plan"
+    s.type === "focus" ? focusQuestions.get(id).topic.title : s.type === "plan"
       ? planTitle(s.task)
       : "第 " +
           (s.index + 1) +
@@ -764,7 +802,7 @@ dialog.addEventListener("submit", (event) => {
     correct = Number(new FormData(form).get("choice")) === q.answer;
   if (
     s.type === "plan" &&
-    (s.date !== day() || !currentDailyPlan().tasks.some((t) => t.id === id))
+    (s.date !== day() || !currentDailyPlan(id).tasks.some((t) => t.id === id))
   ) {
     startPlan();
     return;
@@ -773,9 +811,12 @@ dialog.addEventListener("submit", (event) => {
   s.results.push(correct);
   state.answers++;
   if (!state.days.includes(day())) state.days.push(day());
-  const kind = s.task?.kind || (s.type === "review" ? "review" : "new");
+  const kind = s.task?.kind || (s.type === "focus" ? "focusStarter" : s.type === "review" ? "review" : "new");
+  const topic = focusQuestions.get(id)?.topic || focusSources.get(id);
   const previousDay = state.review[id]?.lastAttemptDay;
-  record(id, correct, kind);
+  if (!focusQuestions.has(id)) record(id, correct, kind);
+  if (s.type === "diagnostic" && topic && !correct)
+    (state.activity[day()] ||= []).push({ id, correct, kind: "focusSignal", minutes: 0, time: Date.now() });
   if (s.type !== "diagnostic") {
     const log = (state.activity[day()] ||= []);
     log.push({
@@ -783,11 +824,12 @@ dialog.addEventListener("submit", (event) => {
       kind,
       minutes: questionMinutes(curriculum, id, kind),
       correct,
+      time: Date.now(),
       ...(kind === "review" && previousDay ? { previousDay } : {}),
     });
-    if (correct && !id.includes("-d-")) state.learned[id] = day();
+    if (correct && !focusQuestions.has(id) && !id.includes("-d-")) state.learned[id] = day();
     const skill = questionSkill(curriculum, id);
-    if (correct && s.type === "plan" && state.mockFocus[skill] > 0)
+    if (correct && s.type === "plan" && !focusQuestions.has(id) && state.mockFocus[skill] > 0)
       state.mockFocus[skill]--;
   }
   if (s.type === "lesson" && s.index === s.ids.length - 1) {
@@ -814,12 +856,17 @@ dialog.addEventListener("submit", (event) => {
     (correct ? "答對了" : "正解是「" + q.options[q.answer] + "」") +
     "</strong><p>" +
     q.why +
-    '</p></div><div class="tools">' +
+    "</p>" +
+    (!correct ? focusExplanation(topic) : "") +
+    (topic && (!correct || kind === "focusCheck" || kind === "focusPractice")
+      ? "<p>" + focusFollowup(topic) + "</p>" : "") +
+    '</div><div class="tools">' +
     (s.type === "plan"
       ? button(
           "start",
           currentDailyPlan().tasks.length ? "繼續今日計畫" : "查看今日成果",
         )
+      : s.type === "focus" ? button("close", "完成練習")
       : button(end ? "finish" : "next", end ? "查看結果" : "下一題")) +
     "</div>";
   document.querySelector("#result button").focus();
@@ -905,6 +952,13 @@ document.addEventListener("click", (e) => {
   if (!b) return;
   const [a, v, k] = b.dataset.act.split("-");
   switch (a) {
+    case "focus": {
+      const topic = focusBank.find((t) => t.key === v);
+      if (!topic) break;
+      session = { type: "focus", ids: [topic.level + "-f" + v + "-s"], index: 0, results: [] };
+      question();
+      break;
+    }
     case "exam":
       mockLevel = Number(v);
       mockReport = null;

@@ -7,6 +7,8 @@ const root = path.resolve(__dirname, "../dist");
 const files = [
   "curriculum.js",
   ...[5, 4, 3, 2, 1].map((n) => "extra-n" + n + ".js"),
+  "focus-bank.js",
+  "focus.js",
   "planner.js",
   "weekly.js",
   "mock-model.js",
@@ -34,6 +36,83 @@ const fresh = () => ({
   learned: {},
   activity: {},
   review: {},
+});
+const { focusBank, focusProgress, nextFocusTask } = vm.runInContext(
+  "({focusBank, focusProgress, nextFocusTask})", context,
+);
+test("focus practice uses independent questions with mapped sources and held-out mock forms", () => {
+  const prompts = new Set([
+    ...course.flatMap((l) => [...l.diagnostic, ...l.lessons.flatMap((u) => u.questions)]),
+    ...mocks.flat(2),
+  ].map((q) => q.prompt.trim()));
+  for (const level of [0, 1]) {
+    const topics = focusBank.filter((t) => t.level === level);
+    assert.ok(topics.some((t) => t.family === "助詞") && topics.some((t) => t.family === "動詞變化"));
+  }
+  for (const topic of focusBank) {
+    assert.ok(topic.examples.length >= 2 && topic.checks.length >= 4);
+    for (const q of [topic.starter, ...topic.checks]) {
+      assert.ok(!prompts.has(q.prompt.trim()), q.prompt);
+      prompts.add(q.prompt.trim());
+      assert.ok(new Set(q.options).size === 4 && q.options[q.answer] && q.why);
+    }
+    for (const id of topic.sources) {
+      const [i, j, k] = id.split("-");
+      assert.ok(j === "d" ? course[i].diagnostic[k] : course[i].lessons[j].questions[k]);
+    }
+    for (const id of topic.mockSources) {
+      const [i, j, k] = id.split("-");
+      assert.ok(mocks[i][j][k]);
+    }
+  }
+});
+test("focus checks respect dates, exposed items, weekly boundaries, time budget and two separate passes", () => {
+  const s = fresh();
+  s.minutes = 5;
+  s.activity["2026-11-27"] = [{ id: "0-1-0", kind: "new", correct: false, minutes: 2 }];
+  const tasks = (date) => plan(course, s, date).tasks;
+  assert.ok(!tasks("2026-11-29").some((t) => t.kind === "focusCheck"));
+  const first = tasks("2026-11-30")[0];
+  assert.equal(first.kind, "focusCheck");
+  s.focusSeen = { [first.id]: "2026-11-30" };
+  const second = tasks("2026-11-30")[0];
+  assert.notEqual(second.id, first.id);
+  assert.equal(plan(course, s, "2026-11-30", [], first.id).tasks[0].id, first.id);
+  s.activity["2026-11-30"] = [{ ...second, correct: true }];
+  assert.ok(!tasks("2026-12-06").some((t) => t.kind === "focusCheck"));
+  const third = tasks("2026-12-07")[0];
+  assert.equal(third.kind, "focusCheck");
+  assert.notEqual(third.id, second.id);
+  s.activity["2026-12-07"] = [{ ...third, correct: true }];
+  assert.equal(focusProgress(s, [], "2026-12-07")[0].due, null);
+  assert.equal(focusProgress(s, [], "2026-11-29")[0].streak, 0);
+  assert.equal(focusProgress(s, [], "2026-12-06")[0].streak, 1);
+  const week = summary(course, s.activity, [], "2026-12-01");
+  assert.equal(week.practice, 1);
+  assert.equal(week.minutes, 2);
+  assert.equal(week.rows[1].reviews + week.rows[1].mockTotal, 0);
+  s.activity["2026-12-07"][0].correct = false;
+  assert.equal(focusProgress(s, [], "2026-12-07")[0].due, "2026-12-10");
+  s.activity["2026-12-10"] = [{id: "0-1-1", minutes: 4, correct: true, kind: "new"}];
+  assert.ok(!tasks("2026-12-10").some((t) => t.kind === "focusCheck"));
+  const row = focusProgress(s, [], "2026-12-11")[0];
+  row.topic.checks.forEach((_, i) => { s.focusSeen["0-fplace-" + i] = "2026-12-11"; });
+  assert.equal(nextFocusTask(row, s.focusSeen, "2026-12-11").kind, "focusPractice");
+});
+test("only submitted attempted mock mistakes seed a topic and topic checks never consume a mock form", () => {
+  const topic = focusBank.find((t) => t.level === 1 && t.mockSources.length);
+  const [i, f, n] = topic.mockSources[0].split("-").map(Number);
+  const paper = {level: i, form: f, ended: new Date(2026, 10, 27, 12).valueOf(),
+    answers: Array(12).fill(null), points: [0, 0, 0, 0]};
+  const s = fresh();
+  assert.equal(focusProgress(s, [paper], "2026-11-30").length, 0);
+  paper.answers[n] = (mocks[i][f][n].answer + 1) % 4;
+  assert.equal(focusProgress(s, [paper], "2026-11-30")[0].topic.key, topic.key);
+  assert.ok(!plan(course, s, "2026-11-30", [paper]).tasks.some((t) => t.kind === "focusCheck"));
+  s.level = 1;
+  const snapshot = JSON.stringify(paper);
+  assert.equal(plan(course, s, "2026-11-30", [paper]).tasks[0].kind, "focusCheck");
+  assert.equal(JSON.stringify(paper), snapshot);
 });
 test("calendar weeks separate delayed review outcomes, legacy workload and first-seen exam results", () => {
   assert.equal(monday("2027-01-01"), "2026-12-28");
@@ -89,13 +168,13 @@ test("weekly evidence changes next week's real plan and then expires, within the
     answers: Array(12).fill(0),
   };
   const review = {
-    id: "0-1-0",
+    id: "0-5-0",
     kind: "review",
     minutes: 1,
     correct: false,
     previousDay: "2026-11-24",
   };
-  s.activity[today] = [review, { ...review, id: "0-1-1" }];
+  s.activity[today] = [review, { ...review, id: "0-5-1" }];
   for (const j of [0, 1, 4, 5])
     for (let k = 0; k < 3; k++)
       s.review[`0-${j}-${k}`] = { due: "2026-11-25", step: 0 };

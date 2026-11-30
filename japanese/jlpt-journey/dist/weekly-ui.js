@@ -1,5 +1,45 @@
 "use strict";
 let selectedWeek = null;
+function focusAction(row, end, earliest) {
+  if (!row.due) return row.streak >= 2
+    ? "已連續答對兩道不同新題，暫停這個考點的加練。"
+    : "已完成原考點重練，本輪結束。";
+  const next = nextFocusTask(row, state.focusSeen, end);
+  const date = earliest && earliest > row.due ? earliest : row.due;
+  const action = next.kind === "focusCheck"
+    ? "安排同考點新題" : "新題已用完，安排原考點重練";
+  return date + " 起，" + action + "（依每日時間順延）。";
+}
+function focusFollowup(topic) {
+  const row = focusProgress(state, mockBook.history, day()).find((r) => r.topic === topic);
+  if (!row) return "";
+  return focusAction(row, day(), day()) + (row.due && topic.level > state.level
+    ? "此考點會在學習級別達到 " + curriculum[topic.level].level + " 時排入課表。" : "");
+}
+function weeklyFocus(start, end, next) {
+  const rows = focusProgress(state, mockBook.history, end);
+  const items = [];
+  for (const row of rows) {
+    const events = row.events.filter((e) => e.date >= start);
+    if (!events.length && !row.due) continue;
+    const checks = events.filter((e) => e.kind === "focusCheck");
+    const hits = checks.filter((e) => e.correct).length;
+    const evidence = checks.length
+      ? "同考點新題答對 " + hits + " / " + checks.length + " 題。" +
+        (row.streak > 0 ? "已能在新句子用對這個考點。" : "最近仍有失誤。")
+      : events.some((e) => e.kind === "focusPractice")
+        ? "本週已重練原考點。"
+        : events.length ? "本週出現錯題，等待新題驗證。" : "先前的弱項尚待驗證。";
+    items.push("<li><b>" + curriculum[row.topic.level].level + " · " +
+      mockEscape(row.topic.title) + "</b><div>" + evidence + "<br>" +
+      focusAction(row, end, next) + "</div></li>");
+  }
+  return '<section class="paper block"><h2>考點進步與下週安排</h2>' +
+    (items.length ? '<ul class="week-actions">' + items.join("") + "</ul>" +
+      '<p class="caption">依本週已記錄的結果預估；只安排目前級別及以下的考點。首次新題答對後隔七天再驗證，連續答對兩題即可結束。</p>'
+      : '<p>本週尚無待補強的 N5、N4 助詞或動詞變化。可到「學習路線」選一個考點試答。</p>') +
+    "</section>";
+}
 function scoreFraction(right, total) {
   return total ? right + " / " + total : "—";
 }
@@ -176,7 +216,7 @@ function weeklyPage() {
           ? "這週尚無已交卷的模測。"
           : "目前無法讀取此瀏覽器的模測紀錄。") +
         "</p>") +
-    "</section></div>" +
+    "</section></div>" + weeklyFocus(start, w.end, next) +
     '<section class="paper block"><div class="eyebrow">下週 ' +
     next +
     " 至 " +

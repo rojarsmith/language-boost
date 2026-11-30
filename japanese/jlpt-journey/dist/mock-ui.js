@@ -254,7 +254,10 @@ function mockResultPage(r) {
         mockEscape(q.options[q.answer]) +
         "</b></p><p>" +
         mockEscape(q.why) +
-        "</p></details>",
+        "</p>" +
+        (r.answers[i] !== null && r.answers[i] !== q.answer
+          ? focusExplanation(focusMockSources.get([r.level, r.form, i].join("-"))) : "") +
+        "</details>",
     )
     .join("");
   return (
