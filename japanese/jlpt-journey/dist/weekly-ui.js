@@ -37,7 +37,7 @@ function weeklyFocus(start, end, next) {
   return '<section class="paper block"><h2>考點進步與下週安排</h2>' +
     (items.length ? '<ul class="week-actions">' + items.join("") + "</ul>" +
       '<p class="caption">依本週已記錄的結果預估；只安排目前級別及以下的考點。首次新題答對後隔七天再驗證，連續答對兩題即可結束。</p>'
-      : '<p>本週尚無待補強的 N5、N4 助詞或動詞變化。可到「學習路線」選一個考點試答。</p>') +
+      : '<p>本週尚無待補強的考點。可到「學習路線」選一個考點試答。</p>') +
     "</section>";
 }
 function scoreFraction(right, total) {

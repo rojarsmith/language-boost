@@ -66,6 +66,26 @@ test("focus practice uses independent questions with mapped sources and held-out
     }
   }
 });
+test("N3 decision grammar schedules independent scenarios from both entry points", () => {
+  const s = fresh();
+  s.level = 2;
+  const topic = focusBank.find((t) => t.key === "decision");
+  assert.equal(topic.level, s.level);
+  assert.equal(topic.mockSources.length, 0);
+  for (const id of ["2-1-2", "2-fdecision-s"]) {
+    s.activity = { "2026-11-27": [{ id, kind: id.endsWith("-s") ? "focusStarter" : "new", correct: false, minutes: 2 }] };
+    assert.equal(focusProgress(s, [], "2026-11-27")[0].topic, topic);
+    assert.ok(!plan(course, s, "2026-11-29").tasks.some((t) => t.kind === "focusCheck"));
+    const first = plan(course, s, "2026-11-30").tasks[0];
+    assert.equal(first.kind, "focusCheck");
+    assert.equal(first.id, "2-fdecision-0");
+    s.activity["2026-11-30"] = [{ ...first, correct: true }];
+    const row = focusProgress(s, [], "2026-12-06")[0];
+    assert.equal(row.streak, 1);
+    assert.equal(row.due, "2026-12-07");
+    assert.equal(plan(course, s, row.due).tasks[0].id, "2-fdecision-1");
+  }
+});
 test("focus checks respect dates, exposed items, weekly boundaries, time budget and two separate passes", () => {
   const s = fresh();
   s.minutes = 5;

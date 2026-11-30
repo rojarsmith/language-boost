@@ -478,13 +478,15 @@ function startPlan(requestedId) {
 function focusLibrary(level) {
   const topics = focusBank.filter((t) => t.level === level);
   if (!topics.length) return "";
-  const groups = ["助詞", "動詞變化"].map((family) =>
-    "<details><summary>" + family + "</summary><div class=\"tools\">" +
+  const families = [...new Set(topics.map((t) => t.family))];
+  const groups = families.map((family) =>
+    (families.length === 1 ? "<details open>" : "<details>") +
+    "<summary>" + family + "</summary><div class=\"tools\">" +
     topics.filter((t) => t.family === family)
       .map((t) => button("focus-" + t.key, t.title, "plain")).join("") +
     "</div></details>",
   );
-  return '<section class="paper block" id="focus-library"><h2>弱項補強</h2><p>' +
+  return '<section class="paper block" id="focus-library" aria-labelledby="focus-title"><h2 id="focus-title">弱項補強</h2><p>' +
     curriculum[level].level +
     " 考點練習。選一個考點試答，答錯可看例句，三天後從每日課表練同考點新題。</p>" +
     groups.join("") + "</section>";
