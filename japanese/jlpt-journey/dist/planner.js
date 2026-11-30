@@ -21,8 +21,17 @@ function lessonComplete(course, state, level, index) {
   );
 }
 
-function dailyPlan(course, state, date) {
+function dailyPlan(course, state, date, mockHistory = []) {
   const level = state.level;
+  const previousWeek = shiftStudyDate(weekMonday(date), -7);
+  const { targets } = weeklySummary(
+    course,
+    state.activity,
+    mockHistory,
+    previousWeek,
+  );
+  const reviewPriority = (id) =>
+    Number(targets[questionSkill(course, id)].review);
   const log = state.activity[date] || [];
   const spent = log.reduce((n, item) => n + item.minutes, 0);
   const seen = new Set(log.map((item) => item.id));
@@ -49,6 +58,7 @@ function dailyPlan(course, state, date) {
     .filter(([id, item]) => item.due <= date && !seen.has(id))
     .sort(
       ([a, x], [b, y]) =>
+        reviewPriority(b) - reviewPriority(a) ||
         x.due.localeCompare(y.due) ||
         (y.misses || 1) - (x.misses || 1) ||
         a.localeCompare(b),
@@ -64,8 +74,13 @@ function dailyPlan(course, state, date) {
   }
   // Reserve room for new material when reviews accumulate. Unused room is
   // available to the other activity, including on very short study days.
+  const reviewShare =
+    relevant.some(([id, item]) => item.due <= date && reviewPriority(id)) ||
+    log.some((item) => item.kind === "review" && reviewPriority(item.id))
+      ? 0.55
+      : 0.4;
   let reviewAllowance =
-    Math.ceil(state.minutes * 0.4) -
+    Math.ceil(state.minutes * reviewShare) -
     log.filter((x) => x.kind === "review").reduce((n, x) => n + x.minutes, 0);
   for (const [id] of due) {
     const cost = questionMinutes(course, id, "review");
@@ -85,7 +100,9 @@ function dailyPlan(course, state, date) {
     });
   });
   const counts = [0, 0, 0, 0];
-  const focus = state.mockFocus || [0, 0, 0, 0];
+  const focus = targets.map((t, s) =>
+    Math.max(state.mockFocus?.[s] || 0, t.fresh ? 3 : 0),
+  );
   const byNeed = [0, 1, 2, 3]
     .filter((s) => focus[s] > 0)
     .sort((a, b) => focus[b] - focus[a]);
@@ -139,6 +156,7 @@ function dailyPlan(course, state, date) {
     tasks,
     log,
     weights,
+    weeklyTargets: targets,
     deferred: due.filter(([id]) => !seen.has(id)).length,
   };
 }

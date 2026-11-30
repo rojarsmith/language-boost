@@ -1,0 +1,210 @@
+"use strict";
+let selectedWeek = null;
+function scoreFraction(right, total) {
+  return total ? right + " / " + total : "—";
+}
+function weeklyTable(headers, rows) {
+  return (
+    '<table class="weekly-table"><thead><tr>' +
+    headers.map((h) => '<th scope="col">' + h + "</th>").join("") +
+    "</tr></thead><tbody>" +
+    rows
+      .map(
+        (cells, i) =>
+          '<tr><th scope="row">' +
+          skills[i] +
+          "</th>" +
+          cells.map((c) => "<td>" + c + "</td>").join("") +
+          "</tr>",
+      )
+      .join("") +
+    "</tbody></table>"
+  );
+}
+function weeklyPage() {
+  const current = weekMonday(day());
+  const start =
+    selectedWeek && selectedWeek <= current ? selectedWeek : current;
+  const w = weeklySummary(curriculum, state.activity, mockBook.history, start);
+  const prev = shiftStudyDate(start, -7),
+    next = shiftStudyDate(start, 7);
+  const dates = [
+    shiftStudyDate(current, -7),
+    ...Object.keys(state.activity),
+    ...mockBook.history.map(mockStudyDate),
+  ];
+  const earliest = weekMonday(dates.reduce((a, b) => (a < b ? a : b)));
+  const reviews = w.rows.reduce((n, r) => n + r.reviews, 0);
+  const unknown = reviews - w.rows.reduce((n, r) => n + r.scored, 0);
+  const topics = w.topics
+    .sort((a, b) => b[1] - a[1])
+    .map(
+      ([name, n]) =>
+        "<li>" + mockEscape(name) + " <span>" + n + " 次</span></li>",
+    )
+    .join("");
+  const forms = w.papers
+    .map(
+      (p) =>
+        "<li><strong>" +
+        formLabel(p) +
+        "</strong> · " +
+        mockStudyDate(p) +
+        " · " +
+        p.total +
+        " / 12<br><small>" +
+        skills.map((skill, i) => skill + " " + p.points[i] + "/3").join("、") +
+        "</small></li>",
+    )
+    .join("");
+  const emphasis = w.targets
+    .flatMap((target, s) => {
+      const findings = [];
+      if (target.review)
+        findings.push(
+          (target.delayedEvidence ? "跨日複習" : "錯題複習") +
+            "答對 " +
+            target.hits +
+            " / " +
+            target.samples +
+            " 次",
+        );
+      if (target.fresh && !target.review && target.samples >= 2)
+        findings.push(
+          (target.delayedEvidence ? "跨日複習" : "錯題複習") +
+            "已答對 " +
+            target.hits +
+            " / " +
+            target.samples +
+            " 次",
+        );
+      if (target.fresh)
+        findings.push(
+          formLabel(w.latest) +
+            " 限時新題答對 " +
+            w.latest.points[s] +
+            " / 3 題",
+        );
+      if (!findings.length) return [];
+      const actions = [];
+      if (target.review) actions.push("先排這項技能的到期錯題");
+      if (target.fresh)
+        actions.push("優先排目前級別尚未學過的日常題，題庫用完時改用鞏固題");
+      return [
+        "<li><b>" +
+          skills[s] +
+          "</b><div>" +
+          findings.join("，") +
+          "。<br>" +
+          actions.join("，並") +
+          "。</div></li>",
+      ];
+    })
+    .join("");
+  const nav = (key, label, disabled) =>
+    '<button class="plain" data-week="' +
+    key +
+    '"' +
+    (disabled ? " disabled" : "") +
+    ">" +
+    label +
+    "</button>";
+  return (
+    '<div class="page-intro"><div class="eyebrow">學習手帳</div><h1 class="page-title">每週學習回顧</h1><div class="week-nav"><strong>' +
+    start +
+    " 至 " +
+    w.end +
+    "</strong><div>" +
+    nav(prev, "上一週", start <= earliest) +
+    nav(next, "下一週", start === current) +
+    (start === current ? "" : nav(current, "回本週", false)) +
+    "</div></div></div>" +
+    '<section class="paper block"><h2>這週練了什麼</h2><div class="week-stats">' +
+    [
+      [w.days, "學習天數"],
+      [w.practice, "日常作答次數"],
+      [w.minutes, "日常估計分鐘"],
+      [w.papers.length, "完成模測份數"],
+    ]
+      .map(
+        ([value, label]) =>
+          "<div><strong>" + value + "</strong><span>" + label + "</span></div>",
+      )
+      .join("") +
+    "</div>" +
+    (topics
+      ? "<details><summary>練過的單元（" +
+        w.topics.length +
+        '）</summary><ul class="week-topics">' +
+        topics +
+        "</ul></details>"
+      : '<p class="caption">這週尚無日常單元的作答紀錄。</p>') +
+    "</section>" +
+    '<div class="week-pair"><section class="paper block"><h2>錯題複習</h2><p>已練過的錯題 · 答對次數 / 有結果的作答次數</p>' +
+    weeklyTable(
+      ["技能", "全部複習", "其中跨日再答"],
+      w.rows.map((r) => [
+        scoreFraction(r.correct, r.scored),
+        scoreFraction(r.delayedCorrect, r.delayed),
+      ]),
+    ) +
+    '<p class="caption">' +
+    (reviews ? "跨日指上一次作答發生在更早的日期。" : "這週沒有重練錯題。") +
+    "</p>" +
+    (unknown
+      ? '<p class="caption">舊版有 ' +
+        unknown +
+        " 次複習僅保存練習量，答對率從有對錯紀錄的作答計算。</p>"
+      : "") +
+    "</section>" +
+    '<section class="paper block"><h2>限時模測新題</h2><p>首次使用的試卷 · 答對題數 / 已交卷題數</p>' +
+    weeklyTable(
+      ["技能", "答對 / 出題", "其中未答"],
+      w.rows.map((r) => [
+        scoreFraction(r.mockCorrect, r.mockTotal),
+        r.mockTotal ? r.blanks : "—",
+      ]),
+    ) +
+    (forms
+      ? "<details><summary>分卷成績（" +
+        w.papers.length +
+        "）</summary><ul>" +
+        forms +
+        "</ul></details>"
+      : '<p class="caption">' +
+        (mockStorageOK
+          ? "這週尚無已交卷的模測。"
+          : "目前無法讀取此瀏覽器的模測紀錄。") +
+        "</p>") +
+    "</section></div>" +
+    '<section class="paper block"><div class="eyebrow">下週 ' +
+    next +
+    " 至 " +
+    shiftStudyDate(next, 6) +
+    "</div><h2>弱項與課表調整</h2>" +
+    (emphasis
+      ? '<ul class="week-actions">' + emphasis + "</ul>"
+      : "<p>" +
+        (!w.practice && !w.papers.length
+          ? "這週尚無可判讀的作答資料。"
+          : "目前的紀錄未觸發額外的每週補強。") +
+        " 下週沿用每日時間設定、到期錯題與現有模測補強目標。</p>") +
+    (w.targets.some((t) => t.review)
+      ? '<p class="caption">有相應到期錯題時，每日優先分給複習的時間從約 40% 調到 55%；剩餘時間依題目長度安排。</p>'
+      : "") +
+    "<details><summary>排課依據</summary><p>每項技能至少有兩次跨日複習時，以跨日表現判斷；不足兩次時，參考所有已知結果的複習。至少兩次且答對率低於 75%，下週優先重練。模測採這週最近一份有作答的卷，該科有作答且低於 2 / 3 時加練新題。未答題計零分，整科留白時尚無足夠證據判斷該技能。</p></details>" +
+    '<p class="caption">' +
+    (start === current
+      ? "這份預告會更新到週日，下週一自動套用。"
+      : "這份調整適用於上方日期所示的一週。") +
+    ' 每日總量沿用你設定的時間。</p><div class="tools"><a href="#today" class="plain">查看今日計畫</a></div></section>'
+  );
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-week]");
+  if (!b || b.disabled) return;
+  selectedWeek = b.dataset.week === weekMonday(day()) ? null : b.dataset.week;
+  render();
+  main.querySelector(".week-nav strong").setAttribute("tabindex", "-1");
+  main.querySelector(".week-nav strong").focus({ preventScroll: true });
+});

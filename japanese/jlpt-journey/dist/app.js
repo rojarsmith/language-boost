@@ -343,7 +343,15 @@ function planCard(plan) {
       "</span><span><strong>" +
       planTitle(task) +
       "</strong><small>" +
-      (state.mockFocus[skill] > 0 ? "模測補強 · " : "") +
+      ((
+        task.kind === "review"
+          ? plan.weeklyTargets[skill].review
+          : plan.weeklyTargets[skill].fresh
+      )
+        ? "上週回顧 · "
+        : state.mockFocus[skill] > 0
+          ? "模測補強 · "
+          : "") +
       (weak ? "弱項加練" : planNames[task.kind]) +
       " · " +
       count +
@@ -387,8 +395,11 @@ function planCard(plan) {
     "</div></section>"
   );
 }
+function currentDailyPlan() {
+  return dailyPlan(curriculum, state, day(), mockBook.history);
+}
 function today() {
-  const plan = dailyPlan(curriculum, state, day());
+  const plan = currentDailyPlan();
   return (
     hero(plan) +
     '<div class="columns">' +
@@ -427,7 +438,7 @@ function planSettings() {
   );
 }
 function startPlan(requestedId) {
-  const plan = dailyPlan(curriculum, state, day());
+  const plan = currentDailyPlan();
   const task = requestedId
     ? plan.tasks.find((t) => t.id === requestedId)
     : plan.tasks[0];
@@ -555,7 +566,7 @@ function notes() {
 }
 function page() {
   const name = location.hash.slice(1);
-  return ["route", "notes", "mock"].includes(name) ? name : "today";
+  return ["route", "notes", "mock", "weekly"].includes(name) ? name : "today";
 }
 function render() {
   renderedDate = day();
@@ -564,7 +575,9 @@ function render() {
     if (a.hash === "#" + key) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   });
-  main.innerHTML = { today, route, notes, mock: mockPage }[key]();
+  main.innerHTML = { today, route, notes, mock: mockPage, weekly: weeklyPage }[
+    key
+  ]();
 }
 function show(title, body, label = "單元練習") {
   player.pause();
@@ -712,10 +725,12 @@ function record(id, correct, mode) {
       due: day(),
       step: 0,
       misses: (state.review[id]?.misses || 0) + 1,
+      lastAttemptDay: day(),
     };
     return;
   }
   const r = state.review[id];
+  if (r) r.lastAttemptDay = day();
   if (mode !== "review" || !r || r.due > day()) return;
   const intervals = [1, 3, 7];
   if (r.step >= intervals.length) delete state.review[id];
@@ -749,8 +764,7 @@ dialog.addEventListener("submit", (event) => {
     correct = Number(new FormData(form).get("choice")) === q.answer;
   if (
     s.type === "plan" &&
-    (s.date !== day() ||
-      !dailyPlan(curriculum, state, day()).tasks.some((t) => t.id === id))
+    (s.date !== day() || !currentDailyPlan().tasks.some((t) => t.id === id))
   ) {
     startPlan();
     return;
@@ -760,10 +774,17 @@ dialog.addEventListener("submit", (event) => {
   state.answers++;
   if (!state.days.includes(day())) state.days.push(day());
   const kind = s.task?.kind || (s.type === "review" ? "review" : "new");
+  const previousDay = state.review[id]?.lastAttemptDay;
   record(id, correct, kind);
   if (s.type !== "diagnostic") {
     const log = (state.activity[day()] ||= []);
-    log.push({ id, kind, minutes: questionMinutes(curriculum, id, kind) });
+    log.push({
+      id,
+      kind,
+      minutes: questionMinutes(curriculum, id, kind),
+      correct,
+      ...(kind === "review" && previousDay ? { previousDay } : {}),
+    });
     if (correct && !id.includes("-d-")) state.learned[id] = day();
     const skill = questionSkill(curriculum, id);
     if (correct && s.type === "plan" && state.mockFocus[skill] > 0)
@@ -797,9 +818,7 @@ dialog.addEventListener("submit", (event) => {
     (s.type === "plan"
       ? button(
           "start",
-          dailyPlan(curriculum, state, day()).tasks.length
-            ? "繼續今日計畫"
-            : "查看今日成果",
+          currentDailyPlan().tasks.length ? "繼續今日計畫" : "查看今日成果",
         )
       : button(end ? "finish" : "next", end ? "查看結果" : "下一題")) +
     "</div>";

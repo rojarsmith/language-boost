@@ -979,7 +979,7 @@ progress {
   }
   .mast nav {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 @media (max-width: 420px) {
@@ -992,5 +992,118 @@ progress {
   .mock-dot {
     width: 36px;
     height: 38px;
+  }
+}
+.week-nav,
+.week-nav > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.week-nav {
+  justify-content: space-between;
+  margin-top: 14px;
+}
+.week-nav button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.week-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-block: 1rem;
+}
+.week-stats div {
+  border-left: 3px solid #d1c4ad;
+  padding-left: 12px;
+}
+.week-stats strong,
+.week-stats span {
+  display: block;
+}
+.week-stats strong {
+  font:
+    700 2rem Georgia,
+    serif;
+  color: var(--red);
+}
+.week-stats span {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.week-topics,
+.week-actions {
+  padding-left: 1.25rem;
+}
+.week-topics span {
+  color: var(--muted);
+}
+.week-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.week-pair .block {
+  margin: 0;
+}
+.weekly-table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 12px 0;
+  font-variant-numeric: tabular-nums;
+}
+.weekly-table th,
+.weekly-table td {
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+}
+.weekly-table th:first-child {
+  text-align: left;
+}
+.weekly-table thead {
+  color: #4e5b57;
+  background: #f2f2eb;
+  font-size: 0.9rem;
+}
+.week-actions li {
+  margin-bottom: 0.7rem;
+}
+@media (max-width: 720px) {
+  .week-pair {
+    grid-template-columns: 1fr;
+  }
+  .week-stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (min-width: 651px) and (max-width: 920px) {
+  .mast .bar {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0;
+    padding-top: 10px;
+  }
+  .mast nav {
+    grid-column: 1 / -1;
+    justify-content: space-between;
+  }
+  .mast nav a {
+    min-height: 44px;
+  }
+  .mast .goal {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+@media (max-width: 650px) {
+  .mast nav a {
+    font-size: 0.82rem;
+    padding-inline: 1px;
+  }
+  .mast nav .ico {
+    display: none;
   }
 }

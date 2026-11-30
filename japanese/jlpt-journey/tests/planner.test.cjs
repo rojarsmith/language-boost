@@ -8,6 +8,7 @@ const files = [
   "curriculum.js",
   ...[5, 4, 3, 2, 1].map((n) => "extra-n" + n + ".js"),
   "planner.js",
+  "weekly.js",
   "mock-model.js",
   ...[5, 4, 3, 2, 1].map((n) => "mock-n" + n + ".js"),
 ];
@@ -22,6 +23,10 @@ const { course, plan, completed, mocks, begin, finish, apply } =
     context,
   );
 const today = "2026-11-25";
+const { summary, monday } = vm.runInContext(
+  "({summary:weeklySummary,monday:weekMonday})",
+  context,
+);
 const fresh = () => ({
   level: 0,
   minutes: 25,
@@ -29,6 +34,114 @@ const fresh = () => ({
   learned: {},
   activity: {},
   review: {},
+});
+test("calendar weeks separate delayed review outcomes, legacy workload and first-seen exam results", () => {
+  assert.equal(monday("2027-01-01"), "2026-12-28");
+  const s = fresh();
+  const review = { id: "0-3-1", kind: "review", minutes: 2 };
+  s.activity["2026-11-22"] = [review];
+  s.activity["2026-11-23"] = [
+    review,
+    { ...review, correct: false, previousDay: "2026-11-22" },
+    { ...review, correct: true, previousDay: "2026-11-23" },
+  ];
+  s.activity["2026-11-29"] = [
+    { ...review, correct: true, previousDay: "2026-11-23" },
+  ];
+  s.activity["2026-11-30"] = [review];
+  const paper = {
+    ended: new Date(2026, 10, 29, 23, 59).valueOf(),
+    points: [3, 3, 3, 1],
+    answers: [...Array(10).fill(0), null, null],
+  };
+  const w = summary(
+    course,
+    s.activity,
+    [paper, { ...paper, ended: new Date(2026, 10, 30, 0, 0).valueOf() }],
+    "2026-11-25",
+  );
+  assert.equal(w.practice, 4);
+  assert.equal(w.days, 2);
+  assert.equal(w.minutes, 8);
+  assert.equal(w.papers.length, 1);
+  const r = w.rows[3];
+  assert.deepEqual(
+    [
+      r.reviews,
+      r.scored,
+      r.correct,
+      r.delayed,
+      r.delayedCorrect,
+      r.mockCorrect,
+      r.mockTotal,
+      r.blanks,
+    ],
+    [4, 3, 2, 2, 1, 1, 3, 2],
+  );
+  assert.ok(w.targets[3].fresh && w.targets[3].review);
+});
+test("weekly evidence changes next week's real plan and then expires, within the same time budget", () => {
+  const s = fresh();
+  s.minutes = 10;
+  const paper = {
+    ended: new Date(2026, 10, 27, 10).valueOf(),
+    points: [3, 3, 3, 1],
+    answers: Array(12).fill(0),
+  };
+  const review = {
+    id: "0-1-0",
+    kind: "review",
+    minutes: 1,
+    correct: false,
+    previousDay: "2026-11-24",
+  };
+  s.activity[today] = [review, { ...review, id: "0-1-1" }];
+  for (const j of [0, 1, 4, 5])
+    for (let k = 0; k < 3; k++)
+      s.review[`0-${j}-${k}`] = { due: "2026-11-25", step: 0 };
+  let p = plan(course, s, "2026-11-30", [paper]);
+  assert.deepEqual(
+    Array.from(p.tasks.slice(0, 6), (t) => Number(t.id.split("-")[1]) % 4),
+    Array(6).fill(1),
+  );
+  assert.equal(p.tasks[6].kind, "new");
+  assert.equal(Number(p.tasks[6].id.split("-")[1]) % 4, 3);
+  assert.ok(p.tasks.reduce((n, t) => n + t.minutes, 0) <= 10);
+  for (const date of ["2026-11-29", "2026-12-07"])
+    assert.ok(
+      plan(course, s, date, [paper]).weeklyTargets.every(
+        (t) => !t.review && !t.fresh,
+      ),
+    );
+});
+test("a newer completed paper supersedes an earlier weak result; blanks and unknown history stay explicit", () => {
+  const p = {
+    ended: new Date(2026, 10, 24, 10).valueOf(),
+    points: [1, 2, 2, 3],
+    answers: Array(12).fill(0),
+  };
+  const better = {
+    ...p,
+    ended: p.ended + 10000,
+    points: [3, 2, 2, 0],
+    answers: [...Array(9).fill(0), null, null, null],
+  };
+  const empty = {
+    ...p,
+    ended: better.ended + 10000,
+    points: [0, 0, 0, 0],
+    answers: Array(12).fill(null),
+  };
+  const w = summary(
+    course,
+    { [today]: [{ id: "0-0-0", kind: "review", minutes: 1 }] },
+    [p, better, empty],
+    today,
+  );
+  assert.equal(w.rows[0].mockTotal, 9);
+  assert.equal(w.rows[0].mockCorrect, 4);
+  assert.equal(w.rows[0].scored, 0);
+  assert.ok(w.targets.every((t) => !t.fresh && !t.review));
 });
 test("all five levels have original IDs, four skill strands, valid questions and matching audio", () => {
   assert.equal(course.length, 5);
