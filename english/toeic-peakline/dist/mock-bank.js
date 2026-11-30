@@ -3798,5 +3798,385 @@ const mockQuestions = [
     ],
     "right": 2,
     "why": "讀者下班後最快 10:35 抵達。Elm Square 和 Pier Street 的停靠時段都已結束，仍可到 Hill Park 等候 11:00 的車。"
+  },
+  {
+    "id": "mu01",
+    "mode": "L",
+    "part": 2,
+    "skill": "確認交件對象",
+    "material": "Who should receive the original customs declaration?",
+    "prompt": "Choose the best response.",
+    "choices": [
+      "In the envelope with the blue seal.",
+      "The export clerk at counter four.",
+      "We declared all three parcels."
+    ],
+    "right": 1,
+    "why": "Who 詢問收件人。四號櫃檯的出口業務員是負責收正本的人。"
+  },
+  {
+    "id": "mu02",
+    "mode": "L",
+    "part": 2,
+    "skill": "間接回應",
+    "material": "Can we start the interview in the conference room now?",
+    "prompt": "Choose the best response.",
+    "choices": [
+      "The room was painted last month.",
+      "I interviewed her on Tuesday.",
+      "The previous candidate is still in there."
+    ],
+    "right": 2,
+    "why": "前一位應徵者仍在會議室，暗示目前還不能使用。"
+  },
+  {
+    "id": "mu03",
+    "mode": "L",
+    "part": 3,
+    "skill": "辨認預期用途",
+    "material": "Why did you order transparent pockets for the equipment cases?||Every case has a checklist. If we slip it into a pocket on the lid, the crew can read it without opening the case.||I'll attach them before the next job.",
+    "prompt": "What are the pockets for?",
+    "choices": [
+      "Displaying the checklists.",
+      "Storing spare keys.",
+      "Keeping the lids shut.",
+      "Protecting the crew's phones."
+    ],
+    "right": 0,
+    "why": "透明袋裝在箱蓋上，用來展示核對清單，工作人員不必開箱就能閱讀。"
+  },
+  {
+    "id": "mu04",
+    "mode": "L",
+    "part": 3,
+    "skill": "辨認變更地點的原因",
+    "material": "I thought the interview booth was going next to the coffee cart.||We tried recording there this morning. The grinder drowned out every other word. Let's use the corner by the coat rack instead.||I'll move the microphones.",
+    "prompt": "Why will the speakers move the booth?",
+    "choices": [
+      "It blocks the way to the coat rack.",
+      "The coffee cart needs more space.",
+      "The microphones need a power outlet.",
+      "Background noise interferes with the recording."
+    ],
+    "right": 3,
+    "why": "drowned out 表示聲音被蓋過。咖啡研磨機讓人聽不清錄音內容，因此要換位置。"
+  },
+  {
+    "id": "mu05",
+    "mode": "L",
+    "part": 4,
+    "skill": "時間變更",
+    "material": "Attention, auction volunteers. The preview still opens at nine, but the first lot will no longer go on sale at ten. Bidding will start forty minutes later to give visitors more time to examine the furniture. Please take your positions five minutes before bidding starts.",
+    "prompt": "When will bidding begin?",
+    "choices": [
+      "At 9:00.",
+      "At 10:00.",
+      "At 10:35.",
+      "At 10:40."
+    ],
+    "right": 3,
+    "why": "原訂 10:00 開始競標，延後 40 分鐘即為 10:40。10:35 是志工就位時間。"
+  },
+  {
+    "id": "mu06",
+    "mode": "L",
+    "part": 4,
+    "skill": "依條件選擇登記方式",
+    "material": "Welcome to the sailing club. If you have already passed our swimming test, give your name to the instructor on the pier. If you have not yet taken the test, sign up for it at the office. The instructor will assign boats only after checking the list.",
+    "prompt": "What should members who have already passed the test do?",
+    "choices": [
+      "Choose a boat at the office.",
+      "Give their names to the instructor.",
+      "Sign up for another test.",
+      "Wait for a notice by mail."
+    ],
+    "right": 1,
+    "why": "通過測驗的會員要在碼頭向教練報姓名。還沒測驗的人才到辦公室報名。"
+  },
+  {
+    "id": "mu07",
+    "mode": "R",
+    "part": 5,
+    "skill": "主詞與動詞一致",
+    "material": "",
+    "prompt": "The list of items excluded from the moving company's insurance policy _____ on the last page of the contract.",
+    "choices": [
+      "appear",
+      "appearing",
+      "appears",
+      "have appeared"
+    ],
+    "right": 2,
+    "why": "主詞是單數的 The list，後面的 of items 不改變主詞數量，因此用 appears。"
+  },
+  {
+    "id": "mu08",
+    "mode": "R",
+    "part": 5,
+    "skill": "詞性判斷",
+    "material": "",
+    "prompt": "To avoid disturbing the tour, the guide reminded visitors to close the doors _____.",
+    "choices": [
+      "quietly",
+      "quietness",
+      "quiet",
+      "quieter"
+    ],
+    "right": 0,
+    "why": "空格修飾 close the doors 這個動作，表示「輕聲關門」，選副詞 quietly。"
+  },
+  {
+    "id": "mu09",
+    "mode": "R",
+    "part": 6,
+    "skill": "理解轉折與例外",
+    "material": "The design team welcomes feedback on all three proposed logos. Comments may be brief. _____, each comment must identify the logo it refers to, or the team cannot use it.",
+    "prompt": "Which expression best fills the gap?",
+    "choices": [
+      "In other words",
+      "For instance",
+      "As a result",
+      "However"
+    ],
+    "right": 3,
+    "why": "前句放寬字數要求，後句提出仍須遵守的條件，應以 However 轉折。"
+  },
+  {
+    "id": "mu10",
+    "mode": "R",
+    "part": 6,
+    "skill": "核對前後句的指涉",
+    "material": "Our bike couriers sometimes struggled to find entrances in the industrial park. _____. The arrows on it show which side of each building has a delivery door.",
+    "prompt": "Which sentence best fills the gap?",
+    "choices": [
+      "We introduced a larger size of courier bag.",
+      "The park manager gave us a detailed map.",
+      "The couriers now wear matching jackets.",
+      "The buildings are numbered in order."
+    ],
+    "right": 1,
+    "why": "後句的 it 指可畫上箭頭、標示入口位置的物件，因此應補入園區經理提供地圖。"
+  },
+  {
+    "id": "mu11",
+    "mode": "R",
+    "part": 7,
+    "skill": "理解政策適用範圍",
+    "material": "Instrument hire policy • Rental violins come with a bow and a hard case. Strings broken during the rental must be replaced at the renter's expense. We replace strings free of charge if a defect is recorded on the pickup inspection sheet.",
+    "prompt": "When will the shop cover the cost of replacing a string?",
+    "choices": [
+      "Whenever a violin is returned in its case.",
+      "When a renter brings a spare bow.",
+      "When the defect was noted at pickup.",
+      "Whenever a string breaks during rehearsal."
+    ],
+    "right": 2,
+    "why": "免費更換限於取件檢查表上已記錄的瑕疵。租用期間自行斷裂的琴弦由承租人負擔。"
+  },
+  {
+    "id": "mu12",
+    "mode": "R",
+    "part": 7,
+    "skill": "跨文件核對",
+    "material": "Luggage transfer service • The Basic van carries up to six bags for $30. The Plus van carries up to ten bags for $42. Both prices include one hotel stop. Each additional hotel stop costs $6.\nTour leader's request • Our group has eight suitcases. Please pick them all up at the station and drop them off at two hotels in a single trip.",
+    "prompt": "What should the tour leader budget for the transfer?",
+    "choices": [
+      "$36.",
+      "$42.",
+      "$48.",
+      "$54."
+    ],
+    "right": 2,
+    "why": "8 件行李必須選 Plus 車，基本費 42 元含一間飯店。第二間飯店加 6 元，共 48 元。"
+  },
+  {
+    "id": "mv01",
+    "mode": "L",
+    "part": 2,
+    "skill": "詢問補貨頻率",
+    "material": "How often do you replenish the first-aid boxes?",
+    "prompt": "Choose the best response.",
+    "choices": [
+      "Every other Friday.",
+      "On the shelf by the sink.",
+      "We ordered the smaller boxes."
+    ],
+    "right": 0,
+    "why": "How often 詢問頻率。Every other Friday 表示每隔一個星期五補貨。"
+  },
+  {
+    "id": "mv02",
+    "mode": "L",
+    "part": 2,
+    "skill": "間接回應",
+    "material": "Do you have a spare ticket for the harbor tour?",
+    "prompt": "Choose the best response.",
+    "choices": [
+      "The harbor is north of here.",
+      "I just gave my last one to the receptionist.",
+      "It was a guided tour."
+    ],
+    "right": 1,
+    "why": "對方剛把最後一張票給了接待員，表示手上已經沒有多的票。"
+  },
+  {
+    "id": "mv03",
+    "mode": "L",
+    "part": 3,
+    "skill": "時間變更",
+    "material": "I have the orientation down for the eighteenth. Is that still the date?||The speaker can't get here that week. We've pushed it back exactly one week, but we'll still start at nine.||I'll change the date on the welcome letters.",
+    "prompt": "On what date will the orientation now take place?",
+    "choices": [
+      "On the eleventh.",
+      "On the seventeenth.",
+      "On the eighteenth.",
+      "On the twenty-fifth."
+    ],
+    "right": 3,
+    "why": "原訂 18 日，pushed it back exactly one week 表示延後七天，因此改到 25 日。"
+  },
+  {
+    "id": "mv04",
+    "mode": "L",
+    "part": 3,
+    "skill": "聽懂更換設備的理由",
+    "material": "The display tablet works fine at my desk. Why swap it for the other one at the kiosk?||Visitors will be standing when they sign in. The other tablet has a wider viewing angle, so they won't need to bend down to read it.||I'll set it up there.",
+    "prompt": "Why does the second speaker prefer the other tablet?",
+    "choices": [
+      "It weighs less.",
+      "It stores more visitor names.",
+      "People can read it more easily while standing.",
+      "It takes less time to charge."
+    ],
+    "right": 2,
+    "why": "另一台平板可視角較廣，訪客站著也能看清楚，無須彎腰。"
+  },
+  {
+    "id": "mv05",
+    "mode": "L",
+    "part": 4,
+    "skill": "辨識退費方式",
+    "material": "A notice for riders of the lakeside tram. Service has been suspended for the rest of the day. If you bought your ticket online, the fare will go back to your card automatically. If you paid cash, take your ticket to the kiosk beside the tram stop for a refund.",
+    "prompt": "What should a rider who paid cash do?",
+    "choices": [
+      "Take the ticket to the kiosk.",
+      "Wait for a credit to appear on a card.",
+      "Call the online booking office.",
+      "Give the ticket to the driver."
+    ],
+    "right": 0,
+    "why": "現金購票者須拿票到站旁服務亭辦理退費。自動退回卡片只適用線上購票。"
+  },
+  {
+    "id": "mv06",
+    "mode": "L",
+    "part": 4,
+    "skill": "辨認尚待確認的事項",
+    "material": "Hello, this is June from the bakery equipment showroom. I've reserved the oven you asked to see. Before I prepare the demonstration, please let me know which dough you plan to bring. Bread and pastry need different settings, and I'd like the oven ready when you arrive.",
+    "prompt": "What information does June request?",
+    "choices": [
+      "How many ovens the customer owns.",
+      "Which type of dough the customer will bring.",
+      "When the showroom should close.",
+      "Who baked the demonstration samples."
+    ],
+    "right": 1,
+    "why": "June 想提前調好烤箱，因此來電確認客人會帶哪一種麵糰。"
+  },
+  {
+    "id": "mv07",
+    "mode": "R",
+    "part": 5,
+    "skill": "辨認動詞搭配",
+    "material": "",
+    "prompt": "The supervisor reminded the evening crew _____ the alarm before locking the back door.",
+    "choices": [
+      "activating",
+      "activated",
+      "to activate",
+      "activation"
+    ],
+    "right": 2,
+    "why": "remind someone to do something 表示提醒某人去做某事，此處接 to activate。"
+  },
+  {
+    "id": "mv08",
+    "mode": "R",
+    "part": 5,
+    "skill": "詞性判斷",
+    "material": "",
+    "prompt": "Before approving the proposal, the board requested written _____ of the estimated costs.",
+    "choices": [
+      "confirm",
+      "confirmed",
+      "confirming",
+      "confirmation"
+    ],
+    "right": 3,
+    "why": "形容詞 written 修飾名詞，written confirmation of the estimated costs 表示對預估費用的書面確認。"
+  },
+  {
+    "id": "mv09",
+    "mode": "R",
+    "part": 6,
+    "skill": "選擇符合語境的動詞",
+    "material": "We have enough volunteers to cover the ticket desk for most of the festival. One evening shift is still open. If you can _____ that shift, please contact the coordinator by noon.",
+    "prompt": "Which verb best fills the gap?",
+    "choices": [
+      "cover",
+      "print",
+      "weigh",
+      "label"
+    ],
+    "right": 0,
+    "why": "尚有一個晚班缺人，cover a shift 表示接下該班次。"
+  },
+  {
+    "id": "mv10",
+    "mode": "R",
+    "part": 6,
+    "skill": "理解後句所述措施",
+    "material": "The pottery studio shares a sink with the café next door. Clay residue kept blocking the drain. _____. The sediment now settles in those containers rather than entering the shared pipes.",
+    "prompt": "Which sentence best fills the gap?",
+    "choices": [
+      "We began serving coffee in the studio.",
+      "We moved the sink closer to the door.",
+      "We put buckets beside the worktables for rinsing tools.",
+      "We ordered new brushes for the café."
+    ],
+    "right": 2,
+    "why": "those containers 指前句要出現的容器。改在桶內洗工具，泥沙就能沉在桶底。"
+  },
+  {
+    "id": "mv11",
+    "mode": "R",
+    "part": 7,
+    "skill": "辨認續借資格",
+    "material": "Map archive notice • Folded trail maps may be borrowed for seven days. You may renew a map once if no one else has requested it. Wall maps must be consulted in the reading room, even if there is no waiting list.",
+    "prompt": "Which map may a borrower renew?",
+    "choices": [
+      "A wall map with no waiting list.",
+      "A folded map on its first loan with no pending request.",
+      "A folded map that has already been renewed once.",
+      "A wall map requested by another visitor."
+    ],
+    "right": 1,
+    "why": "只有可外借的摺疊地圖能續借，且須尚未續借過、也無其他人預約。"
+  },
+  {
+    "id": "mv12",
+    "mode": "R",
+    "part": 7,
+    "skill": "跨文件核對",
+    "material": "Storage cabinet list • Cedar has an internal width of 84 cm and no lock. Ash is 76 cm wide inside and has a lock. Pine is 82 cm wide inside and has a lock. Each cabinet has a single undivided shelf.\nExhibitor's note • The sample tray is 80 cm wide and must lie flat across the shelf without turning. Our contract requires us to lock the samples away overnight.",
+    "prompt": "Which cabinet should the exhibitor choose?",
+    "choices": [
+      "Cedar only.",
+      "Ash only.",
+      "Either Cedar or Pine.",
+      "Pine only."
+    ],
+    "right": 3,
+    "why": "展示盤需要至少 80 公分內寬，還要能上鎖。Cedar 沒有鎖，Ash 寬度不夠，只有 Pine 同時符合。"
   }
 ];

@@ -4,7 +4,7 @@ const {resolve} = require('node:path');
 const {pathToFileURL} = require('node:url');
 const {chromium} = require(process.env.PLAYWRIGHT_PACKAGE || 'playwright');
 
-test('papers O through T report all four practiced skills from their own scored questions', async () => {
+test('papers O through V report all four practiced skills from their own scored questions', async () => {
   const browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE});
   try {
     const page = await browser.newPage();
@@ -24,7 +24,9 @@ test('papers O through T report all four practiced skills from their own scored 
       {form:'Q', blank:'mq04', wrong:'mq12', missedSkills:['時間變更','跨文件核對']},
       {form:'R', blank:'mr02', wrong:'mr08', missedSkills:['間接回應','詞性判斷']},
       {form:'S', blank:'ms07', wrong:'ms03', missedSkills:['詞性判斷','時間變更']},
-      {form:'T', blank:'mt12', wrong:'mt02', missedSkills:['跨文件核對','間接回應']}
+      {form:'T', blank:'mt12', wrong:'mt02', missedSkills:['跨文件核對','間接回應']},
+      {form:'U', blank:'mu02', wrong:'mu05', missedSkills:['間接回應','時間變更']},
+      {form:'V', blank:'mv08', wrong:'mv12', missedSkills:['詞性判斷','跨文件核對']}
     ];
     for (const {form, blank, wrong, missedSkills} of scenarios) {
       for (const type of ['focus-time','focus-reply','focus-word','focus-docs']) {
@@ -39,15 +41,16 @@ test('papers O through T report all four practiced skills from their own scored 
       await mock('start-'+form);
       const paper = await page.evaluate(form => mockQuestions.filter(q => q.id.startsWith('m'+form.toLowerCase())),form);
       for (const [i,q] of paper.entries()) {
-        if (q.id!==blank) await page.getByRole('radio').nth(q.id===wrong?(q.right+1)%q.choices.length:q.right).check();
-        if (i<11) await mock('next');
+        const card = page.locator('#mock-paper[data-index="'+i+'"]');
+        await card.waitFor();
+        if (q.id!==blank) await card.getByRole('radio').nth(q.id===wrong?(q.right+1)%q.choices.length:q.right).check();
+        if (i<11) await card.getByRole('button',{name:'下一題'}).click();
       }
       await submit();
       const outcome = page.locator('section').filter({has:page.getByRole('heading',{name:'加練後的同技巧表現'})});
-      assert.equal(await outcome.locator('li').count(),4);
-      for (const skill of ['時間變更','間接回應','詞性判斷','跨文件核對']) {
-        await outcome.getByText(skill+' · 答對 '+(missedSkills.includes(skill)?0:1)+' / 1 題',{exact:true}).waitFor();
-      }
+      const expected = ['時間變更','間接回應','詞性判斷','跨文件核對'].map(skill =>
+        skill+' · 答對 '+(missedSkills.includes(skill)?0:1)+' / 1 題');
+      assert.deepEqual((await outcome.locator('li').allTextContents()).sort(),expected.sort(),form+' 卷技巧計分');
     }
   } finally { await browser.close(); }
 });

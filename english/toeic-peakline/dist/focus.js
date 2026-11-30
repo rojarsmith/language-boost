@@ -1,9 +1,9 @@
 // Only tag questions whose correct answer actually requires the skill.
 const focusSkills = {
-  'focus-time': {name: '時間變更', mockIds: ['mg06', 'mk11', 'mm05', 'mo05', 'mp03', 'mq04', 'mr06', 'ms03', 'mt05']},
-  'focus-reply': {name: '間接回應', mockIds: ['ma02', 'mc02', 'me02', 'mf02', 'mg02', 'mh02', 'mi02', 'mj02', 'mk02', 'ml02', 'mo02', 'mp02', 'mq02', 'mr02', 'ms02', 'mt02']},
-  'focus-word': {name: '詞性判斷', mockIds: ['ma08', 'me08', 'mf07', 'mg08', 'mi08', 'mj08', 'mk08', 'ml07', 'mn08', 'mo08', 'mp08', 'mq08', 'mr08', 'ms07', 'mt08']},
-  'focus-docs': {name: '跨文件核對', mockIds: ['ma12', 'mb12', 'mc12', 'md12', 'me12', 'mf12', 'mg12', 'mh12', 'mi12', 'mj12', 'mk12', 'ml12', 'mm12', 'mn12', 'mo12', 'mp12', 'mq12', 'mr12', 'ms12', 'mt12']}
+  'focus-time': {name: '時間變更', mockIds: ['mg06', 'mk11', 'mm05', 'mo05', 'mp03', 'mq04', 'mr06', 'ms03', 'mt05', 'mu05', 'mv03']},
+  'focus-reply': {name: '間接回應', mockIds: ['ma02', 'mc02', 'me02', 'mf02', 'mg02', 'mh02', 'mi02', 'mj02', 'mk02', 'ml02', 'mo02', 'mp02', 'mq02', 'mr02', 'ms02', 'mt02', 'mu02', 'mv02']},
+  'focus-word': {name: '詞性判斷', mockIds: ['ma08', 'me08', 'mf07', 'mg08', 'mi08', 'mj08', 'mk08', 'ml07', 'mn08', 'mo08', 'mp08', 'mq08', 'mr08', 'ms07', 'mt08', 'mu08', 'mv08']},
+  'focus-docs': {name: '跨文件核對', mockIds: ['ma12', 'mb12', 'mc12', 'md12', 'me12', 'mf12', 'mg12', 'mh12', 'mi12', 'mj12', 'mk12', 'ml12', 'mm12', 'mn12', 'mo12', 'mp12', 'mq12', 'mr12', 'ms12', 'mt12', 'mu12', 'mv12']}
 };
 
 function countFocus(rows, type) {
