@@ -86,6 +86,26 @@ test("N3 decision grammar schedules independent scenarios from both entry points
     assert.equal(plan(course, s, row.due).tasks[0].id, "2-fdecision-1");
   }
 });
+test("N3 habit and ability checks keep their own dates and results beside decision grammar", () => {
+  const s = fresh();
+  s.level = 2;
+  for (const id of ["2-1-0", "2-9-3", "2-fhabit-s"]) {
+    s.activity = { "2026-11-27": [
+      { id, kind: id.endsWith("-s") ? "focusStarter" : "new", correct: false, minutes: 2 },
+      { id: "2-1-2", kind: "new", correct: false, minutes: 2 },
+    ] };
+    const checks = (date) => plan(course, s, date).tasks.filter((t) => t.kind === "focusCheck");
+    assert.equal(checks("2026-11-29").length, 0);
+    const due = checks("2026-11-30");
+    assert.deepEqual(Array.from(due, (t) => t.id).sort(), ["2-fdecision-0", "2-fhabit-0"]);
+    s.activity["2026-11-30"] = due.map((t) => ({ ...t, correct: t.id === "2-fhabit-0" }));
+    const rows = focusProgress(s, [], "2026-12-06");
+    assert.deepEqual(Array.from(rows, (r) => [r.topic.key, r.streak, r.due]), [
+      ["decision", 0, "2026-12-03"], ["habit", 1, "2026-12-07"],
+    ]);
+    assert.equal(checks("2026-12-07").find((t) => t.id.startsWith("2-fhabit-")).id, "2-fhabit-1");
+  }
+});
 test("focus checks respect dates, exposed items, weekly boundaries, time budget and two separate passes", () => {
   const s = fresh();
   s.minutes = 5;
