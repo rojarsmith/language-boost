@@ -29,12 +29,15 @@ function recentFirstAttempts(results, selected) {
   return [...firstByForm.values()].slice(-3);
 }
 
-function pendingFocusChecks(history, results, form) {
-  if (results.some(exam => exam.form === form)) return [];
+function paperTestsSkill(form, type) {
+  return focusSkills[type].mockIds.some(id => id.startsWith('m' + form.toLowerCase()));
+}
+
+function pendingFocusChecks(history, results) {
   const measured = new Set();
   for (const exam of results) {
     for (const check of exam.focusChecks || []) {
-      if (focusSkills[check.type].mockIds.some(id => id.startsWith('m' + exam.form.toLowerCase()))) {
+      if (paperTestsSkill(exam.form, check.type)) {
         measured.add(check.drillId);
       }
     }
@@ -44,4 +47,15 @@ function pendingFocusChecks(history, results, form) {
     if (drillId && Object.hasOwn(focusSkills, type)) latest.set(type, {type, drillId});
   }
   return [...latest.values()].filter(check => !measured.has(check.drillId));
+}
+
+function recommendFocusPaper(forms, results, pending) {
+  const used = new Set(results.map(exam => exam.form));
+  let best = null;
+  for (const form of forms) {
+    if (used.has(form)) continue;
+    const covered = pending.filter(check => paperTestsSkill(form, check.type));
+    if (covered.length > (best?.covered.length ?? 0)) best = {form, covered};
+  }
+  return best;
 }

@@ -155,7 +155,7 @@ window.addEventListener('storage',e=>{
   const previousDraft=state.drafts[active];
   state=readState();
   if(dialog.open&&JSON.stringify(previousDraft)!==JSON.stringify(state.drafts[active]))dialog.close();
-  if(screen!=='mock')render();
+  if(screen!=='mock'||!document.querySelector('#mock-paper'))render();
 });
 window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0);main.focus({preventScroll:true})});
 function idsFor(type,fullStage=false){
@@ -228,7 +228,8 @@ function record(s){
   state.history.push(entry);delete state.drafts[type];save();render();
   const num=s.responses.filter(r=>r.correct).length;
   if(entry.drillId){
-    modal(quizHeading('加練完成',trainingNames[type])+'<div class="result-number">'+num+' <small>/ '+s.ids.length+' 題答對</small></div><p>下一份首次作答的試卷會顯示「'+focusSkills[type].name+'」的答對題數。'+(num<s.ids.length?'本組錯題已加入錯題本。':'')+'</p>'+btn('回到模測檢討','close'));
+    modal(quizHeading('加練完成',trainingNames[type])+'<div class="result-number">'+num+' <small>/ '+s.ids.length+' 題答對</small></div>'+(num<s.ids.length?'<p>本組錯題已加入錯題本。</p>':'')+
+      timedMock.verificationOffer()+btn('回到模測檢討','close','action light'));
     return;
   }
   const summary=['L','R'].map(m=>{const group=s.responses.filter(r=>byId.get(r.id).mode===m);return group.length?(m==='L'?'聽力':'閱讀')+' '+accuracy(group):''}).filter(Boolean).join('　／　');

@@ -117,9 +117,23 @@ const timedMock = (() => {
 
   function title(form) { return '聽讀短模測 ' + form + ' 卷'; }
 
+  function verificationOffer(record = read()) {
+    const pending = pendingFocusChecks(state.history, record.results);
+    if (!pending.length || record.active) return '';
+    const best = recommendFocusPaper(forms, record.results, pending);
+    const names = checks => checks.map(check => focusSkills[check.type].name).join('、');
+    if (!best) return '<p class="lesson">目前沒有合適的新卷。已保留待驗證技巧：' + names(pending) + '。</p>';
+    const remaining = pending.filter(check => !best.covered.includes(check));
+    return '<div class="lesson"><b>推薦驗證卷</b><p>本卷可驗證：' + names(best.covered) + '。</p>' +
+      (remaining.length ? '<p>留待下次驗證：' + names(remaining) + '。</p>' : '') +
+      '<div class="result-buttons">' + action('開始 ' + best.form + ' 卷 · 驗證 ' + best.covered.length + ' 項技巧',
+        'verify-' + best.form) + '</div></div>';
+  }
+
   function landing(record) {
     const lastIndex = forms.indexOf(record.results[0]?.form);
     const next = forms[(lastIndex + 1) % forms.length];
+    const offer = verificationOffer(record);
     const history = record.results.map(r => {
       const score = labels(r).filter(row => row.correct).length;
       const date = new Date(r.finished).toLocaleString('zh-TW');
@@ -128,8 +142,8 @@ const timedMock = (() => {
     }).join('');
     return heading('限時模測') +
       '<section class="panel"><h2>8 分鐘聽讀短模測</h2><p class="sub">每卷 12 題，先聽力 6 題，再閱讀 6 題。兩部分共用 8 分鐘。可回頭改答或重播錄音；交卷後才顯示答案與解析。切換頁面或關閉瀏覽器時，時間繼續計算。</p>' +
-      '<p>建議從 ' + next + ' 卷開始。各卷題目獨立，未作答算錯。</p><div class="result-buttons">' +
-      forms.map(form => action('開始 ' + form + ' 卷', 'start-' + form, form !== next)).join('') +
+      (offer || '<p>建議從 ' + next + ' 卷開始。各卷題目獨立，未作答算錯。</p>') + '<div class="result-buttons">' +
+      forms.map(form => action('開始 ' + form + ' 卷', 'start-' + form, !!offer || form !== next)).join('') +
       '</div></section><section class="panel resource"><h2>模測紀錄</h2>' +
       (history ? '<ul class="score-list">' + history + '</ul>' : '<p class="meta">交卷後，可在這裡查看兩科答對題數與逐題檢討。</p>') + '</section>';
   }
@@ -180,9 +194,10 @@ const timedMock = (() => {
     if (!exam.focusChecks?.length) return '';
     const items = exam.focusChecks.map(({type}) => {
       const counts = countFocus(rows, type);
-      return '<li>' + focusSkills[type].name + ' · ' + (counts.total
+      return '<li class="focus-row"><span>' + focusSkills[type].name + ' · ' + (counts.total
         ? '答對 ' + counts.right + ' / ' + counts.total + ' 題'
-        : '本卷未出題，將在下一份新卷繼續追蹤') + '</li>';
+        : '本卷未出題，將在下一份新卷繼續追蹤') + '</span>' +
+        (counts.wrong ? btn('再加練' + focusSkills[type].name, 'start-' + type, 'action light') : '') + '</li>';
     });
     return '<section class="panel resource"><h2>加練後的同技巧表現</h2><ul>' + items.join('') + '</ul></section>';
   }
@@ -248,6 +263,18 @@ const timedMock = (() => {
     const control = e.target.closest('[data-mock]');
     if (!control) return;
     const name = control.dataset.mock;
+    const verify = name.startsWith('verify-');
+    if (verify && dialog.open) {
+      // Finish the dialog's close/redraw before moving focus to the first question.
+      const closed = new Promise(resolve => dialog.addEventListener('close', resolve, {once:true}));
+      dialog.close();
+      await closed;
+    }
+    if (verify && location.hash !== '#mock') {
+      const navigated = new Promise(resolve => window.addEventListener('hashchange', resolve, {once:true}));
+      go('mock');
+      await navigated;
+    }
     if (name === 'list' || name.startsWith('result-')) {
       selectedResult = name === 'list' ? null : name.slice(7);
       render();
@@ -257,13 +284,16 @@ const timedMock = (() => {
     if (name === 'finish' && !window.confirm('確定交卷？未作答的題目會以答錯計算。')) return;
     await change((record, now) => {
       const exam = record.active;
-      if (name.startsWith('start-')) {
+      if (verify || name.startsWith('start-')) {
         if (exam) return false;
-        const form = name.slice(6);
-        record.active = {id: crypto.randomUUID(), form, started: now, deadline: now + duration,
-          focusChecks: pendingFocusChecks(state.history, record.results, form),
-          index: 0, choices: Array(papers[form].length).fill(null)};
+        const form = name.slice(verify ? 7 : 6);
+        const pending = pendingFocusChecks(state.history, record.results);
         selectedResult = null;
+        // A different tab may already have used the suggested form.
+        if (verify && recommendFocusPaper(forms, record.results, pending)?.form !== form) return false;
+        record.active = {id: crypto.randomUUID(), form, started: now, deadline: now + duration,
+          focusChecks: record.results.some(r => r.form === form) ? [] : pending,
+          index: 0, choices: Array(papers[form].length).fill(null)};
       } else if (!matches(exam, control)) return false;
       else if (name === 'finish') closeAttempt(record, now);
       else exam.index = Math.max(0, Math.min(papers[exam.form].length - 1, exam.index + (name === 'next' ? 1 : -1)));
@@ -290,5 +320,5 @@ const timedMock = (() => {
   });
   window.addEventListener('pageshow', sync);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
-  return { page, feedback };
+  return { page, feedback, verificationOffer };
 })();
