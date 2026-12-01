@@ -4,6 +4,39 @@ const {resolve} = require('node:path');
 const {pathToFileURL} = require('node:url');
 const {chromium} = require(process.env.PLAYWRIGHT_PACKAGE || 'playwright');
 
+test('saved drill and mistake-book answers rank unseen, missed and corrected questions', async () => {
+  const browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE});
+  try {
+    const page = await browser.newPage();
+    const url = process.env.PEAKLINE_URL || pathToFileURL(resolve(__dirname, '../dist/index.html')).href;
+    await page.goto(url+'#mock');
+    const ids = (...numbers) => numbers.map(n=>'focus-word-'+n);
+    async function saveSession(type, correct, wrong) {
+      await page.evaluate(({type,correct,wrong})=>{
+        const responses = [...correct,...wrong].sort((a,b)=>a-b).map(n=>({
+          id:'focus-word-'+n, correct:correct.includes(n)
+        }));
+        state.history.push({day:day(),stage:0,type,responses});
+        save();
+      },{type,correct,wrong});
+      await page.reload();
+    }
+    const next = () => page.evaluate(()=>idsFor('focus-word'));
+    // Original three-question sets use the same IDs after upgrading the bank.
+    await saveSession('focus-word',[2],[1,3]);
+    assert.deepEqual(await next(),ids(4,5,6));
+    await saveSession('focus-word',[4,5,6],[]);
+    await saveSession('focus-word',[],[7]);
+    await saveSession('review',[1],[2]);
+    assert.deepEqual(await next(),ids(8,9,3));
+    await saveSession('focus-word',[3,8,9],[]);
+    assert.deepEqual(await next(),ids(7,2,4));
+    await saveSession('review',[2,7],[]);
+    assert.deepEqual(await next(),ids(4,5,6));
+    assert.deepEqual(await page.evaluate(()=>idsFor('focus-time')),['focus-time-1','focus-time-2','focus-time-3']);
+  } finally { await browser.close(); }
+});
+
 test('recommend the best unseen verification paper, start from the drill, and retry a missed skill', async () => {
   const browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE});
   try {
@@ -32,6 +65,7 @@ test('recommend the best unseen verification paper, start from the drill, and re
     await quiz.getByRole('button',{name:'開始 E 卷 · 驗證 1 項技巧'}).waitFor();
     await quiz.getByRole('button',{name:'回到模測檢討'}).click();
     await page.getByRole('button',{name:'加練時間變更（3 題）'}).click();
+    const firstTimeIds = await page.evaluate(()=>state.drafts['focus-time'].ids);
     await completeDrill();
     assert.match(await quiz.innerText(),/本卷可驗證：詞性判斷、時間變更/);
     const start = quiz.getByRole('button',{name:'開始 G 卷 · 驗證 2 項技巧'});
@@ -61,6 +95,9 @@ test('recommend the best unseen verification paper, start from the drill, and re
     assert.match(await outcome.innerText(),/詞性判斷 · 答對 1 \/ 1 題/);
     assert.equal(await outcome.getByRole('button').count(),1);
     await outcome.getByRole('button',{name:'再加練時間變更'}).click();
+    const retryIds = await page.evaluate(()=>state.drafts['focus-time'].ids);
+    assert.equal(retryIds.length,3);
+    assert(retryIds.every(id=>!firstTimeIds.includes(id)));
     await completeDrill();
     await quiz.getByRole('button',{name:'開始 K 卷 · 驗證 1 項技巧'}).waitFor();
     await page.reload();
@@ -139,11 +176,23 @@ test('papers O through Z report all four practiced skills from their own scored 
       {form:'Y', blank:'my12', wrong:'my03', missedSkills:['跨文件核對','時間變更']},
       {form:'Z', blank:'mz02', wrong:'mz08', missedSkills:['間接回應','詞性判斷']}
     ];
+    const seen = new Set();
     for (const {form, blank, wrong, missedSkills} of scenarios) {
       for (const type of ['focus-time','focus-reply','focus-word','focus-docs']) {
         const drills = page.locator('section').filter({has:page.getByRole('heading',{name:'弱項加練',exact:true})});
         await drills.locator('[data-act="start-'+type+'"]').click();
+        const ids = await page.evaluate(type=>state.drafts[type].ids,type);
+        assert.equal(new Set(ids).size,3);
         for (let i=0; i<3; i++) {
+          if (['O','P','Q'].includes(form)) {
+            assert(ids[i].startsWith(type+'-') && !seen.has(ids[i]),ids[i]);
+            seen.add(ids[i]);
+            if (type==='focus-time' || type==='focus-reply') {
+              const audio = page.locator('#quiz audio');
+              assert.equal(await audio.getAttribute('src'),'audio/'+ids[i]+'.mp3');
+              await audio.evaluate(async el => { await el.play(); el.pause(); if (!(el.duration>0)) throw Error(el.src); });
+            }
+          }
           await page.locator('#quiz [data-act="answer-0"]').click();
           await page.locator('#quiz [data-act="next"]').click();
         }
@@ -201,15 +250,17 @@ test('first-attempt window, four resumable drills, and verification on unseen pa
     assert.match(await focusPanel.innerText(), /優先加練「時間變更」、「跨文件核對」/);
     assert.match(await focusPanel.locator('.focus-row').filter({hasText:'間接回應'}).innerText(), /答錯 0 題 · 未作答 1 題/);
     const bank = await page.evaluate(() => focusQuestions);
-    assert.equal(bank.length,12);
-    assert.equal(new Set(bank.map(q => q.id)).size,12);
+    assert.equal(bank.length,36);
+    assert.equal(new Set(bank.map(q => q.id)).size,36);
     assert(await page.evaluate(() => Object.values(focusSkills).every(skill =>
       skill.mockIds.every(id => mockQuestions.some(q => q.id === id))) &&
       focusQuestions.every(q => ![...questions,...mockQuestions].some(old => old.id===q.id || old.material && old.material===q.material) && q.choices[q.right])));
     for (const type of ['focus-time','focus-reply','focus-word','focus-docs']) {
       await act('start-'+type);
-      const group = bank.filter(q => q.id.startsWith(type+'-'));
-      assert.equal(group.length,3);
+      assert.equal(bank.filter(q => q.id.startsWith(type+'-')).length,9);
+      const ids = await page.evaluate(type=>state.drafts[type].ids,type);
+      assert.equal(ids.length,3);
+      const group = ids.map(id=>bank.find(q=>q.id===id));
       for (const [i,q] of group.entries()) {
         if (q.mode === 'L') await page.locator('#quiz audio').evaluate(async audio => {
           await audio.play(); audio.pause(); if (!(audio.duration>0)) throw Error('Empty drill audio');

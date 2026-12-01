@@ -10,6 +10,8 @@ Choose **限時模測** for one of twenty-six original 8-minute papers (A–Z). 
 
 Papers O through Z each test schedule changes, indirect responses, parts of speech, and cross-document checks. After a three-question drill in **弱項加練**, **推薦驗證卷** lists the skills covered by the unused paper that tests the most pending skills. Ties follow paper order. Start it from the drill result or the timed mock list. After submission, each skill shows its own score and a wrong answer links directly to another drill. Skills without a matching question stay pending across visits.
 
+Each skill has nine drill questions. Each set draws three, starting with unseen questions, then questions last answered incorrectly, then other review questions. Within each review group, the oldest answer is revisited first. Completed mistake-book reviews count toward this order. Reopening an unfinished set resumes the same three questions.
+
 Missed and unanswered mock questions appear in **錯題本** with the form and reason. They use the same review schedule as practice mistakes, starting the day after submission. **今日訓練** uses the latest submitted paper to assign four questions to the weaker section and two to the other, or three each for a tie. An in-progress drill keeps its original questions.
 
 ## Beginner speaking and listening sprint

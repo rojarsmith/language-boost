@@ -6,6 +6,20 @@ const focusSkills = {
   'focus-docs': {name: '跨文件核對', mockIds: ['ma12', 'mb12', 'mc12', 'md12', 'me12', 'mf12', 'mg12', 'mh12', 'mi12', 'mj12', 'mk12', 'ml12', 'mm12', 'mn12', 'mo12', 'mp12', 'mq12', 'mr12', 'ms12', 'mt12', 'mu12', 'mv12', 'mw12', 'mx12', 'my12', 'mz12']}
 };
 
+function selectFocusIds(type, responses) {
+  const pool = focusQuestions.filter(q => q.skill === focusSkills[type].name);
+  const latest = new Map();
+  responses.forEach(({id, correct}, index) => latest.set(id, {correct, index}));
+  const ranked = pool.map(({id}) => {
+    const last = latest.get(id);
+    // Unseen, then last answered incorrectly, then last answered correctly.
+    const priority = last ? (last.correct ? 2 : 1) : 0;
+    return {id, priority, lastSeen: last?.index ?? -1};
+  });
+  return ranked.toSorted((a, b) => a.priority - b.priority || a.lastSeen - b.lastSeen)
+    .slice(0, 3).map(q => q.id);
+}
+
 function countFocus(rows, type) {
   const counts = {right: 0, wrong: 0, blank: 0, total: 0};
   for (const {q, choice, correct} of rows) {

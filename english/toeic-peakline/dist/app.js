@@ -159,7 +159,7 @@ window.addEventListener('storage',e=>{
 });
 window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0);main.focus({preventScroll:true})});
 function idsFor(type,fullStage=false){
-  if(Object.hasOwn(focusSkills,type))return focusQuestions.filter(q=>q.skill===focusSkills[type].name).map(q=>q.id);
+  if(Object.hasOwn(focusSkills,type))return selectFocusIds(type,answers());
   if(type==='diagnosis')return questions.filter(q=>q.id.startsWith('d')).map(q=>q.id);
   if(type==='review'){
     const all=reviewIds(),due=all.filter(id=>reviewQueue[id].due<=day());return (due.length?due:all).slice(0,6);
