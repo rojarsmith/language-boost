@@ -189,15 +189,38 @@ const timedMock = (() => {
         '</div></div>' + btn('加練' + s.name + '（3 題）', 'start-' + s.type, 'action light') + '</div>').join('') + '</section>';
   }
 
+  function recentVerifications(firstAttempts, type) {
+    return firstAttempts.filter(r => r.focusChecks?.some(check => check.type === type)
+      && paperTestsSkill(r.form, type)).slice(-3).reverse()
+      .map(r => ({form:r.form, ...countFocus(labels(r), type)}));
+  }
+
+  function dailyFocusCandidates() {
+    const {results} = read();
+    const first = firstAttemptsThrough(results, results[0]);
+    const candidates = [];
+    for (const type of Object.keys(focusSkills)) {
+      const recent = recentVerifications(first, type);
+      const wrong = recent.filter(check => check.wrong > 0).length;
+      if (!recent[0]?.wrong || wrong < 2) continue;
+      const form = recent[0].form;
+      // A correct answer on a later unseen paper also clears priority before another drill.
+      const newer = first.slice(first.findIndex(exam => exam.form === form) + 1);
+      if (newer.some(exam => {
+        const counts = countFocus(labels(exam), type);
+        return counts.total > 0 && counts.right === counts.total;
+      })) continue;
+      candidates.push({type, form, wrong, attempts:recent.length});
+    }
+    return candidates.sort((a, b) => b.wrong - a.wrong);
+  }
+
   function focusHistory(firstAttempts) {
     const groups = Object.entries(focusSkills).map(([type, skill]) => {
-      const recent = firstAttempts.filter(r => r.focusChecks?.some(check => check.type === type)
-        && paperTestsSkill(r.form, type)).slice(-3).reverse();
-      const items = recent.map(r => {
-        const {right, wrong, blank, total} = countFocus(labels(r), type);
+      const items = recentVerifications(firstAttempts, type).map(({form, right, wrong, blank, total}) => {
         const status = total === 1 ? (right ? '答對' : wrong ? '答錯' : '未作答')
           : '答對 ' + right + ' 題、答錯 ' + wrong + ' 題、未作答 ' + blank + ' 題';
-        return '<li>' + r.form + ' 卷 · ' + status + '</li>';
+        return '<li>' + form + ' 卷 · ' + status + '</li>';
       });
       return '<div><h3>' + skill.name + '</h3>' +
         (items.length ? '<ol aria-label="' + skill.name + '驗證紀錄">' + items.join('') + '</ol>'
@@ -343,5 +366,5 @@ const timedMock = (() => {
     window.addEventListener('pageshow', sync);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
   }, {once:true});
-  return { page, feedback, verificationOffer };
+  return { page, feedback, verificationOffer, dailyFocusCandidates };
 })();

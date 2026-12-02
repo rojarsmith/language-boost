@@ -78,8 +78,26 @@ const trainingNames={diagnosis:'起點診斷',L:'聽力訓練',R:'閱讀訓練',
 for(const [type,skill] of Object.entries(focusSkills))trainingNames[type]=skill.name+'加練';
 function btn(label,act,cls='action'){return '<button class="'+cls+'" data-act="'+act+'">'+label+'</button>'}
 function heading(title){return '<div class="section-top"><h1>'+title+'</h1><span class="date">'+icon('calendar')+dateLabel()+'</span></div>'}
-function taskRow(type,title,meta,symbol,color,done){
-  return '<button class="row" data-act="start-'+type+'"><span class="row-icon '+color+'">'+icon(symbol)+'</span><span><span class="row-head">'+title+'</span><span class="meta">'+meta+'</span></span><span class="go">'+icon(done?'check':'chevron')+'</span></button>';
+function taskRow(type,title,meta,symbol,color,done,action='start-'+type,disabled=false){
+  return '<button class="row" data-act="'+action+'"'+(disabled?' disabled':'')+'><span class="row-icon '+color+'">'+icon(symbol)+'</span><span><span class="row-head">'+title+'</span><span class="meta">'+meta+'</span></span><span class="go">'+icon(done?'check':'chevron')+'</span></button>';
+}
+// Opening the home page assigns a skill without writing over drills saved by another tab.
+const dailyFocusKey='peakline-daily-focus-v1';
+let dailyAssignment;
+function todayFocus(){
+  const candidates=timedMock.dailyFocusCandidates();
+  const today=day();
+  try{
+    const saved=JSON.parse(localStorage.getItem(dailyFocusKey));
+    if(saved?.day===today)dailyAssignment=saved;
+  }catch{}
+  if(dailyAssignment?.day===today)return candidates.find(c=>c.type===dailyAssignment.type);
+  const choice=candidates[0];
+  if(choice){
+    dailyAssignment={day:today,type:choice.type};
+    try{localStorage.setItem(dailyFocusKey,JSON.stringify(dailyAssignment))}catch{}
+  }
+  return choice;
 }
 function recommended(){
   if(!diagnosed()&&!latestMock)return 'diagnosis';
@@ -111,14 +129,25 @@ function home(){
     const count=draft?.stage===state.stage?draft.ids.length:counts[mode];
     return taskRow(mode,trainingNames[mode],stage.title+' · '+count+' 題',mode==='L'?'headphones':'book',mode==='L'?'mint':'blue',done(mode));
   }).join('');
-  const next=recommended(),cta=next==='advance'?'前往下一階段':next==='route'?'查看衝刺路線':(state.drafts[next]?'繼續':'開始')+trainingNames[next];
-  const act=next==='advance'||next==='route'?'route':'start-'+next;
+  const focus=todayFocus();
+  const tasks=[first,'L','R'];
+  let focusRow='';
+  if(focus){
+    tasks.push(focus.type);
+    const finished=done(focus.type);
+    const title=(finished?'已完成':state.drafts[focus.type]?'繼續':'開始')+trainingNames[focus.type]+' · 3 題';
+    const reason='最近 '+focus.attempts+' 次新卷驗證有 '+focus.wrong+' 次答錯，最近一次是 '+focus.form+' 卷。';
+    focusRow=taskRow(focus.type,title,reason,'target','peach',finished,'daily-'+focus.type,finished);
+  }
+  const priority=focus&&!done(focus.type);
+  const next=priority?focus.type:recommended(),cta=next==='advance'?'前往下一階段':next==='route'?'查看衝刺路線':(state.drafts[next]?'繼續':'開始')+trainingNames[next];
+  const act=priority?'daily-'+next:next==='advance'||next==='route'?'route':'start-'+next;
   return heading('學習總覽')+'<section class="hero"><div class="hero-content"><span class="tag">'+icon('flag')+' TOEIC LISTENING &amp; READING</span><h2 lang="en">Road to <em>990</em></h2><p>從 10 分起步，走出你的多益滿分路線。</p>'+btn(icon('play')+cta,act)+'</div></section>'+
   '<section class="stats" aria-label="個人學習統計">'+[
     ['flag','mint','990','分','多益目標'],['fire','peach',streak(),'天','連續練習'],['chart','blue',answers().length,'題','累計完成']
   ].map(([ic,c,n,u,l])=>'<div class="stat"><span class="stat-icon '+c+'">'+icon(ic)+'</span><div><strong>'+n+'<small>'+u+'</small></strong><p>'+l+'</p></div></div>').join('')+'</section>'+
-  '<div class="grid"><section class="panel"><div class="card-title"><h2>今日訓練</h2><span class="count">'+[first,'L','R'].filter(done).length+' / 3 完成</span></div>'+
-  planNote+taskRow(first,trainingNames[first],first==='diagnosis'?'聽讀定位 · 6 題':first==='review'?'重新練習錯題 · 最多 6 題':'聽力與閱讀 · 4 題','compass','peach',done(first))+
+  '<div class="grid"><section class="panel"><div class="card-title"><h2>今日訓練</h2><span class="count">'+tasks.filter(done).length+' / '+tasks.length+' 完成</span></div>'+
+  planNote+focusRow+taskRow(first,trainingNames[first],first==='diagnosis'?'聽讀定位 · 6 題':first==='review'?'重新練習錯題 · 最多 6 題':'聽力與閱讀 · 4 題','compass','peach',done(first))+
   subjectRows+'</section>'+
   '<section class="panel"><div class="card-title"><h2>登峰路線</h2><a class="text-btn" href="#route">查看路線</a></div><ol class="route-mini">'+
   stageInfo.map((s,i)=>'<li class="'+(i===state.stage?'current':'')+'"><span class="node"></span><strong>'+s.title+(i===state.stage?' · 目前':'')+'</strong><span>'+s.range+' 分</span></li>').join('')+'</ol></section></div>'+week();
@@ -142,15 +171,23 @@ function reviewPage(){
   if(!ids.length)return heading('錯題本')+'<section class="panel empty"><span class="tile-icon mint">'+icon('bookmark')+'</span><h2>目前沒有待複習的錯題</h2><p class="muted">完成一組練習後，答錯的題目會出現在這裡。</p>'+btn('開始'+trainingNames[diagnosed()?'mix':'diagnosis'],'start-'+(diagnosed()?'mix':'diagnosis'))+'</section>';
   return heading('錯題本')+'<section class="panel review-list"><div class="card-title"><div><h2>'+ids.length+' 題待複習</h2><p class="meta">今天到期 '+due.length+' 題，每組最多 6 題。</p></div>'+btn(due.length?'複習到期題目':'提前練習','start-review')+'</div>'+ids.map(id=>{const q=byId.get(id),r=reviewQueue[id];return '<div class="row"><span class="row-icon '+(q.mode==='L'?'mint':'blue')+'">'+icon(q.mode==='L'?'headphones':'book')+'</span><div><span class="row-head">'+q.skill+'</span><span class="meta">'+(r.source?r.source+' · ':'')+'Part '+q.part+' · '+(r.due<=day()?'已到期':r.due+' 複習')+'</span></div></div>'}).join('')+'</section>';
 }
+let midnightRefresh;
 function render(){
   screen=location.hash.slice(1);if(!['home','route','review','mock'].includes(screen))screen='home';
   if(screen!=='mock')refreshLearningPlan();
   document.querySelectorAll('nav a').forEach(a=>{if(a.dataset.page===screen)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   const pages={home,route,review:reviewPage,mock:timedMock.page};
   main.innerHTML=pages[screen]();
+  clearTimeout(midnightRefresh);
+  if(screen==='home'){
+    const midnight=new Date();
+    midnight.setHours(24,0,0,0);
+    midnightRefresh=setTimeout(render,midnight-Date.now());
+  }
 }
 function go(routeName){if(location.hash==='#'+routeName)render();else location.hash=routeName}
 window.addEventListener('storage',e=>{
+  if(e.key===dailyFocusKey&&screen==='home'){render();return}
   if(e.key!==key)return;
   const previousDraft=state.drafts[active];
   state=readState();
@@ -229,7 +266,7 @@ function record(s){
   const num=s.responses.filter(r=>r.correct).length;
   if(entry.drillId){
     modal(quizHeading('加練完成',trainingNames[type])+'<div class="result-number">'+num+' <small>/ '+s.ids.length+' 題答對</small></div>'+(num<s.ids.length?'<p>本組錯題已加入錯題本。</p>':'')+
-      timedMock.verificationOffer()+btn('回到模測檢討','close','action light'));
+      timedMock.verificationOffer()+btn(screen==='home'?'回到今日訓練':'回到模測檢討','close','action light'));
     return;
   }
   const summary=['L','R'].map(m=>{const group=s.responses.filter(r=>byId.get(r.id).mode===m);return group.length?(m==='L'?'聽力':'閱讀')+' '+accuracy(group):''}).filter(Boolean).join('　／　');
@@ -243,6 +280,12 @@ document.addEventListener('click',e=>{
   if(a==='close'){dialog.close();return}
   if(a==='home'||a==='route'){if(dialog.open)dialog.close();go(a);return}
   if(a.startsWith('stage-')){state.stage=Number(a.slice(6));save();render();const next=recommended();start(next==='R'?'R':'L',true);return}
+  if(a.startsWith('daily-')){
+    const focus=todayFocus();
+    if(focus?.type===a.slice(6)&&!completedToday(focus.type))start(focus.type);
+    else render();
+    return;
+  }
   if(a.startsWith('start-')){start(a.slice(6));return}
   const s=state.drafts[active];if(!s)return;
   if(a==='begin'){s.intro=false;save();showQuestion();return}
