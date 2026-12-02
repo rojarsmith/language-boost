@@ -126,6 +126,25 @@ test("N3 opportunity and time-window mistakes trigger their own unseen checks", 
     assert.ok(checks("2026-12-14").some((t) => t.id === "2-fopportunity-1"));
   }
 });
+test("uchi ni tracks an emerging result separately from the existing opportunity history", () => {
+  const s = fresh();
+  s.level = 2;
+  const miss = { kind: "new", correct: false, minutes: 2 };
+  s.activity["2026-11-26"] = [{ ...miss, id: "2-5-1" }];
+  assert.deepEqual(Array.from(focusProgress(s, [], "2026-11-26"), (r) => r.topic.key), ["opportunity"]);
+  s.activity["2026-11-26"].push({ ...miss, kind: "focusStarter", id: "2-fprocess-s" });
+  const checks = (date) => plan(course, s, date).tasks.filter((t) => t.kind === "focusCheck");
+  assert.equal(checks("2026-11-28").length, 0);
+  const due = checks("2026-11-29");
+  assert.deepEqual(Array.from(due, (t) => t.id).sort(), ["2-fopportunity-0", "2-fprocess-0"]);
+  s.activity["2026-11-29"] = due.map((t) => ({ ...t, correct: t.id === "2-fprocess-0" }));
+  const rows = focusProgress(s, [], "2026-11-29");
+  assert.deepEqual(Array.from(rows, (r) => [r.topic.key, r.streak, r.due]), [
+    ["opportunity", 0, "2026-12-02"], ["process", 1, "2026-12-06"],
+  ]);
+  assert.deepEqual(Array.from(checks("2026-12-02"), (t) => t.id), ["2-fopportunity-1"]);
+  assert.ok(checks("2026-12-06").some((t) => t.id === "2-fprocess-1"));
+});
 test("focus checks respect dates, exposed items, weekly boundaries, time budget and two separate passes", () => {
   const s = fresh();
   s.minutes = 5;
