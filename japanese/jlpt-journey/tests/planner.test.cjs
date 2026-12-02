@@ -106,6 +106,26 @@ test("N3 habit and ability checks keep their own dates and results beside decisi
     assert.equal(checks("2026-12-07").find((t) => t.id.startsWith("2-fhabit-")).id, "2-fhabit-1");
   }
 });
+test("N3 opportunity and time-window mistakes trigger their own unseen checks", () => {
+  const s = fresh();
+  s.level = 2;
+  for (const id of ["2-5-1", "2-fopportunity-s"]) {
+    s.activity = { "2026-12-04": [
+      { id, kind: id === "2-5-1" ? "new" : "focusStarter", correct: false, minutes: 2 },
+      { id: "2-1-0", kind: "new", correct: false, minutes: 2 },
+    ] };
+    const checks = (date) => plan(course, s, date).tasks.filter((t) => t.kind === "focusCheck");
+    assert.equal(checks("2026-12-06").length, 0);
+    const due = checks("2026-12-07");
+    assert.deepEqual(Array.from(due, (t) => t.id).sort(), ["2-fhabit-0", "2-fopportunity-0"]);
+    s.activity["2026-12-07"] = due.map((t) => ({ ...t, correct: t.id === "2-fopportunity-0" }));
+    const rows = focusProgress(s, [], "2026-12-13");
+    assert.deepEqual(Array.from(rows, (r) => [r.topic.key, r.streak, r.due]), [
+      ["habit", 0, "2026-12-10"], ["opportunity", 1, "2026-12-14"],
+    ]);
+    assert.ok(checks("2026-12-14").some((t) => t.id === "2-fopportunity-1"));
+  }
+});
 test("focus checks respect dates, exposed items, weekly boundaries, time budget and two separate passes", () => {
   const s = fresh();
   s.minutes = 5;
