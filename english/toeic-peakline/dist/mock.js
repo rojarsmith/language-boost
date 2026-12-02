@@ -117,17 +117,53 @@ const timedMock = (() => {
 
   function title(form) { return '聽讀短模測 ' + form + ' 卷'; }
 
-  function verificationOffer(record = read()) {
-    const pending = pendingFocusChecks(state.history, record.results);
+  const skillNames = checks => checks.map(check => focusSkills[check.type].name).join('、');
+
+  function verificationOffer(record = read(), pending = pendingFocusChecks(state.history, record.results)) {
     if (!pending.length || record.active) return '';
     const best = recommendFocusPaper(forms, record.results, pending);
-    const names = checks => checks.map(check => focusSkills[check.type].name).join('、');
-    if (!best) return '<p class="lesson">目前沒有合適的新卷。已保留待驗證技巧：' + names(pending) + '。</p>';
+    if (!best) return '<p class="lesson">目前沒有合適的新卷。已保留待驗證技巧：' + skillNames(pending) + '。</p>';
     const remaining = pending.filter(check => !best.covered.includes(check));
-    return '<div class="lesson"><b>推薦驗證卷</b><p>本卷可驗證：' + names(best.covered) + '。</p>' +
-      (remaining.length ? '<p>留待下次驗證：' + names(remaining) + '。</p>' : '') +
+    return '<div class="lesson"><b>推薦驗證卷</b><p>本卷可驗證：' + skillNames(best.covered) + '。限時 8 分鐘。</p>' +
+      (remaining.length ? '<p>留待下次驗證：' + skillNames(remaining) + '。</p>' : '') +
       '<div class="result-buttons">' + action('開始 ' + best.form + ' 卷 · 驗證 ' + best.covered.length + ' 項技巧',
         'verify-' + best.form) + '</div></div>';
+  }
+
+  function focusTracking() {
+    return latestFocusChecks(state.history, read().results);
+  }
+
+  function homeVerification(checks) {
+    if (!checks.length) return '';
+    const record = read();
+    const pending = checks.filter(check => !check.exam);
+    let offer = verificationOffer(record, pending);
+    if (record.active && pending.length) {
+      const exam = record.active;
+      if (exam.deadline <= Date.now()) {
+        queueMicrotask(expire);
+        offer = '<p role="status">時間到，正在結算。</p>';
+      } else {
+        startClock(exam);
+        const covered = pending.filter(check => exam.focusChecks?.some(c => c.drillId === check.drillId)
+          && paperTestsSkill(exam.form, check.type));
+        const remaining = pending.filter(check => !covered.includes(check));
+        offer = '<div class="lesson"><b>' + exam.form + ' 卷進行中</b>' +
+          (covered.length ? '<p>本卷可驗證：' + skillNames(covered) + '。</p>' : '') +
+          (remaining.length ? '<p>留待下次驗證：' + skillNames(remaining) + '。</p>' : '') +
+          '<a class="action" href="#mock">繼續作答 ' + exam.form + ' 卷</a></div>';
+      }
+    }
+    const first = firstAttemptsThrough(record.results, record.results[0]);
+    const outcomes = checks.filter(check => check.exam).map(({type, exam}) => {
+      const counts = countFocus(labels(exam), type);
+      if (!counts.right && correctOnLaterPaper(first, exam.form, type)) return '';
+      return '<li class="focus-row"><span>' + focusSkills[type].name + ' · ' + exam.form + ' 卷 · ' +
+        verificationStatus(counts) + '</span>' +
+        (counts.wrong ? btn('再加練' + focusSkills[type].name, 'start-' + type, 'action light') : '') + '</li>';
+    }).join('');
+    return offer + (outcomes ? '<div><h3>最近技巧驗證結果</h3><ul>' + outcomes + '</ul></div>' : '');
   }
 
   function landing(record) {
@@ -195,6 +231,14 @@ const timedMock = (() => {
       .map(r => ({form:r.form, ...countFocus(labels(r), type)}));
   }
 
+  function correctOnLaterPaper(first, form, type) {
+    const newer = first.slice(first.findIndex(exam => exam.form === form) + 1);
+    return newer.some(exam => {
+      const counts = countFocus(labels(exam), type);
+      return counts.total > 0 && counts.right === counts.total;
+    });
+  }
+
   function dailyFocusCandidates() {
     const {results} = read();
     const first = firstAttemptsThrough(results, results[0]);
@@ -205,23 +249,21 @@ const timedMock = (() => {
       if (!recent[0]?.wrong || wrong < 2) continue;
       const form = recent[0].form;
       // A correct answer on a later unseen paper also clears priority before another drill.
-      const newer = first.slice(first.findIndex(exam => exam.form === form) + 1);
-      if (newer.some(exam => {
-        const counts = countFocus(labels(exam), type);
-        return counts.total > 0 && counts.right === counts.total;
-      })) continue;
+      if (correctOnLaterPaper(first, form, type)) continue;
       candidates.push({type, form, wrong, attempts:recent.length});
     }
     return candidates.sort((a, b) => b.wrong - a.wrong);
   }
 
+  function verificationStatus({right, wrong, blank, total}) {
+    if (total === 1) return right ? '答對' : wrong ? '答錯' : '未作答';
+    return '答對 ' + right + ' 題、答錯 ' + wrong + ' 題、未作答 ' + blank + ' 題';
+  }
+
   function focusHistory(firstAttempts) {
     const groups = Object.entries(focusSkills).map(([type, skill]) => {
-      const items = recentVerifications(firstAttempts, type).map(({form, right, wrong, blank, total}) => {
-        const status = total === 1 ? (right ? '答對' : wrong ? '答錯' : '未作答')
-          : '答對 ' + right + ' 題、答錯 ' + wrong + ' 題、未作答 ' + blank + ' 題';
-        return '<li>' + form + ' 卷 · ' + status + '</li>';
-      });
+      const items = recentVerifications(firstAttempts, type).map(check =>
+        '<li>' + check.form + ' 卷 · ' + verificationStatus(check) + '</li>');
       return '<div><h3>' + skill.name + '</h3>' +
         (items.length ? '<ol aria-label="' + skill.name + '驗證紀錄">' + items.join('') + '</ol>'
           : '<p class="meta">尚無驗證紀錄</p>') + '</div>';
@@ -353,7 +395,8 @@ const timedMock = (() => {
   function syncStorage(e) {
     if (e.key !== storageKey) return;
     if (location.hash !== '#mock') {
-      if (e.newValue && JSON.parse(e.newValue).results[0]?.id !== JSON.parse(e.oldValue || '{}').results?.[0]?.id) render();
+      const previous = JSON.parse(e.oldValue || '{}'), next = JSON.parse(e.newValue || '{}');
+      if (next.results?.[0]?.id !== previous.results?.[0]?.id || next.active?.id !== previous.active?.id) render();
       return;
     }
     const previous = document.querySelector('#mock-paper')?.dataset.id;
@@ -366,5 +409,5 @@ const timedMock = (() => {
     window.addEventListener('pageshow', sync);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
   }, {once:true});
-  return { page, feedback, verificationOffer, dailyFocusCandidates };
+  return { page, feedback, verificationOffer, dailyFocusCandidates, focusTracking, homeVerification };
 })();

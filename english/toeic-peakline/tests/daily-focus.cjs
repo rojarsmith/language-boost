@@ -23,6 +23,105 @@ async function addAttempt(page, form, outcomes, checked = Object.keys(outcomes))
   await page.reload();
 }
 
+test('return the next day, verify pending skills, resume the same exam and retry only a missed skill', async () => {
+  const browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE});
+  try {
+    const page = await browser.newPage({viewport:{width:320,height:800},timezoneId:'Asia/Taipei'});
+    await page.clock.install({time:new Date('2026-12-02T10:00:00+08:00')});
+    await page.goto(url + '#home');
+    await addAttempt(page,'O',{time:'wrong',docs:'wrong'});
+    await addAttempt(page,'P',{time:'wrong',docs:'wrong'});
+    await page.evaluate(() => {
+      for (const type of ['focus-reply','focus-word']) {
+        state.history.push({type,day:day(),stage:0,drillId:type,responses:[]});
+      }
+      save();
+    });
+    await page.locator('.row[data-act="daily-focus-time"]').click();
+    const quiz = page.locator('#quiz');
+    const finishDrill = async () => {
+      for(let i=0;i<3;i++){
+        await quiz.locator('[data-act="answer-0"]').click();
+        await quiz.locator('[data-act="next"]').click();
+      }
+      await quiz.getByRole('button',{name:'回到今日訓練'}).click();
+    };
+    await finishDrill();
+    await page.clock.fastForward('14:00:00');
+    await page.reload();
+    const today = page.locator('section').filter({has:page.getByRole('heading',{name:'今日訓練'})});
+    assert.match(await today.innerText(),/本卷可驗證：間接回應、詞性判斷、時間變更/);
+    assert.equal(await today.locator('[data-act="daily-focus-time"]').count(),0);
+    assert(await today.locator('[data-act="daily-focus-docs"]').isEnabled());
+    await today.getByRole('button',{name:'開始 G 卷 · 驗證 3 項技巧'}).press('Enter');
+    const record = () => page.evaluate(()=>JSON.parse(localStorage.getItem('peakline-timed-mock-v1')));
+    await page.locator('#mock-paper').waitFor();
+    const exam = (await record()).active;
+    await page.getByRole('button',{name:'下一題'}).click();
+    const wrong = await page.evaluate(()=>(byId.get('mg02').right+1)%byId.get('mg02').choices.length);
+    await page.getByRole('radio').nth(wrong).check();
+    await page.locator('nav a[href="#home"]').click();
+    await page.reload();
+    assert.equal(await today.locator('[data-mock^="verify-"]').count(),0);
+    await today.getByRole('link',{name:'繼續作答 G 卷'}).click();
+    await page.locator('#mock-paper[data-index="1"]').waitFor();
+    assert(await page.getByRole('radio').nth(wrong).isChecked());
+    assert.equal((await record()).active.id,exam.id);
+    assert.equal((await record()).active.deadline,exam.deadline);
+    for(let i=1;i<5;i++) await page.locator('#mock-paper[data-index="'+i+'"] [data-mock="next"]').click();
+    const right = await page.evaluate(()=>byId.get('mg06').right);
+    await page.locator('#mock-paper[data-index="5"]').getByRole('radio').nth(right).check();
+    page.once('dialog',d=>d.accept());
+    await page.getByRole('button',{name:'交卷',exact:true}).click();
+    await page.getByRole('link',{name:'查看今日訓練'}).click();
+    await today.getByRole('heading',{name:'最近技巧驗證結果'}).waitFor();
+    assert.match(await today.innerText(),/時間變更 · G 卷 · 答對/);
+    assert.match(await today.innerText(),/詞性判斷 · G 卷 · 未作答/);
+    assert.match(await today.innerText(),/間接回應 · G 卷 · 答錯/);
+    assert.equal(await today.getByRole('button',{name:/再加練/}).count(),1);
+    assert.equal(await today.locator('[data-mock^="verify-"]').count(),0);
+    await today.getByRole('button',{name:'再加練間接回應'}).click();
+    await finishDrill();
+    await today.getByRole('button',{name:'開始 A 卷 · 驗證 1 項技巧'}).waitFor();
+    assert.match(await today.innerText(),/本卷可驗證：間接回應。/);
+    assert.equal(await today.getByRole('button',{name:'再加練間接回應'}).count(),0);
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  } finally { await browser.close(); }
+});
+
+test('partial coverage, timeout on the home page and exhausted papers preserve the unmatched drill', async () => {
+  const browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE});
+  try {
+    const page = await browser.newPage();
+    await page.clock.install();
+    await page.goto(url + '#home');
+    await page.evaluate(() => {
+      for (const type of ['focus-time','focus-docs']) {
+        state.history.push({type,day:day(-1),stage:0,drillId:type,responses:[]});
+      }
+      save();
+      const results = Array.from('ACDEFGHIJKLMNOPQRSTUVWXYZ',form=>({
+        form,id:form,started:1,finished:2,choices:Array(12).fill(null)
+      }));
+      localStorage.setItem('peakline-timed-mock-v1',JSON.stringify({active:null,results}));
+    });
+    await page.reload();
+    await page.getByText('留待下次驗證：時間變更。').waitFor();
+    await page.getByRole('button',{name:'開始 B 卷 · 驗證 1 項技巧'}).click();
+    await page.locator('#mock-paper').waitFor();
+    await page.locator('nav a[href="#home"]').click();
+    await page.reload();
+    await page.getByRole('link',{name:'繼續作答 B 卷'}).waitFor();
+    await page.clock.fastForward('08:01');
+    await page.getByText('目前沒有合適的新卷。已保留待驗證技巧：時間變更。').waitFor();
+    await page.reload();
+    await page.getByText('跨文件核對 · B 卷 · 未作答').waitFor();
+    assert.equal(await page.locator('[data-mock^="verify-"]').count(),0);
+    assert.equal(await page.getByRole('link',{name:/繼續作答/}).count(),0);
+    assert.deepEqual(await page.evaluate(()=>timedMock.focusTracking().filter(c=>!c.exam).map(c=>c.drillId)),['focus-time']);
+  } finally { await browser.close(); }
+});
+
 test('today uses actual errors on distinct first verification papers within the last three', async () => {
   const browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE});
   try {

@@ -16,6 +16,8 @@ On a verification result, **加練成效紀錄** shows up to three first-attempt
 
 **今日訓練** recommends one three-question skill drill per day when the latest verification was incorrect and at least two of the last three verifications were incorrect. Unanswered items count separately. The home page shows the reason and the latest verification paper. More missed verifications take priority, with ties following the skill order shown in the mock results. A correct answer on a later unseen paper clears that skill’s priority. The next daily slot opens the following local calendar day.
 
+After a drill, **今日訓練** keeps its verification available across visits. Start the unused paper that covers the most pending skills, or resume the current paper with its original deadline. Other weak skills remain eligible for the daily drill while these skills await verification. The home page shows each measured skill’s result and offers another drill for an incorrect answer. An unanswered question is marked **未作答**. A skill that the paper did not test stays pending, even after the last suitable new paper is used.
+
 Missed and unanswered mock questions appear in **錯題本** with the form and reason. They use the same review schedule as practice mistakes, starting the day after submission. **今日訓練** uses the latest submitted paper to assign four questions to the weaker section and two to the other, or three each for a tie. An in-progress drill keeps its original questions.
 
 ## Beginner speaking and listening sprint

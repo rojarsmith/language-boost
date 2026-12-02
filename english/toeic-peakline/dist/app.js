@@ -84,15 +84,20 @@ function taskRow(type,title,meta,symbol,color,done,action='start-'+type,disabled
 // Opening the home page assigns a skill without writing over drills saved by another tab.
 const dailyFocusKey='peakline-daily-focus-v1';
 let dailyAssignment;
-function todayFocus(){
+function todayFocus(checks=timedMock.focusTracking()){
   const candidates=timedMock.dailyFocusCandidates();
+  const pending=new Set(checks.filter(check=>!check.exam).map(check=>check.type));
   const today=day();
   try{
     const saved=JSON.parse(localStorage.getItem(dailyFocusKey));
     if(saved?.day===today)dailyAssignment=saved;
   }catch{}
-  if(dailyAssignment?.day===today)return candidates.find(c=>c.type===dailyAssignment.type);
-  const choice=candidates[0];
+  if(dailyAssignment?.day===today){
+    const type=dailyAssignment.type;
+    if(!pending.has(type)||completedToday(type))return candidates.find(c=>c.type===type);
+    return;
+  }
+  const choice=candidates.find(c=>!pending.has(c.type));
   if(choice){
     dailyAssignment={day:today,type:choice.type};
     try{localStorage.setItem(dailyFocusKey,JSON.stringify(dailyAssignment))}catch{}
@@ -129,7 +134,8 @@ function home(){
     const count=draft?.stage===state.stage?draft.ids.length:counts[mode];
     return taskRow(mode,trainingNames[mode],stage.title+' · '+count+' 題',mode==='L'?'headphones':'book',mode==='L'?'mint':'blue',done(mode));
   }).join('');
-  const focus=todayFocus();
+  const checks=timedMock.focusTracking();
+  const focus=todayFocus(checks);
   const tasks=[first,'L','R'];
   let focusRow='';
   if(focus){
@@ -147,7 +153,7 @@ function home(){
     ['flag','mint','990','分','多益目標'],['fire','peach',streak(),'天','連續練習'],['chart','blue',answers().length,'題','累計完成']
   ].map(([ic,c,n,u,l])=>'<div class="stat"><span class="stat-icon '+c+'">'+icon(ic)+'</span><div><strong>'+n+'<small>'+u+'</small></strong><p>'+l+'</p></div></div>').join('')+'</section>'+
   '<div class="grid"><section class="panel"><div class="card-title"><h2>今日訓練</h2><span class="count">'+tasks.filter(done).length+' / '+tasks.length+' 完成</span></div>'+
-  planNote+focusRow+taskRow(first,trainingNames[first],first==='diagnosis'?'聽讀定位 · 6 題':first==='review'?'重新練習錯題 · 最多 6 題':'聽力與閱讀 · 4 題','compass','peach',done(first))+
+  timedMock.homeVerification(checks)+planNote+focusRow+taskRow(first,trainingNames[first],first==='diagnosis'?'聽讀定位 · 6 題':first==='review'?'重新練習錯題 · 最多 6 題':'聽力與閱讀 · 4 題','compass','peach',done(first))+
   subjectRows+'</section>'+
   '<section class="panel"><div class="card-title"><h2>登峰路線</h2><a class="text-btn" href="#route">查看路線</a></div><ol class="route-mini">'+
   stageInfo.map((s,i)=>'<li class="'+(i===state.stage?'current':'')+'"><span class="node"></span><strong>'+s.title+(i===state.stage?' · 目前':'')+'</strong><span>'+s.range+' 分</span></li>').join('')+'</ol></section></div>'+week();

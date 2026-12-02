@@ -47,12 +47,12 @@ function paperTestsSkill(form, type) {
   return focusSkills[type].mockIds.some(id => id.startsWith('m' + form.toLowerCase()));
 }
 
-function pendingFocusChecks(history, results) {
-  const measured = new Set();
-  for (const exam of results) {
+function latestFocusChecks(history, results) {
+  const measured = new Map();
+  for (const exam of firstAttemptsThrough(results, results[0])) {
     for (const check of exam.focusChecks || []) {
-      if (paperTestsSkill(exam.form, check.type)) {
-        measured.add(check.drillId);
+      if (paperTestsSkill(exam.form, check.type) && !measured.has(check.drillId)) {
+        measured.set(check.drillId, exam);
       }
     }
   }
@@ -60,7 +60,12 @@ function pendingFocusChecks(history, results) {
   for (const {type, drillId} of history) {
     if (drillId && Object.hasOwn(focusSkills, type)) latest.set(type, {type, drillId});
   }
-  return [...latest.values()].filter(check => !measured.has(check.drillId));
+  return [...latest.values()].map(check => measured.has(check.drillId)
+    ? {...check, exam:measured.get(check.drillId)} : check);
+}
+
+function pendingFocusChecks(history, results) {
+  return latestFocusChecks(history, results).filter(check => !check.exam);
 }
 
 function recommendFocusPaper(forms, results, pending) {
