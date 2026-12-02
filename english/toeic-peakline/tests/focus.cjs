@@ -186,7 +186,7 @@ test('partial coverage and exhausted papers preserve unmatched checks across rel
     assert.match(await outcome.innerText(),/時間變更 · 本卷未出題/);
     assert.equal(await outcome.getByRole('button').count(),0);
     await page.reload();
-    await page.getByText(/目前沒有合適的新卷。已保留待驗證技巧：時間變更/).waitFor();
+    await page.getByRole('button',{name:'開始短版驗證 · 1 題'}).waitFor();
     assert.equal(await page.locator('[data-mock^="verify-"]').count(),0);
     await page.locator('[data-mock="start-D"]').click();
     await page.locator('#mock-paper').waitFor();
@@ -194,7 +194,7 @@ test('partial coverage and exhausted papers preserve unmatched checks across rel
     await page.locator('[data-mock="finish"]').click();
     await page.locator('#mock-result-title').waitFor();
     await page.reload();
-    await page.getByText(/目前沒有合適的新卷。已保留待驗證技巧：時間變更/).waitFor();
+    await page.getByText(/這次各出 1 題：時間變更/).waitFor();
   } finally { await browser.close(); }
 });
 

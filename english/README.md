@@ -20,6 +20,8 @@ After a drill, **今日訓練** keeps its verification available across visits. 
 
 Choose **下次再驗證** beside an unanswered skill to include it in the next suitable new paper without repeating the drill. Each skill has one pending slot. The verification history keeps the original unanswered result and a separate **補驗** result. A correct recheck completes tracking, an incorrect one offers another drill, and another unanswered result lets you choose again.
 
+When no unused A–Z paper covers any pending skill, **今日訓練** offers **短版驗證**. Each of the four skills has three dedicated questions. A short verification draws one unseen question per available pending skill and can be resumed without a time limit. Its results appear in skill history with the same retry and recheck options. A skill stays pending after its three questions run out. Daily listening and reading counts still follow the latest A–Z paper.
+
 Missed and unanswered mock questions appear in **錯題本** with the form and reason. They use the same review schedule as practice mistakes, starting the day after submission. **今日訓練** uses the latest submitted paper to assign four questions to the weaker section and two to the other, or three each for a tie. An in-progress drill keeps its original questions.
 
 ## Beginner speaking and listening sprint

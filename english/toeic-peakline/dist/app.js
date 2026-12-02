@@ -142,7 +142,7 @@ function home(){
     tasks.push(focus.type);
     const finished=done(focus.type);
     const title=(finished?'已完成':state.drafts[focus.type]?'繼續':'開始')+trainingNames[focus.type]+' · 3 題';
-    const reason='最近 '+focus.attempts+' 次新卷驗證有 '+focus.wrong+' 次答錯，最近一次是 '+focus.form+' 卷。';
+    const reason='最近 '+focus.attempts+' 次'+(focus.includesShort?'驗證':'新卷驗證')+'有 '+focus.wrong+' 次答錯，最近一次是 '+focus.label+'。';
     focusRow=taskRow(focus.type,title,reason,'target','peach',finished,'daily-'+focus.type,finished);
   }
   const priority=focus&&!done(focus.type);

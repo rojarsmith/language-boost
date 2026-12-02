@@ -34,10 +34,14 @@ const timedMock = (() => {
     }
   }
 
+  function pastDeadline(exam, time = Date.now()) {
+    return exam?.deadline != null && time >= exam.deadline;
+  }
+
   function closeAttempt(record, time) {
     const exam = record.active;
-    const expired = time >= exam.deadline;
-    record.results.unshift({ ...exam, finished: Math.min(time, exam.deadline), expired });
+    const expired = pastDeadline(exam, time);
+    record.results.unshift({ ...exam, finished: expired ? exam.deadline : time, expired });
     record.active = null;
     selectedResult = exam.id;
   }
@@ -47,7 +51,7 @@ const timedMock = (() => {
     function update() {
       const record = read();
       const now = Date.now();
-      if (record.active && now >= record.active.deadline) {
+      if (pastDeadline(record.active, now)) {
         closeAttempt(record, now);
         persist(record);
         if (location.hash !== '#mock') render();
@@ -73,8 +77,16 @@ const timedMock = (() => {
     return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
   }
 
+  function examQuestions(exam) {
+    return exam.kind === 'short' ? exam.focusChecks.map(check => shortById.get(check.questionId)) : papers[exam.form];
+  }
+
+  function examLabel(exam) {
+    return exam.kind === 'short' ? '短版驗證' : exam.form + ' 卷';
+  }
+
   function labels(exam) {
-    return papers[exam.form].map((q, i) => {
+    return examQuestions(exam).map((q, i) => {
       const choice = exam.choices[i];
       return { q, choice, correct: choice === q.right };
     });
@@ -85,6 +97,7 @@ const timedMock = (() => {
     let latest = null;
     // Results are newest first. Only the latest miss of a question starts its review cycle.
     for (const exam of read().results) {
+      if (exam.kind === 'short') continue;
       const scores = {L: 0, R: 0};
       for (const {q, choice, correct} of labels(exam)) {
         if (correct) scores[q.mode]++;
@@ -117,14 +130,21 @@ const timedMock = (() => {
     return '<button class="action' + (light ? ' light' : '') + '" data-mock="' + name + '">' + label + '</button>';
   }
 
-  function title(form) { return '聽讀短模測 ' + form + ' 卷'; }
+  function title(exam) { return exam.kind === 'short' ? '短版驗證' : '聽讀短模測 ' + examLabel(exam); }
 
   const skillNames = checks => checks.map(check => focusSkills[check.type].name).join('、');
 
   function verificationOffer(record = read(), pending = focusTracking(record).filter(check => !check.exam)) {
     if (!pending.length || record.active) return '';
     const best = recommendFocusPaper(forms, record.results, pending);
-    if (!best) return '<p class="lesson">目前沒有合適的新卷。已保留待驗證技巧：' + skillNames(pending) + '。</p>';
+    if (!best) {
+      const checks = selectShortChecks(record.results, pending);
+      if (!checks.length) return '<p class="lesson">專用題已用完。已保留待驗證技巧：' + skillNames(pending) + '。</p>';
+      const remaining = pending.filter(check => !checks.some(c => c.type === check.type));
+      return '<div class="lesson"><b>短版驗證</b><p>目前沒有合適的新卷。這次各出 1 題：' + skillNames(checks) + '。</p>' +
+        (remaining.length ? '<p>專用題已用完，保留待驗證：' + skillNames(remaining) + '。</p>' : '') +
+        action('開始短版驗證 · ' + checks.length + ' 題', 'start-short') + '</div>';
+    }
     const remaining = pending.filter(check => !best.covered.includes(check));
     return '<div class="lesson"><b>推薦驗證卷</b><p>本卷可驗證：' + skillNames(best.covered) + '。限時 8 分鐘。</p>' +
       (remaining.length ? '<p>留待下次驗證：' + skillNames(remaining) + '。</p>' : '') +
@@ -150,43 +170,43 @@ const timedMock = (() => {
     const record = read();
     const pending = checks.filter(check => !check.exam);
     let offer = verificationOffer(record, pending);
-    if (record.active && pending.length) {
+    if (record.active && (pending.length || record.active.kind === 'short')) {
       const exam = record.active;
-      if (exam.deadline <= Date.now()) {
+      if (pastDeadline(exam)) {
         queueMicrotask(expire);
         offer = '<p role="status">時間到，正在結算。</p>';
       } else {
-        startClock(exam);
+        if (exam.kind !== 'short') startClock(exam);
         const covered = pending.filter(check => exam.focusChecks?.some(c => c.drillId === check.drillId)
-          && paperTestsSkill(exam.form, check.type));
+          && examTestsSkill(exam, check.type));
         const remaining = pending.filter(check => !covered.includes(check));
-        offer = '<div class="lesson"><b>' + exam.form + ' 卷進行中</b>' +
+        offer = '<div class="lesson"><b>' + examLabel(exam) + '進行中</b>' +
           (covered.length ? '<p>本卷可驗證：' + skillNames(covered) + '。</p>' : '') +
           (remaining.length ? '<p>留待下次驗證：' + skillNames(remaining) + '。</p>' : '') +
-          '<a class="action" href="#mock">繼續作答 ' + exam.form + ' 卷</a></div>';
+          '<a class="action" href="#mock">繼續作答 ' + examLabel(exam) + '</a></div>';
       }
     }
     const first = firstAttemptsThrough(record.results, record.results[0]);
     const outcomes = checks.filter(check => check.exam).map(({type, exam}) => {
       const counts = countFocus(labels(exam), type);
-      if (!counts.right && correctOnLaterPaper(first, exam.form, type)) return '';
-      return '<li class="focus-row"><span>' + focusSkills[type].name + ' · ' + exam.form + ' 卷 · ' +
+      if (!counts.right && correctOnLaterPaper(first, exam.id, type)) return '';
+      return '<li class="focus-row"><span>' + focusSkills[type].name + ' · ' + examLabel(exam) + ' · ' +
         verificationStatus(counts) + '</span>' +
         (counts.wrong ? btn('再加練' + focusSkills[type].name, 'start-' + type, 'action light') : '') +
-        (counts.blank ? '<button class="action light" data-mock="recheck-' + type + '" data-form="' + exam.form +
+        (counts.blank ? '<button class="action light" data-mock="recheck-' + type + '" data-result="' + encodeURIComponent(exam.id) +
           '" aria-label="下次再驗證' + focusSkills[type].name + '">下次再驗證</button>' : '') + '</li>';
     }).join('');
     return offer + (outcomes ? '<div><h3>最近技巧驗證結果</h3><ul>' + outcomes + '</ul></div>' : '');
   }
 
   function landing(record) {
-    const lastIndex = forms.indexOf(record.results[0]?.form);
+    const lastIndex = forms.indexOf(record.results.find(r => r.kind !== 'short')?.form);
     const next = forms[(lastIndex + 1) % forms.length];
     const offer = verificationOffer(record);
     const history = record.results.map(r => {
       const score = labels(r).filter(row => row.correct).length;
       const date = new Date(r.finished).toLocaleString('zh-TW');
-      return '<li><span>' + date + ' · ' + r.form + ' 卷 · ' + score + ' / 12</span>' +
+      return '<li><span>' + date + ' · ' + examLabel(r) + ' · ' + score + ' / ' + r.choices.length + '</span>' +
         action('查看檢討', 'result-' + r.id, true) + '</li>';
     }).join('');
     return heading('限時模測') +
@@ -199,20 +219,21 @@ const timedMock = (() => {
 
   function questionView(exam) {
     const index = exam.index;
-    const paper = papers[exam.form];
+    const paper = examQuestions(exam);
     const q = paper[index];
     const count = exam.choices.filter(Number.isInteger).length;
     const context = q.mode === 'L'
       ? '<audio controls preload="metadata" class="audio" aria-label="題目錄音" src="audio/' + q.id + '.mp3"></audio>'
-      : q.material ? '<p class="passage" lang="en">' + q.material + '</p>' : '';
+      : q.material ? '<p class="passage" lang="en">' + q.material.replaceAll('||','\n') + '</p>' : '';
     const options = q.choices.map((choice, i) => {
       const letter = String.fromCharCode(65 + i);
       return '<label class="choice"><input type="radio" name="mock-choice" value="' + i + '"' +
         (exam.choices[index] === i ? ' checked' : '') + '><span lang="en">' + letter + (q.part === 2 ? '' : '. ' + choice) + '</span></label>';
     }).join('');
-    return heading('限時模測') + '<section id="mock-paper" class="panel" data-id="' + exam.id + '" data-index="' + index + '">' +
-      '<div class="card-title"><h2 tabindex="-1" id="mock-question-title">' + title(exam.form) + '</h2><span class="count">剩餘&nbsp;<b role="timer" id="mock-clock">' +
-      clock(exam.deadline - Date.now()) + '</b></span></div><p>第 ' + (index + 1) + ' / ' + paper.length + ' 題 · ' +
+    return heading(exam.kind === 'short' ? '技巧驗證' : '限時模測') + '<section id="mock-paper" class="panel" data-id="' + exam.id + '" data-index="' + index + '">' +
+      '<div class="card-title"><h2 tabindex="-1" id="mock-question-title">' + title(exam) + '</h2>' +
+      (exam.kind === 'short' ? '' : '<span class="count">剩餘&nbsp;<b role="timer" id="mock-clock">' +
+      clock(exam.deadline - Date.now()) + '</b></span>') + '</div><p>第 ' + (index + 1) + ' / ' + paper.length + ' 題 · ' +
       (q.mode === 'L' ? '聽力' : '閱讀') + ' Part ' + q.part + ' · 已答 <span id="mock-answered">' + count + '</span> 題</p>' +
       '<progress class="mock-progress" aria-label="已答題數" value="' + count + '" max="' + paper.length + '"></progress>' +
       context + (q.part === 2 ? '<p class="meta">聽完問題與三個回應後，選出最適合的一項。</p>' : '') +
@@ -240,12 +261,12 @@ const timedMock = (() => {
 
   function recentVerifications(firstAttempts, type) {
     return firstAttempts.filter(r => r.focusChecks?.some(check => check.type === type)
-      && paperTestsSkill(r.form, type)).slice(-3).reverse()
-      .map(r => ({form:r.form, retryOf:r.focusChecks.find(check => check.type === type).retryOf, ...countFocus(labels(r), type)}));
+      && examTestsSkill(r, type)).slice(-3).reverse()
+      .map(r => ({id:r.id, kind:r.kind, label:examLabel(r), retryOf:r.focusChecks.find(check => check.type === type).retryOf, ...countFocus(labels(r), type)}));
   }
 
-  function correctOnLaterPaper(first, form, type) {
-    const newer = first.slice(first.findIndex(exam => exam.form === form) + 1);
+  function correctOnLaterPaper(first, id, type) {
+    const newer = first.slice(first.findIndex(exam => exam.id === id) + 1);
     return newer.some(exam => {
       const counts = countFocus(labels(exam), type);
       return counts.total > 0 && counts.right === counts.total;
@@ -260,10 +281,9 @@ const timedMock = (() => {
       const recent = recentVerifications(first, type);
       const wrong = recent.filter(check => check.wrong > 0).length;
       if (!recent[0]?.wrong || wrong < 2) continue;
-      const form = recent[0].form;
       // A correct answer on a later unseen paper also clears priority before another drill.
-      if (correctOnLaterPaper(first, form, type)) continue;
-      candidates.push({type, form, wrong, attempts:recent.length});
+      if (correctOnLaterPaper(first, recent[0].id, type)) continue;
+      candidates.push({type, label:recent[0].label, includesShort:recent.some(r => r.kind === 'short'), wrong, attempts:recent.length});
     }
     return candidates.sort((a, b) => b.wrong - a.wrong);
   }
@@ -276,12 +296,12 @@ const timedMock = (() => {
   function focusHistory(firstAttempts) {
     const groups = Object.entries(focusSkills).map(([type, skill]) => {
       const items = recentVerifications(firstAttempts, type).map(check =>
-        '<li>' + check.form + ' 卷 · ' + verificationStatus(check) + (check.retryOf ? '（補驗）' : '') + '</li>');
+        '<li>' + check.label + ' · ' + verificationStatus(check) + (check.retryOf ? '（補驗）' : '') + '</li>');
       return '<div><h3>' + skill.name + '</h3>' +
         (items.length ? '<ol aria-label="' + skill.name + '驗證紀錄">' + items.join('') + '</ol>'
           : '<p class="meta">尚無驗證紀錄</p>') + '</div>';
     });
-    return '<section class="panel resource"><h2>加練成效紀錄</h2><p class="meta">截至本次交卷，各技巧最近 3 次新卷驗證，由新到舊排列。</p>' +
+    return '<section class="panel resource"><h2>加練成效紀錄</h2><p class="meta">截至本次交卷，各技巧最近 3 次驗證，由新到舊排列。</p>' +
       '<div class="focus-history">' + groups.join('') + '</div></section>';
   }
 
@@ -290,7 +310,7 @@ const timedMock = (() => {
     const items = exam.focusChecks.map(({type}) => {
       const counts = countFocus(rows, type);
       return '<li class="focus-row"><span>' + focusSkills[type].name + ' · ' + (counts.total
-        ? '答對 ' + counts.right + ' / ' + counts.total + ' 題'
+        ? (exam.kind === 'short' ? verificationStatus(counts) : '答對 ' + counts.right + ' / ' + counts.total + ' 題')
         : '本卷未出題，將在下一份新卷繼續追蹤') + '</span>' +
         (counts.wrong ? btn('再加練' + focusSkills[type].name, 'start-' + type, 'action light') : '') + '</li>';
     });
@@ -313,12 +333,14 @@ const timedMock = (() => {
         '<p lang="en">' + q.prompt + '</p><p>你的答案：' + chosen + '</p><p><strong>正解：' +
         q.choices[q.right] + '</strong></p><p>' + q.why + '</p></details>';
     }).join('');
-    return heading('模測結果') + '<section class="panel"><h2 tabindex="-1" id="mock-result-title">' + title(exam.form) + '</h2><p class="meta">' +
+    const short = exam.kind === 'short';
+    return heading(short ? '短版驗證結果' : '模測結果') + '<section class="panel"><h2 tabindex="-1" id="mock-result-title">' + title(exam) + '</h2><p class="meta">' +
       (exam.expired ? '時間到，自動交卷' : '已交卷') + ' · 用時 ' + clock(exam.finished - exam.started) + ' · 未作答 ' + missing +
-      ' 題</p><div class="result-number">' + score + ' <small>/ 12 題答對</small></div><p>聽力 ' + byMode('L') +
-      ' / 6　 ·　閱讀 ' + byMode('R') + ' / 6</p><p class="meta">短模測只記錄原始答對題數。</p><div class="result-buttons">' +
+      ' 題</p><div class="result-number">' + score + ' <small>/ ' + rows.length + ' 題答對</small></div>' +
+      (short ? '' : '<p>聽力 ' + byMode('L') + ' / 6　 ·　閱讀 ' + byMode('R') + ' / 6</p><p class="meta">短模測只記錄原始答對題數。</p>') + '<div class="result-buttons">' +
       '<a class="action light" href="#home">查看今日訓練</a><a class="action light" href="#review">開啟錯題本</a>' +
-      action('返回模測清單', 'list', true) + '</div></section>' + focusOutcome(exam, rows, firstAttempts) + focusReview(firstAttempts.slice(-3)) +
+      action('返回模測清單', 'list', true) + '</div></section>' + focusOutcome(exam, rows, firstAttempts) +
+      (short ? '' : focusReview(firstAttempts.filter(r => r.kind !== 'short').slice(-3))) +
       '<section class="panel resource"><h2>逐題檢討</h2>' + details + '</section>';
   }
 
@@ -326,11 +348,11 @@ const timedMock = (() => {
     clearInterval(timer);
     const record = read();
     if (record.active) {
-      if (record.active.deadline <= Date.now()) {
+      if (pastDeadline(record.active)) {
         queueMicrotask(expire);
         return heading('限時模測') + '<p role="status">時間到，正在結算。</p>';
       }
-      startClock(record.active);
+      if (record.active.kind !== 'short') startClock(record.active);
       return questionView(record.active);
     }
     const result = record.results.find(r => r.id === selectedResult);
@@ -364,8 +386,8 @@ const timedMock = (() => {
       const type = name.slice(8);
       const record = read();
       const exam = focusTracking(record).find(c => c.type === type)?.exam;
-      if (!exam || exam.form !== control.dataset.form || !countFocus(labels(exam), type).blank) return;
-      if (correctOnLaterPaper(firstAttemptsThrough(record.results, record.results[0]), exam.form, type)) return;
+      if (!exam || encodeURIComponent(exam.id) !== control.dataset.result || !countFocus(labels(exam), type).blank) return;
+      if (correctOnLaterPaper(firstAttemptsThrough(record.results, record.results[0]), exam.id, type)) return;
       const key = recheckKey(type, exam.id);
       try { localStorage.setItem(key, '1'); }
       catch {
@@ -375,17 +397,18 @@ const timedMock = (() => {
         note.textContent = '瀏覽器儲存不可用。這次補驗會保留在目前分頁。';
       }
       render();
-      main.querySelector('[data-mock^="verify-"], .lesson a[href="#mock"]')?.focus({preventScroll:true});
+      main.querySelector('[data-mock^="verify-"], [data-mock="start-short"], .lesson a[href="#mock"]')?.focus({preventScroll:true});
       return;
     }
     const verify = name.startsWith('verify-');
-    if (verify && dialog.open) {
+    const short = name === 'start-short';
+    if ((verify || short) && dialog.open) {
       // Finish the dialog's close/redraw before moving focus to the first question.
       const closed = new Promise(resolve => dialog.addEventListener('close', resolve, {once:true}));
       dialog.close();
       await closed;
     }
-    if (verify && location.hash !== '#mock') {
+    if ((verify || short) && location.hash !== '#mock') {
       const navigated = new Promise(resolve => window.addEventListener('hashchange', resolve, {once:true}));
       go('mock');
       await navigated;
@@ -396,7 +419,7 @@ const timedMock = (() => {
       main.focus();
       return;
     }
-    if (name === 'finish' && !window.confirm('確定交卷？未作答的題目會以答錯計算。')) return;
+    if (name === 'finish' && !window.confirm('確定交卷？未作答的題目會記為未作答。')) return;
     await change((record, now) => {
       const exam = record.active;
       if (verify || name.startsWith('start-')) {
@@ -404,6 +427,14 @@ const timedMock = (() => {
         const form = name.slice(verify ? 7 : 6);
         const pending = focusTracking(record).filter(check => !check.exam);
         selectedResult = null;
+        if (short) {
+          if (recommendFocusPaper(forms, record.results, pending)) return false;
+          const checks = selectShortChecks(record.results, pending);
+          if (!checks.length) return false;
+          record.active = {id:crypto.randomUUID(), kind:'short', started:now, index:0,
+            focusChecks:checks, choices:Array(checks.length).fill(null)};
+          return true;
+        }
         // A different tab may already have used the suggested form.
         if (verify && recommendFocusPaper(forms, record.results, pending)?.form !== form) return false;
         record.active = {id: crypto.randomUUID(), form, started: now, deadline: now + duration,
@@ -411,7 +442,7 @@ const timedMock = (() => {
           index: 0, choices: Array(papers[form].length).fill(null)};
       } else if (!matches(exam, control)) return false;
       else if (name === 'finish') closeAttempt(record, now);
-      else exam.index = Math.max(0, Math.min(papers[exam.form].length - 1, exam.index + (name === 'next' ? 1 : -1)));
+      else exam.index = Math.max(0, Math.min(exam.choices.length - 1, exam.index + (name === 'next' ? 1 : -1)));
       return true;
     });
     document.querySelector('#mock-question-title, #mock-result-title')?.focus();
@@ -420,7 +451,7 @@ const timedMock = (() => {
   // Catch up after sleep or returning from another tab, including a closed-browser timeout.
   function sync() {
     const record = read();
-    if (record.active && record.active.deadline <= Date.now()) expire();
+    if (pastDeadline(record.active)) expire();
     else if (location.hash === '#mock') render();
   }
   function syncStorage(e) {

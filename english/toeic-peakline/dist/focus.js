@@ -23,7 +23,7 @@ function selectFocusIds(type, responses) {
 function countFocus(rows, type) {
   const counts = {right: 0, wrong: 0, blank: 0, total: 0};
   for (const {q, choice, correct} of rows) {
-    if (!focusSkills[type].mockIds.includes(q.id)) continue;
+    if (q.focusType !== type && !focusSkills[type].mockIds.includes(q.id)) continue;
     counts.total++;
     if (choice == null) counts.blank++;
     else if (correct) counts.right++;
@@ -37,7 +37,8 @@ function firstAttemptsThrough(results, selected) {
   const firstByForm = new Map();
   for (let i = results.length - 1; i >= 0; i--) {
     const exam = results[i];
-    if (!firstByForm.has(exam.form)) firstByForm.set(exam.form, exam);
+    const key = exam.kind === 'short' ? exam.id : exam.form;
+    if (!firstByForm.has(key)) firstByForm.set(key, exam);
     if (exam.id === selected.id) break;
   }
   return [...firstByForm.values()];
@@ -47,12 +48,28 @@ function paperTestsSkill(form, type) {
   return focusSkills[type].mockIds.some(id => id.startsWith('m' + form.toLowerCase()));
 }
 
+function examTestsSkill(exam, type) {
+  return exam.kind === 'short' ? exam.focusChecks.some(check => check.type === type)
+    : paperTestsSkill(exam.form, type);
+}
+
+function selectShortChecks(results, pending) {
+  const used = new Set(results.filter(exam => exam.kind === 'short')
+    .flatMap(exam => exam.focusChecks.map(check => check.questionId)));
+  const selected = [];
+  for (const check of pending) {
+    const question = shortQuestions.find(q => q.focusType === check.type && !used.has(q.id));
+    if (question) selected.push({...check, questionId:question.id});
+  }
+  return selected;
+}
+
 function latestFocusChecks(history, results, recheckRequested) {
   const measured = new Map();
   for (const exam of firstAttemptsThrough(results, results[0])) {
     for (const check of exam.focusChecks || []) {
       const previous = measured.get(check.drillId);
-      if (paperTestsSkill(exam.form, check.type) && (!previous || check.retryOf === previous.id)) {
+      if (examTestsSkill(exam, check.type) && (!previous || check.retryOf === previous.id)) {
         measured.set(check.drillId, exam);
       }
     }
