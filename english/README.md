@@ -12,6 +12,8 @@ Papers O through Z each test schedule changes, indirect responses, parts of spee
 
 Each skill has nine drill questions. Each set draws three, starting with unseen questions, then questions last answered incorrectly, then other review questions. Within each review group, the oldest answer is revisited first. Completed mistake-book reviews count toward this order. Reopening an unfinished set resumes the same three questions.
 
+On a verification result, **加練成效紀錄** shows up to three first-attempt papers per skill, newest first, as of that submission. A paper counts only when the skill was pending and had a matching question. The history distinguishes correct, incorrect, and unanswered items.
+
 Missed and unanswered mock questions appear in **錯題本** with the form and reason. They use the same review schedule as practice mistakes, starting the day after submission. **今日訓練** uses the latest submitted paper to assign four questions to the weaker section and two to the other, or three each for a tie. An in-progress drill keeps its original questions.
 
 ## Beginner speaking and listening sprint

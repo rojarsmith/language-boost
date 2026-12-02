@@ -172,8 +172,7 @@ const timedMock = (() => {
       (index < paper.length - 1 ? action('下一題', 'next') : '') + action('交卷', 'finish', index < paper.length - 1) + '</div></section>';
   }
 
-  function focusReview(exam, results) {
-    const recent = recentFirstAttempts(results, exam);
+  function focusReview(recent) {
     const rows = recent.flatMap(labels);
     const stats = Object.entries(focusSkills).map(([type, skill]) => ({
       type, name: skill.name, ...countFocus(rows, type)
@@ -190,8 +189,26 @@ const timedMock = (() => {
         '</div></div>' + btn('加練' + s.name + '（3 題）', 'start-' + s.type, 'action light') + '</div>').join('') + '</section>';
   }
 
-  function focusOutcome(exam, rows) {
-    if (!exam.focusChecks?.length) return '';
+  function focusHistory(firstAttempts) {
+    const groups = Object.entries(focusSkills).map(([type, skill]) => {
+      const recent = firstAttempts.filter(r => r.focusChecks?.some(check => check.type === type)
+        && paperTestsSkill(r.form, type)).slice(-3).reverse();
+      const items = recent.map(r => {
+        const {right, wrong, blank, total} = countFocus(labels(r), type);
+        const status = total === 1 ? (right ? '答對' : wrong ? '答錯' : '未作答')
+          : '答對 ' + right + ' 題、答錯 ' + wrong + ' 題、未作答 ' + blank + ' 題';
+        return '<li>' + r.form + ' 卷 · ' + status + '</li>';
+      });
+      return '<div><h3>' + skill.name + '</h3>' +
+        (items.length ? '<ol aria-label="' + skill.name + '驗證紀錄">' + items.join('') + '</ol>'
+          : '<p class="meta">尚無驗證紀錄</p>') + '</div>';
+    });
+    return '<section class="panel resource"><h2>加練成效紀錄</h2><p class="meta">截至本次交卷，各技巧最近 3 次新卷驗證，由新到舊排列。</p>' +
+      '<div class="focus-history">' + groups.join('') + '</div></section>';
+  }
+
+  function focusOutcome(exam, rows, firstAttempts) {
+    if (!exam.focusChecks?.length || firstAttempts.at(-1)?.id !== exam.id) return '';
     const items = exam.focusChecks.map(({type}) => {
       const counts = countFocus(rows, type);
       return '<li class="focus-row"><span>' + focusSkills[type].name + ' · ' + (counts.total
@@ -199,11 +216,13 @@ const timedMock = (() => {
         : '本卷未出題，將在下一份新卷繼續追蹤') + '</span>' +
         (counts.wrong ? btn('再加練' + focusSkills[type].name, 'start-' + type, 'action light') : '') + '</li>';
     });
-    return '<section class="panel resource"><h2>加練後的同技巧表現</h2><ul>' + items.join('') + '</ul></section>';
+    return '<section class="panel resource"><h2>加練後的同技巧表現</h2><ul>' + items.join('') + '</ul></section>' +
+      focusHistory(firstAttempts);
   }
 
   function resultView(exam, results) {
     const rows = labels(exam);
+    const firstAttempts = firstAttemptsThrough(results, exam);
     const score = rows.filter(row => row.correct).length;
     const missing = rows.filter(row => row.choice === null).length;
     const byMode = mode => rows.filter(row => row.q.mode === mode && row.correct).length;
@@ -221,7 +240,7 @@ const timedMock = (() => {
       ' 題</p><div class="result-number">' + score + ' <small>/ 12 題答對</small></div><p>聽力 ' + byMode('L') +
       ' / 6　 ·　閱讀 ' + byMode('R') + ' / 6</p><p class="meta">短模測只記錄原始答對題數。</p><div class="result-buttons">' +
       '<a class="action light" href="#home">查看今日訓練</a><a class="action light" href="#review">開啟錯題本</a>' +
-      action('返回模測清單', 'list', true) + '</div></section>' + focusOutcome(exam, rows) + focusReview(exam, results) +
+      action('返回模測清單', 'list', true) + '</div></section>' + focusOutcome(exam, rows, firstAttempts) + focusReview(firstAttempts.slice(-3)) +
       '<section class="panel resource"><h2>逐題檢討</h2>' + details + '</section>';
   }
 
@@ -308,7 +327,7 @@ const timedMock = (() => {
     if (record.active && record.active.deadline <= Date.now()) expire();
     else if (location.hash === '#mock') render();
   }
-  window.addEventListener('storage', e => {
+  function syncStorage(e) {
     if (e.key !== storageKey) return;
     if (location.hash !== '#mock') {
       if (e.newValue && JSON.parse(e.newValue).results[0]?.id !== JSON.parse(e.oldValue || '{}').results?.[0]?.id) render();
@@ -317,8 +336,12 @@ const timedMock = (() => {
     const previous = document.querySelector('#mock-paper')?.dataset.id;
     if (previous && !read().active) selectedResult = previous;
     sync();
-  });
-  window.addEventListener('pageshow', sync);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+  }
+  // app.js supplies render() in the next deferred script.
+  document.addEventListener('DOMContentLoaded', () => {
+    window.addEventListener('storage', syncStorage);
+    window.addEventListener('pageshow', sync);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+  }, {once:true});
   return { page, feedback, verificationOffer };
 })();

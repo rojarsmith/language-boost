@@ -32,15 +32,15 @@ function countFocus(rows, type) {
   return counts;
 }
 
-// Results are stored newest first. Reconstruct the window as it was at submission.
-function recentFirstAttempts(results, selected) {
+// Results are stored newest first. Return first attempts in submission order, up to the selected result.
+function firstAttemptsThrough(results, selected) {
   const firstByForm = new Map();
   for (let i = results.length - 1; i >= 0; i--) {
     const exam = results[i];
     if (!firstByForm.has(exam.form)) firstByForm.set(exam.form, exam);
     if (exam.id === selected.id) break;
   }
-  return [...firstByForm.values()].slice(-3);
+  return [...firstByForm.values()];
 }
 
 function paperTestsSkill(form, type) {

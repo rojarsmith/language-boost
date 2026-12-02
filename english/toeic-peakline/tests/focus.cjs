@@ -4,6 +4,54 @@ const {resolve} = require('node:path');
 const {pathToFileURL} = require('node:url');
 const {chromium} = require(process.env.PLAYWRIGHT_PACKAGE || 'playwright');
 
+test('verification history keeps the last three qualifying first attempts per skill, as of submission', async () => {
+  const browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE});
+  try {
+    const page = await browser.newPage({viewport:{width:320,height:800}});
+    const url = process.env.PEAKLINE_URL || pathToFileURL(resolve(__dirname, '../dist/index.html')).href;
+    await page.goto(url+'#mock');
+    await page.evaluate(()=>{
+      // Without focusChecks a legacy first attempt is ordinary, even if a later retake carries checks.
+      const attempts = [
+        ['A'], ['G',['time'],['mg06']], ['O',['time','word'],[],['mo05']],
+        ['P',['time']], ['O',['time']], ['Q',['docs']], ['D',['time','docs'],[],['md12']],
+        ['A',['docs']], ['R',['time'],['mr06']], ['X',['time']]
+      ];
+      const results = attempts.map(([form,types,wrong=[],blank=[]],i)=>{
+        const paper = mockQuestions.filter(q=>q.id.startsWith('m'+form.toLowerCase()));
+        const choices = paper.map(q=>blank.includes(q.id)?null:wrong.includes(q.id)?(q.right+1)%q.choices.length:q.right);
+        return {id:'history-'+i,form,started:i*20000,finished:i*20000+10000,choices,
+          focusChecks:types?.map(type=>({type:'focus-'+type,drillId:i+'-'+type}))};
+      });
+      localStorage.setItem('peakline-timed-mock-v1',JSON.stringify({active:null,results:results.reverse()}));
+    });
+    await page.reload();
+    const open = async i => {
+      await page.locator('[data-mock="result-history-'+i+'"]').click();
+      await page.locator('#mock-result-title').waitFor();
+    };
+    const list = () => page.locator('[data-mock="list"]').click();
+    const history = page.locator('section').filter({has:page.getByRole('heading',{name:'加練成效紀錄'})});
+    const rows = name => history.getByRole('list',{name:name+'驗證紀錄'}).getByRole('listitem').allTextContents();
+    await open(8);
+    assert.deepEqual(await rows('時間變更'),['R 卷 · 答錯','P 卷 · 答對','O 卷 · 未作答']);
+    assert.deepEqual(await rows('詞性判斷'),['O 卷 · 答對']);
+    assert.deepEqual(await rows('跨文件核對'),['D 卷 · 未作答','Q 卷 · 答對']);
+    assert.deepEqual(await rows('間接回應'),[]);
+    assert.equal(await history.getByText('尚無驗證紀錄',{exact:true}).count(),1);
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await list(); await open(9);
+    assert.deepEqual(await rows('時間變更'),['X 卷 · 答對','R 卷 · 答錯','P 卷 · 答對']);
+    await list(); await open(2);
+    assert.deepEqual(await rows('時間變更'),['O 卷 · 未作答','G 卷 · 答錯']);
+    assert.deepEqual(await rows('跨文件核對'),[]);
+    await list(); await open(4);
+    assert.equal(await history.count(),0);
+    await list(); await open(0);
+    assert.equal(await history.count(),0);
+  } finally { await browser.close(); }
+});
+
 test('saved drill and mistake-book answers rank unseen, missed and corrected questions', async () => {
   const browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE});
   try {
@@ -93,6 +141,8 @@ test('recommend the best unseen verification paper, start from the drill, and re
     const outcome = page.locator('section').filter({has:page.getByRole('heading',{name:'加練後的同技巧表現'})});
     assert.match(await outcome.innerText(),/時間變更 · 答對 0 \/ 1 題/);
     assert.match(await outcome.innerText(),/詞性判斷 · 答對 1 \/ 1 題/);
+    assert.equal(await page.getByRole('list',{name:'時間變更驗證紀錄'}).innerText(),'G 卷 · 答錯');
+    assert.equal(await page.getByRole('list',{name:'詞性判斷驗證紀錄'}).innerText(),'G 卷 · 答對');
     assert.equal(await outcome.getByRole('button').count(),1);
     await outcome.getByRole('button',{name:'再加練時間變更'}).click();
     const retryIds = await page.evaluate(()=>state.drafts['focus-time'].ids);
@@ -222,6 +272,11 @@ test('first-attempt window, four resumable drills, and verification on unseen pa
     const page = await browser.newPage({viewport:{width:320,height:800}});
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
+    await page.addInitScript(()=>{
+      document.addEventListener('load',e=>{
+        if (e.target.matches?.('script[src="mock.js"]')) document.dispatchEvent(new Event('visibilitychange'));
+      },true);
+    });
     const url = process.env.PEAKLINE_URL || pathToFileURL(resolve(__dirname, '../dist/index.html')).href;
     await page.goto(url + '#mock');
     const mock = name => page.locator('[data-mock="'+name+'"]').click();
