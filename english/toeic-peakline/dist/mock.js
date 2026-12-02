@@ -1,5 +1,7 @@
 const timedMock = (() => {
   const storageKey = 'peakline-timed-mock-v1';
+  const recheckPrefix = 'peakline-focus-recheck-v1:';
+  const unsavedRechecks = new Set();
   const duration = 8 * 60 * 1000;
   const forms = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z'];
   const papers = Object.fromEntries(forms.map(form => [
@@ -119,7 +121,7 @@ const timedMock = (() => {
 
   const skillNames = checks => checks.map(check => focusSkills[check.type].name).join('、');
 
-  function verificationOffer(record = read(), pending = pendingFocusChecks(state.history, record.results)) {
+  function verificationOffer(record = read(), pending = focusTracking(record).filter(check => !check.exam)) {
     if (!pending.length || record.active) return '';
     const best = recommendFocusPaper(forms, record.results, pending);
     if (!best) return '<p class="lesson">目前沒有合適的新卷。已保留待驗證技巧：' + skillNames(pending) + '。</p>';
@@ -130,8 +132,17 @@ const timedMock = (() => {
         'verify-' + best.form) + '</div></div>';
   }
 
-  function focusTracking() {
-    return latestFocusChecks(state.history, read().results);
+  // Each request belongs to one outcome. Saving it synchronously survives an immediate reload
+  // and never overwrites another tab's requests or changes an exam already in progress.
+  const recheckKey = (type, examId) => recheckPrefix + type + ':' + examId;
+  function recheckRequested(type, examId) {
+    const key = recheckKey(type, examId);
+    if (unsavedRechecks.has(key)) return true;
+    try { return localStorage.getItem(key) === '1'; } catch { return false; }
+  }
+
+  function focusTracking(record = read()) {
+    return latestFocusChecks(state.history, record.results, recheckRequested);
   }
 
   function homeVerification(checks) {
@@ -161,7 +172,9 @@ const timedMock = (() => {
       if (!counts.right && correctOnLaterPaper(first, exam.form, type)) return '';
       return '<li class="focus-row"><span>' + focusSkills[type].name + ' · ' + exam.form + ' 卷 · ' +
         verificationStatus(counts) + '</span>' +
-        (counts.wrong ? btn('再加練' + focusSkills[type].name, 'start-' + type, 'action light') : '') + '</li>';
+        (counts.wrong ? btn('再加練' + focusSkills[type].name, 'start-' + type, 'action light') : '') +
+        (counts.blank ? '<button class="action light" data-mock="recheck-' + type + '" data-form="' + exam.form +
+          '" aria-label="下次再驗證' + focusSkills[type].name + '">下次再驗證</button>' : '') + '</li>';
     }).join('');
     return offer + (outcomes ? '<div><h3>最近技巧驗證結果</h3><ul>' + outcomes + '</ul></div>' : '');
   }
@@ -228,7 +241,7 @@ const timedMock = (() => {
   function recentVerifications(firstAttempts, type) {
     return firstAttempts.filter(r => r.focusChecks?.some(check => check.type === type)
       && paperTestsSkill(r.form, type)).slice(-3).reverse()
-      .map(r => ({form:r.form, ...countFocus(labels(r), type)}));
+      .map(r => ({form:r.form, retryOf:r.focusChecks.find(check => check.type === type).retryOf, ...countFocus(labels(r), type)}));
   }
 
   function correctOnLaterPaper(first, form, type) {
@@ -263,7 +276,7 @@ const timedMock = (() => {
   function focusHistory(firstAttempts) {
     const groups = Object.entries(focusSkills).map(([type, skill]) => {
       const items = recentVerifications(firstAttempts, type).map(check =>
-        '<li>' + check.form + ' 卷 · ' + verificationStatus(check) + '</li>');
+        '<li>' + check.form + ' 卷 · ' + verificationStatus(check) + (check.retryOf ? '（補驗）' : '') + '</li>');
       return '<div><h3>' + skill.name + '</h3>' +
         (items.length ? '<ol aria-label="' + skill.name + '驗證紀錄">' + items.join('') + '</ol>'
           : '<p class="meta">尚無驗證紀錄</p>') + '</div>';
@@ -347,6 +360,24 @@ const timedMock = (() => {
     const control = e.target.closest('[data-mock]');
     if (!control) return;
     const name = control.dataset.mock;
+    if (name.startsWith('recheck-')) {
+      const type = name.slice(8);
+      const record = read();
+      const exam = focusTracking(record).find(c => c.type === type)?.exam;
+      if (!exam || exam.form !== control.dataset.form || !countFocus(labels(exam), type).blank) return;
+      if (correctOnLaterPaper(firstAttemptsThrough(record.results, record.results[0]), exam.form, type)) return;
+      const key = recheckKey(type, exam.id);
+      try { localStorage.setItem(key, '1'); }
+      catch {
+        unsavedRechecks.add(key);
+        const note = document.getElementById('storage-note');
+        note.hidden = false;
+        note.textContent = '瀏覽器儲存不可用。這次補驗會保留在目前分頁。';
+      }
+      render();
+      main.querySelector('[data-mock^="verify-"], .lesson a[href="#mock"]')?.focus({preventScroll:true});
+      return;
+    }
     const verify = name.startsWith('verify-');
     if (verify && dialog.open) {
       // Finish the dialog's close/redraw before moving focus to the first question.
@@ -371,7 +402,7 @@ const timedMock = (() => {
       if (verify || name.startsWith('start-')) {
         if (exam) return false;
         const form = name.slice(verify ? 7 : 6);
-        const pending = pendingFocusChecks(state.history, record.results);
+        const pending = focusTracking(record).filter(check => !check.exam);
         selectedResult = null;
         // A different tab may already have used the suggested form.
         if (verify && recommendFocusPaper(forms, record.results, pending)?.form !== form) return false;
@@ -393,6 +424,10 @@ const timedMock = (() => {
     else if (location.hash === '#mock') render();
   }
   function syncStorage(e) {
+    if (e.key?.startsWith(recheckPrefix)) {
+      if (!document.querySelector('#mock-paper')) render();
+      return;
+    }
     if (e.key !== storageKey) return;
     if (location.hash !== '#mock') {
       const previous = JSON.parse(e.oldValue || '{}'), next = JSON.parse(e.newValue || '{}');

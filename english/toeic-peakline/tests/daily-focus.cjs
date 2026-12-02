@@ -119,6 +119,108 @@ test('partial coverage, timeout on the home page and exhausted papers preserve t
     assert.equal(await page.locator('[data-mock^="verify-"]').count(),0);
     assert.equal(await page.getByRole('link',{name:/繼續作答/}).count(),0);
     assert.deepEqual(await page.evaluate(()=>timedMock.focusTracking().filter(c=>!c.exam).map(c=>c.drillId)),['focus-time']);
+    await page.getByRole('button',{name:'下次再驗證跨文件核對'}).click();
+    await page.getByText('目前沒有合適的新卷。已保留待驗證技巧：時間變更、跨文件核對。').waitFor();
+    await page.reload();
+    assert.deepEqual(await page.evaluate(()=>timedMock.focusTracking().filter(c=>!c.exam).map(c=>c.type)),['focus-time','focus-docs']);
+    assert.equal(await page.getByRole('button',{name:/下次再驗證/}).count(),0);
+  } finally { await browser.close(); }
+});
+
+test('opt-in rechecks share a new paper with drills and keep each blank and subsequent outcome', async () => {
+  const browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE});
+  try {
+    const page = await browser.newPage();
+    await page.goto(url + '#home');
+    await page.evaluate(() => {
+      for (const type of ['time','reply','word','docs']) {
+        state.history.push({type:'focus-'+type, drillId:'history-0'+type, day:day(-1), stage:0, responses:[]});
+      }
+      save();
+    });
+    await addAttempt(page,'G',{time:'blank',reply:'blank',word:'blank'});
+    const original = await page.evaluate(()=>JSON.parse(localStorage.getItem('peakline-timed-mock-v1')).results[0]);
+    const queue = name => page.getByRole('button',{name:'下次再驗證'+name,exact:true});
+    await queue('時間變更').evaluate(button=>{button.click();button.click()});
+    await queue('間接回應').press('Enter');
+    await queue('詞性判斷').click();
+    await page.reload();
+    assert.equal(await page.getByRole('button',{name:/下次再驗證/}).count(),0);
+    await page.getByRole('button',{name:'開始 K 卷 · 驗證 4 項技巧'}).click();
+    await page.locator('#mock-paper').waitFor();
+    const active = await page.evaluate(()=>JSON.parse(localStorage.getItem('peakline-timed-mock-v1')).active);
+    assert.deepEqual(active.focusChecks.map(c=>c.type),['focus-time','focus-reply','focus-word','focus-docs']);
+    assert.deepEqual(active.focusChecks.filter(c=>c.retryOf===original.id).map(c=>c.type),['focus-time','focus-reply','focus-word']);
+    for (let i=0;i<=7;i++) {
+      const paper = page.locator('#mock-paper[data-index="'+i+'"]');
+      if (i===1 || i===7) {
+        const choice = await page.evaluate(i => {
+          const q=byId.get(i===1?'mk02':'mk08');
+          return i===1?q.right:(q.right+1)%q.choices.length;
+        },i);
+        await paper.getByRole('radio').nth(choice).check();
+      }
+      if (i<7) await paper.getByRole('button',{name:'下一題'}).click();
+    }
+    const submit = async () => {
+      page.once('dialog',d=>d.accept());
+      await page.getByRole('button',{name:'交卷',exact:true}).click();
+      await page.locator('#mock-result-title').waitFor();
+    };
+    await submit();
+    const history = name => page.getByRole('list',{name:name+'驗證紀錄'}).getByRole('listitem').allTextContents();
+    assert.deepEqual(await history('間接回應'),['K 卷 · 答對（補驗）','G 卷 · 未作答']);
+    assert.deepEqual(await history('詞性判斷'),['K 卷 · 答錯（補驗）','G 卷 · 未作答']);
+    assert.deepEqual(await history('時間變更'),['K 卷 · 未作答（補驗）','G 卷 · 未作答']);
+    await page.getByRole('link',{name:'查看今日訓練'}).click();
+    await queue('時間變更').waitFor();
+    assert.equal(await queue('間接回應').count(),0);
+    assert.equal(await queue('詞性判斷').count(),0);
+    assert.equal(await page.getByRole('button',{name:'再加練詞性判斷'}).count(),1);
+    assert.equal(await page.locator('[data-mock^="verify-"]').count(),0);
+    assert.deepEqual(await page.evaluate(()=>timedMock.dailyFocusCandidates()),[]);
+    await queue('時間變更').click();
+    await page.getByRole('button',{name:'開始 M 卷 · 驗證 1 項技巧'}).click();
+    for(let i=0;i<4;i++) await page.locator('#mock-paper[data-index="'+i+'"] [data-mock="next"]').click();
+    const right = await page.evaluate(()=>byId.get('mm05').right);
+    await page.locator('#mock-paper[data-index="4"]').getByRole('radio').nth(right).check();
+    await submit();
+    assert.deepEqual(await history('時間變更'),['M 卷 · 答對（補驗）','K 卷 · 未作答（補驗）','G 卷 · 未作答']);
+    await page.getByRole('link',{name:'查看今日訓練'}).click();
+    await page.getByText('時間變更 · M 卷 · 答對').waitFor();
+    assert.equal(await queue('時間變更').count(),0);
+    assert.equal(await page.locator('[data-mock^="verify-"]').count(),0);
+    assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('peakline-timed-mock-v1')).results.at(-1)),original);
+    assert.equal(await page.evaluate(()=>state.history.length),4);
+  } finally { await browser.close(); }
+});
+
+test('queueing when a paper expires keeps its original checks and reserves a different paper', async () => {
+  const browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE});
+  try {
+    const page = await browser.newPage();
+    await page.clock.install();
+    await page.goto(url + '#home');
+    await page.evaluate(() => {
+      state.history.push({type:'focus-time',drillId:'history-0time',day:day(-1),stage:0,responses:[]});
+      save();
+    });
+    await addAttempt(page,'G',{time:'blank'});
+    await page.locator('nav a[href="#mock"]').click();
+    await page.locator('[data-mock="start-K"]').click();
+    await page.locator('#mock-paper').waitFor();
+    const deadline = await page.evaluate(()=>JSON.parse(localStorage.getItem('peakline-timed-mock-v1')).active.deadline);
+    await page.locator('nav a[href="#home"]').click();
+    const queue = page.getByRole('button',{name:'下次再驗證時間變更'});
+    await queue.waitFor();
+    await page.clock.setSystemTime(new Date(deadline));
+    await queue.evaluate(button=>button.click());
+    await page.getByRole('button',{name:'開始 M 卷 · 驗證 1 項技巧'}).waitFor();
+    const record = await page.evaluate(()=>JSON.parse(localStorage.getItem('peakline-timed-mock-v1')));
+    assert.equal(record.results[0].expired,true);
+    assert.deepEqual(record.results[0].focusChecks,[]);
+    const [pending] = await page.evaluate(()=>timedMock.focusTracking());
+    assert.equal(pending.retryOf,record.results[1].id);
   } finally { await browser.close(); }
 });
 
