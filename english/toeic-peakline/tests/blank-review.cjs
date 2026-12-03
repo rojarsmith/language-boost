@@ -5,6 +5,102 @@ const {pathToFileURL} = require('node:url');
 const {chromium} = require(process.env.PLAYWRIGHT_PACKAGE || 'playwright');
 const url = process.env.PEAKLINE_URL || pathToFileURL(resolve(__dirname, '../dist/index.html')).href;
 
+test('retry misses recommend one skill, rotate into a three-question drill, then verify directly', async () => {
+  const browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE});
+  try {
+    const page = await browser.newPage();
+    await page.goto(url+'#mock');
+    const {original, seen, ranking} = await page.evaluate(() => {
+      const paper = mockQuestions.filter(q=>q.id.startsWith('mo'));
+      const exam = {form:'O',id:'retry',started:Date.now()-1000,finished:Date.now(),opened:paper.map((_,i)=>i),
+        choices:paper.map((q,i)=>[1,4,7,11].includes(i)?null:q.right)};
+      const original = JSON.stringify({active:null,results:[exam]});
+      localStorage.setItem('peakline-timed-mock-v1',original);
+      const seen = focusQuestions.filter(q=>q.skill==='間接回應').slice(0,3).map(q=>q.id);
+      state.history.push({type:'review',day:day(),stage:0,responses:seen.map(id=>({id,choice:0,correct:false}))});
+      save();
+      // Current papers have at most one tagged item per skill. Exercise a higher count and
+      // missing responses independently of how many items a particular paper contains.
+      const ids = ['mo02','mo05','mp03','mo08','mo12'];
+      const ranking = blankReviewWeakness(ids,[{id:'mo08',choice:null,correct:false},
+        ...ids.slice(0,3).map(id=>({id,choice:0,correct:false}))]);
+      return {original,seen,ranking};
+    });
+    assert.deepEqual(ranking,{type:'focus-time',wrong:2});
+    await page.reload();
+    await page.locator('[data-mock="result-retry"]').click();
+    const quiz = page.getByRole('dialog');
+    await page.locator('[data-mock="redo-L-seenBlank"]').click();
+    for (const id of ['mo02','mo05']) {
+      const wrong = await page.evaluate(id=>(byId.get(id).right+1)%byId.get(id).choices.length,id);
+      await quiz.locator('.choice').nth(wrong).click();
+      await quiz.locator('[data-act="next"]').click();
+      await quiz.locator('.feedback').waitFor({state:'hidden'});
+    }
+    await quiz.getByText('間接回應 · 重做答錯 1 題',{exact:true}).waitFor();
+    assert.equal(await quiz.locator('[data-act^="start-focus-"]').count(),1);
+    await quiz.getByRole('button',{name:'加練間接回應（3 題）'}).click();
+    const ids = await page.evaluate(()=>state.drafts['focus-reply'].ids);
+    assert.equal(new Set(ids).size,3);
+    assert(ids.every(id=>!seen.includes(id)));
+    for (const id of ids) {
+      const right = await page.evaluate(id=>byId.get(id).right,id);
+      await quiz.locator('.choice').nth(right).click();
+      await quiz.locator('[data-act="next"]').click();
+    }
+    await quiz.getByRole('heading',{name:'加練完成'}).waitFor();
+    await quiz.getByRole('button',{name:'回到模測檢討'}).click();
+    await page.locator('[data-mock="redo-L-seenBlank"]').click();
+    assert.equal(await quiz.locator('[data-act^="start-focus-"]').count(),0);
+    assert.equal(await page.evaluate(()=>localStorage.getItem('peakline-timed-mock-v1')),original);
+    await quiz.getByRole('button',{name:/前往驗證/}).click();
+    await page.locator('#mock-paper').waitFor();
+    assert(await page.evaluate(()=>{
+      const record=JSON.parse(localStorage.getItem('peakline-timed-mock-v1'));
+      return paperTestsSkill(record.active.form,'focus-reply') && record.active.focusChecks.length===1 &&
+        record.active.focusChecks[0].type==='focus-reply' && state.history.filter(h=>h.drillId).length===1;
+    }));
+  } finally { await browser.close(); }
+});
+
+test('a pending retry skill opens short verification when the remaining paper only covers another skill', async () => {
+  const browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE});
+  try {
+    const page = await browser.newPage();
+    await page.goto(url+'#home');
+    await page.evaluate(() => {
+      const results = [...'BCDEFGHIJKLMNOPQRSTUVWXYZ'].map(form=>{
+        const bank=mockQuestions.filter(q=>q.id.startsWith('m'+form.toLowerCase()));
+        return {form,id:form,started:Date.now()-1000,finished:Date.now(),opened:bank.map((_,i)=>i),
+          choices:bank.map(q=>['mo05','mp03'].includes(q.id)?null:q.right)};
+      });
+      localStorage.setItem('peakline-timed-mock-v1',JSON.stringify({active:null,results}));
+      for (const [form,id,updatedAt] of [['O','mo05',2],['P','mp03',1]]) {
+        const q=byId.get(id);
+        localStorage.setItem(blankReviews.key(form,'L','seenBlank'),JSON.stringify({started:true,index:0,updatedAt,
+          responses:[{id,choice:(q.right+1)%q.choices.length,correct:false}]}));
+      }
+      for(const type of ['focus-time','focus-reply']) state.history.push({type,day:day(),stage:0,drillId:type,responses:[]});
+      save();
+    });
+    await page.reload();
+    const quiz=page.getByRole('dialog');
+    await page.getByRole('button',{name:'繼續複習',exact:true}).click();
+    await quiz.locator('[data-act="next"]').click();
+    await quiz.getByRole('button',{name:/前往驗證 · 短版驗證/}).click();
+    await page.locator('#mock-paper').waitFor();
+    const active=await page.evaluate(()=>JSON.parse(localStorage.getItem('peakline-timed-mock-v1')).active);
+    assert.equal(active.kind,'short');
+    assert.deepEqual(active.focusChecks.map(c=>c.type),['focus-time']);
+    await page.getByRole('link',{name:'學習總覽',exact:true}).click();
+    await page.getByRole('button',{name:'繼續複習',exact:true}).click();
+    await quiz.locator('[data-act="next"]').click();
+    await quiz.getByRole('button',{name:'前往驗證 · 繼續作答 短版驗證'}).click();
+    await page.locator('#mock-paper').waitFor();
+    assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('peakline-timed-mock-v1')).active),active);
+  } finally { await browser.close(); }
+});
+
 test('home resumes the last touched blank group, rotates after completion and keeps the daily plan', async () => {
   const browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE});
   try {
@@ -66,6 +162,7 @@ test('home resumes the last touched blank group, rotates after completion and ke
     await quiz.locator('.choice').nth(papers.older[1].right).click();
     await quiz.locator('[data-act="next"]').click();
     await quiz.getByText('本次答對 2 / 2 題',{exact:true}).waitFor();
+    assert.equal(await quiz.locator('[data-act^="start-focus-"],[data-mock]').count(),0);
     await quiz.getByRole('button',{name:'回到今日訓練'}).click();
 
     await card('P 卷 · 閱讀 · 未開啟 · 已複習 1／2 題');
@@ -173,6 +270,7 @@ test('retry the selected attempt’s blank groups and retain the original skill 
         }
       }
       await quiz.getByText('本次答對 1 / '+indices.length+' 題',{exact:true}).waitFor();
+      if (indices[0]===0) assert.equal(await quiz.locator('[data-act^="start-focus-"],[data-mock]').count(),0);
       await quiz.getByRole('button',{name:'回到作答節奏回顧'}).click();
       const results = action('查看結果');
       await page.waitForFunction(name => document.activeElement?.getAttribute('aria-label')===name,'查看結果：'+group);

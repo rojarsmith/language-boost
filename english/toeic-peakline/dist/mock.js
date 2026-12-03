@@ -126,31 +126,50 @@ const timedMock = (() => {
     timer = setInterval(update, 400);
   }
 
-  function action(label, name, light = false) {
-    return '<button class="action' + (light ? ' light' : '') + '" data-mock="' + name + '">' + label + '</button>';
+  function action(label, name, light = false, requiredType) {
+    return '<button class="action' + (light ? ' light' : '') + '" data-mock="' + name + '"' +
+      (requiredType ? ' data-skill="' + requiredType + '"' : '') + '>' + label + '</button>';
   }
 
   function title(exam) { return exam.kind === 'short' ? '短版驗證' : '聽讀短模測 ' + examLabel(exam); }
 
   const skillNames = checks => checks.map(check => focusSkills[check.type].name).join('、');
 
-  function verificationOffer(record = read(), {pending = focusTracking(record).filter(check => !check.exam), showGoal = true} = {}) {
-    if (!pending.length || record.active) return '';
-    const best = recommendFocusPaper(forms, record.results, pending);
+  function verificationPlan(record, pending, requiredType) {
+    const candidates = requiredType ? forms.filter(form => paperTestsSkill(form, requiredType)) : forms;
+    const best = recommendFocusPaper(candidates, record.results, pending);
+    if (best) return {best};
+    const eligible = requiredType ? pending.filter(check => check.type === requiredType) : pending;
+    return {checks:selectShortChecks(record.results, eligible)};
+  }
+
+  function verificationOffer(record = read(), {pending = focusTracking(record).filter(check => !check.exam), showGoal = true, requiredType} = {}) {
+    if (!pending.length) return '';
+    const target = pending.find(check => check.type === requiredType);
+    if (requiredType && !target) return '';
+    if (record.active) {
+      if (!target) return '';
+      const exam = record.active;
+      const covered = exam.focusChecks?.some(check => check.drillId === target.drillId) && examTestsSkill(exam, requiredType);
+      const label = covered ? '前往驗證 · 繼續作答 ' : '繼續作答 ';
+      return '<p>' + focusSkills[requiredType].name + (covered ? '已排入進行中的驗證。' : '已待驗證，請先完成進行中的試卷。') + '</p>' +
+        action(label + examLabel(exam), 'resume-verification');
+    }
+    const {best, checks} = verificationPlan(record, pending, requiredType);
     if (!best) {
-      const checks = selectShortChecks(record.results, pending);
-      if (!checks.length) return '<p class="lesson">專用題已用完。已保留待驗證技巧：' + skillNames(pending) + '。</p>';
+      if (!checks.length) return '<p class="lesson">專用題已用完。已保留待驗證技巧：' + skillNames(target ? [target] : pending) + '。</p>';
       const remaining = pending.filter(check => !checks.some(c => c.type === check.type));
-      return '<div class="lesson"><b>短版驗證</b><p>目前沒有合適的新卷。這次各出 1 題：' + skillNames(checks) + '。</p>' +
-        (remaining.length ? '<p>專用題已用完，保留待驗證：' + skillNames(remaining) + '。</p>' : '') +
-        action('開始短版驗證 · ' + checks.length + ' 題', 'start-short') + '</div>';
+      return '<div class="lesson"><b>短版驗證</b><p>' + (target ? '目前沒有涵蓋這項技巧的新卷。' : '目前沒有合適的新卷。') +
+        '這次各出 1 題：' + skillNames(checks) + '。</p>' +
+        (remaining.length ? '<p>' + (target ? '' : '專用題已用完，') + '保留待驗證：' + skillNames(remaining) + '。</p>' : '') +
+        action((target ? '前往驗證 · 短版驗證' : '開始短版驗證') + ' · ' + checks.length + ' 題', 'start-short', false, requiredType) + '</div>';
     }
     const remaining = pending.filter(check => !best.covered.includes(check));
     return '<div class="lesson"><b>推薦驗證卷</b><p>本卷可驗證：' + skillNames(best.covered) + '。限時 8 分鐘。</p>' +
       (remaining.length ? '<p>留待下次驗證：' + skillNames(remaining) + '。</p>' : '') +
       (showGoal ? goalNotice(record.pacingGoal) : '') +
-      '<div class="result-buttons">' + action('開始 ' + best.form + ' 卷 · 驗證 ' + best.covered.length + ' 項技巧',
-        'verify-' + best.form) + '</div></div>';
+      '<div class="result-buttons">' + action((target ? '前往驗證 · ' : '開始 ') + best.form + ' 卷 · 驗證 ' + best.covered.length + ' 項技巧',
+        'verify-' + best.form, false, requiredType) + '</div></div>';
   }
 
   // Each request belongs to one outcome. Saving it synchronously survives an immediate reload
@@ -566,17 +585,19 @@ const timedMock = (() => {
     }
     const verify = name.startsWith('verify-');
     const short = name === 'start-short';
-    if ((verify || short) && dialog.open) {
+    const resume = name === 'resume-verification';
+    if ((verify || short || resume) && dialog.open) {
       // Finish the dialog's close/redraw before moving focus to the first question.
       const closed = new Promise(resolve => dialog.addEventListener('close', resolve, {once:true}));
       dialog.close();
       await closed;
     }
-    if ((verify || short) && location.hash !== '#mock') {
+    if ((verify || short || resume) && location.hash !== '#mock') {
       const navigated = new Promise(resolve => window.addEventListener('hashchange', resolve, {once:true}));
       go('mock');
       await navigated;
     }
+    if (resume) {render();main.querySelector('#mock-question-title')?.focus();return}
     if (name === 'list' || name.startsWith('result-')) {
       if (history.state?.blankReviewResult) history.replaceState({...history.state, blankReviewResult:null}, '');
       selectedResult = name === 'list' ? null : name.slice(7);
@@ -602,17 +623,19 @@ const timedMock = (() => {
         if (exam) return false;
         const form = name.slice(verify ? 7 : 6);
         const pending = focusTracking(record).filter(check => !check.exam);
+        const requiredType = control.dataset.skill;
+        if (requiredType && !pending.some(check => check.type === requiredType)) return false;
+        const plan = (short || verify) ? verificationPlan(record, pending, requiredType) : null;
         selectedResult = null;
         if (short) {
-          if (recommendFocusPaper(forms, record.results, pending)) return false;
-          const checks = selectShortChecks(record.results, pending);
-          if (!checks.length) return false;
+          const checks = plan.checks;
+          if (!checks?.length) return false;
           record.active = {id:crypto.randomUUID(), kind:'short', started:now, index:0,
             focusChecks:checks, choices:Array(checks.length).fill(null)};
           return true;
         }
         // A different tab may already have used the suggested form.
-        if (verify && recommendFocusPaper(forms, record.results, pending)?.form !== form) return false;
+        if (verify && plan.best?.form !== form) return false;
         const unseen = !record.results.some(r => r.form === form);
         record.active = {id: crypto.randomUUID(), form, started: now, deadline: now + duration,
           focusChecks: unseen ? pending : [],

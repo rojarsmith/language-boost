@@ -255,7 +255,15 @@ function showBlankReview(){
   const s=blankReview;
   if(s.index<s.ids.length){showQuestion();return}
   const back=s.trigger==='resume-blank'?'回到今日訓練':'回到作答節奏回顧';
-  modal(quizHeading('留白題複習完成',s.title)+'<p>本次答對 '+blankReviews.score(s)+' / '+s.ids.length+' 題</p><div class="result-buttons">'+btn(back,'close')+'</div>');
+  const skill=blankReviewWeakness(s.ids,s.responses);
+  let followup='';
+  if(skill){
+    const name=focusSkills[skill.type].name;
+    const verification=timedMock.verificationOffer(undefined,{requiredType:skill.type});
+    followup='<p>'+name+' · 重做答錯 '+skill.wrong+' 題</p>'+
+      (verification||btn('加練'+name+'（3 題）','start-'+skill.type));
+  }
+  modal(quizHeading('留白題複習完成',s.title)+'<p>本次答對 '+blankReviews.score(s)+' / '+s.ids.length+' 題</p>'+followup+'<div class="result-buttons">'+btn(back,'close',followup?'action light':'action')+'</div>');
 }
 function showQuestion(){
   const s=blankReview||state.drafts[active],q=byId.get(s.ids[s.index]),r=s.responses[s.index],listen=q.mode==='L';
@@ -307,7 +315,14 @@ document.addEventListener('click',async e=>{
     else render();
     return;
   }
-  if(a.startsWith('start-')){start(a.slice(6));return}
+  if(a.startsWith('start-')){
+    const type=a.slice(6);
+    if(blankReview){
+      if(timedMock.focusTracking().some(check=>check.type===type&&!check.exam)){showBlankReview();return}
+      blankReview=null;
+    }
+    start(type);return;
+  }
   const s=blankReview||state.drafts[active];if(!s)return;
   if(a==='begin'){s.intro=false;save();showQuestion();return}
   if(a.startsWith('answer-')&&!s.responses[s.index]){

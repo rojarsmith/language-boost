@@ -14,6 +14,8 @@ Choose **重做** in a pacing cell to retry its original questions without a tim
 
 In **今日訓練**, **繼續複習** opens the unfinished blank group you last opened, answered, or advanced. Completing it reveals the next most recent unfinished group. For reviews saved before activity times were recorded, the home page uses submission time until you interact with them again.
 
+The blank-review result recommends the skill with the most incorrect retry answers among the four tracked skills. Ties go to the earlier missed question on the original paper. The recommendation opens the three-question drill, which prioritizes unseen items, or takes you to verification if that skill is already pending. A perfect retry or misses only on untagged questions show just the score.
+
 From a result with pacing data, choose **採用這個節奏目標** to aim for one fewer unopened question on the next unused A–Z paper. If every question was opened, the target uses opened-but-unanswered questions instead. The section with the higher count takes priority, with reading first on a tie. Retakes and short checks preserve the goal. After the next new paper, the result compares the same section’s pacing count and correct answers and shows how each paper was submitted.
 
 **節奏目標驗收** also shows how the other kind of blank changed and how many questions were answered in the same section on each paper. For example, one fewer opened-but-unanswered question alongside two more unopened questions means one fewer question was answered overall. The change in correct answers is reported separately.

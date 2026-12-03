@@ -6,6 +6,22 @@ const focusSkills = {
   'focus-docs': {name: '跨文件核對', mockIds: ['ma12', 'mb12', 'mc12', 'md12', 'me12', 'mf12', 'mg12', 'mh12', 'mi12', 'mj12', 'mk12', 'ml12', 'mm12', 'mn12', 'mo12', 'mp12', 'mq12', 'mr12', 'ms12', 'mt12', 'mu12', 'mv12', 'mw12', 'mx12', 'my12', 'mz12']}
 };
 
+function blankReviewWeakness(ids, responses) {
+  const missed = new Set(responses.filter(r => r.choice != null && r.correct === false).map(r => r.id));
+  const counts = new Map();
+  // Insert skills in original question order so an equal final count keeps the earlier miss.
+  for (const id of ids) {
+    if (!missed.has(id)) continue;
+    const type = Object.keys(focusSkills).find(type => focusSkills[type].mockIds.includes(id));
+    if (type) counts.set(type, (counts.get(type) || 0) + 1);
+  }
+  let best = null;
+  for (const [type, wrong] of counts) {
+    if (!best || wrong > best.wrong) best = {type, wrong};
+  }
+  return best;
+}
+
 function selectFocusIds(type, responses) {
   const pool = focusQuestions.filter(q => q.skill === focusSkills[type].name);
   const latest = new Map();
