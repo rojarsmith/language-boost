@@ -67,7 +67,8 @@ test('one adopted goal survives reload, retakes and short checks, then compares 
     assert.match(await review.innerText(),/已達成目標/);
     assert.match(await review.innerText(),/A 卷（時間到，自動交卷） → B 卷（主動交卷）/);
     assert.match(await review.innerText(),/閱讀未開啟 2 → 1 題/);
-    assert.match(await review.innerText(),/閱讀答對 3 → 4 題/);
+    assert.match(await review.innerText(),/看過未答持平。閱讀已作答 3 → 4 題（多 1 題）/);
+    assert.match(await review.innerText(),/閱讀答對 3 → 4 題（多 1 題）/);
     await page.reload();
     await page.getByRole('button',{name:'查看檢討'}).first().click();
     assert.match(await review.innerText(),/閱讀答對 3 → 4 題/);
@@ -109,7 +110,43 @@ test('seen but blank fallback, missing data, and a missed goal on a verification
     await page.getByRole('heading',{name:'節奏目標驗收'}).waitFor();
     await page.getByText('未達目標',{exact:true}).waitFor();
     await page.getByText('聽力看過未答 2 → 3 題').waitFor();
-    await page.getByText('聽力答對 4 → 0 題').waitFor();
+    await page.getByText('未開啟多 3 題。聽力已作答 4 → 0 題（少 4 題）').waitFor();
+    await page.getByText('聽力答對 4 → 0 題（少 4 題）').waitFor();
     await page.getByText('B 卷（主動交卷） → G 卷（時間到，自動交卷）').waitFor();
+  } finally { await browser.close(); }
+});
+
+test('historical goals distinguish fewer blanks from fewer answers in the target section', async () => {
+  const browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE});
+  try {
+    const page = await browser.newPage({viewport:{width:320,height:800}});
+    await page.goto(url+'#mock');
+    await page.evaluate(()=>{
+      const attempt = (id, form, opened, answered, right) => ({
+        id, form, started:1, finished:2, expired:false,
+        opened:Array.from({length:6+opened},(_,i)=>i),
+        choices:mockQuestions.filter(q=>q.id.startsWith('m'+form.toLowerCase())).map((q,i)=>
+          i<6+right ? q.right : i<6+answered ? (q.right+1)%q.choices.length : null)
+      });
+      const source = attempt('source','A',6,4,3);
+      const goal = {sourceId:source.id,form:'A',expired:false,mode:'R',metric:'seenBlank',before:2,right:3};
+      const tradeoff = {...attempt('tradeoff','B',4,3,2),pacingGoal:goal,expired:true};
+      const retake = attempt('retake','A',5,4,3);
+      const even = {...attempt('even','C',6,4,3),
+        pacingGoal:{...goal,sourceId:retake.id,metric:'unopened',before:1}};
+      localStorage.setItem('peakline-timed-mock-v1',JSON.stringify({active:null,results:[even,retake,tradeoff,source]}));
+    });
+    await page.reload();
+    const review=page.locator('section').filter({has:page.getByRole('heading',{name:'節奏目標驗收'})});
+    await page.locator('[data-mock="result-tradeoff"]').click();
+    assert.match(await review.innerText(),/已達成目標/);
+    assert.match(await review.innerText(),/閱讀看過未答 2 → 1 題/);
+    assert.match(await review.innerText(),/未開啟多 2 題。閱讀已作答 4 → 3 題（少 1 題）/);
+    assert.match(await review.innerText(),/閱讀答對 3 → 2 題（少 1 題）/);
+    assert.match(await review.innerText(),/A 卷（主動交卷） → B 卷（時間到，自動交卷）/);
+    await page.locator('[data-mock="list"]').click();
+    await page.locator('[data-mock="result-even"]').click();
+    assert.match(await review.innerText(),/看過未答多 1 題。閱讀已作答 4 → 4 題（持平）/);
+    assert.match(await review.innerText(),/閱讀答對 3 → 3 題（持平）/);
   } finally { await browser.close(); }
 });

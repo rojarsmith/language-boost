@@ -363,6 +363,21 @@ const timedMock = (() => {
     return exam.kind !== 'short' && exam.expired === false ? '主動交卷' : '已交卷';
   }
 
+  function countChange(before, after) {
+    if (after === before) return '持平';
+    return (after > before ? '多 ' : '少 ') + Math.abs(after - before) + ' 題';
+  }
+
+  function pacingInterpretation(goal, section, results) {
+    const source = results.find(r => r.id === goal.sourceId);
+    const baseline = source && pacingCounts(source, labels(source))?.[goal.mode];
+    if (!baseline) return '';
+    const other = goal.metric === 'seenBlank' ? 'unopened' : 'seenBlank';
+    return '<p>' + paceNames[other] + countChange(baseline[other], section[other]) + '。' +
+      modeNames[goal.mode] + '已作答 ' + baseline.answered + ' → ' + section.answered + ' 題（' +
+      countChange(baseline.answered, section.answered) + '）。</p>';
+  }
+
   function goalReview(exam, counts, record) {
     if (!counts) return '';
     const goal = exam.pacingGoal;
@@ -372,8 +387,9 @@ const timedMock = (() => {
       review = '<section class="panel resource"><h2>節奏目標驗收</h2><p><strong>' +
         (after < goal.before ? '已達成目標' : '未達目標') + '</strong> · ' + goalText(goal) + '</p><p>' +
         examLabel(goal) + '（' + submissionLabel(goal) + '） → ' + examLabel(exam) + '（' + submissionLabel(exam) + '）</p><p>' +
-        mode + paceNames[goal.metric] + ' ' + goal.before + ' → ' + after + ' 題</p><p>' +
-        mode + '答對 ' + goal.right + ' → ' + section.right + ' 題</p></section>';
+        mode + paceNames[goal.metric] + ' ' + goal.before + ' → ' + after + ' 題</p>' +
+        pacingInterpretation(goal, section, record.results) + '<p>' +
+        mode + '答對 ' + goal.right + ' → ' + section.right + ' 題（' + countChange(goal.right, section.right) + '）</p></section>';
     }
     if (record.pacingGoal) return review + '<div class="lesson" id="adopted-pacing-goal" tabindex="-1">' + goalNotice(record.pacingGoal, '已採用下一卷的節奏目標') + '</div>';
     const suggestion = suggestGoal(exam, counts, record);
