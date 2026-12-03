@@ -10,6 +10,8 @@ Choose **限時模測** for one of twenty-six original 8-minute papers (A–Z). 
 
 For newly started timed papers, **作答節奏回顧** shows how many listening and reading questions were answered, opened but left blank, or never opened. Returning to a question counts it once. The result records manual submission or timeout. Papers started before visit tracking show **無作答節奏紀錄**.
 
+From a result with pacing data, choose **採用這個節奏目標** to aim for one fewer unopened question on the next unused A–Z paper. If every question was opened, the target uses opened-but-unanswered questions instead. The section with the higher count takes priority, with reading first on a tie. Retakes and short checks preserve the goal. After the next new paper, the result compares the same section’s pacing count and correct answers and shows how each paper was submitted.
+
 Papers O through Z each test schedule changes, indirect responses, parts of speech, and cross-document checks. After a three-question drill in **弱項加練**, **推薦驗證卷** lists the skills covered by the unused paper that tests the most pending skills. Ties follow paper order. Start it from the drill result or the timed mock list. After submission, each skill shows its own score and a wrong answer links directly to another drill. Skills without a matching question stay pending across visits.
 
 Each skill has nine drill questions. Each set draws three, starting with unseen questions, then questions last answered incorrectly, then other review questions. Within each review group, the oldest answer is revisited first. Completed mistake-book reviews count toward this order. Reopening an unfinished set resumes the same three questions.

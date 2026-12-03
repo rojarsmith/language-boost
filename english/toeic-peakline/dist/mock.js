@@ -134,7 +134,7 @@ const timedMock = (() => {
 
   const skillNames = checks => checks.map(check => focusSkills[check.type].name).join('、');
 
-  function verificationOffer(record = read(), pending = focusTracking(record).filter(check => !check.exam)) {
+  function verificationOffer(record = read(), {pending = focusTracking(record).filter(check => !check.exam), showGoal = true} = {}) {
     if (!pending.length || record.active) return '';
     const best = recommendFocusPaper(forms, record.results, pending);
     if (!best) {
@@ -148,6 +148,7 @@ const timedMock = (() => {
     const remaining = pending.filter(check => !best.covered.includes(check));
     return '<div class="lesson"><b>推薦驗證卷</b><p>本卷可驗證：' + skillNames(best.covered) + '。限時 8 分鐘。</p>' +
       (remaining.length ? '<p>留待下次驗證：' + skillNames(remaining) + '。</p>' : '') +
+      (showGoal ? goalNotice(record.pacingGoal) : '') +
       '<div class="result-buttons">' + action('開始 ' + best.form + ' 卷 · 驗證 ' + best.covered.length + ' 項技巧',
         'verify-' + best.form) + '</div></div>';
   }
@@ -169,7 +170,7 @@ const timedMock = (() => {
     if (!checks.length) return '';
     const record = read();
     const pending = checks.filter(check => !check.exam);
-    let offer = verificationOffer(record, pending);
+    let offer = verificationOffer(record, {pending});
     if (record.active && (pending.length || record.active.kind === 'short')) {
       const exam = record.active;
       if (pastDeadline(exam)) {
@@ -202,7 +203,7 @@ const timedMock = (() => {
   function landing(record) {
     const lastIndex = forms.indexOf(record.results.find(r => r.kind !== 'short')?.form);
     const next = forms[(lastIndex + 1) % forms.length];
-    const offer = verificationOffer(record);
+    const offer = verificationOffer(record, {showGoal:false});
     const history = record.results.map(r => {
       const score = labels(r).filter(row => row.correct).length;
       const date = new Date(r.finished).toLocaleString('zh-TW');
@@ -211,7 +212,7 @@ const timedMock = (() => {
     }).join('');
     return heading('限時模測') +
       '<section class="panel"><h2>8 分鐘聽讀短模測</h2><p class="sub">每卷 12 題，先聽力 6 題，再閱讀 6 題。兩部分共用 8 分鐘。可回頭改答或重播錄音；交卷後才顯示答案與解析。切換頁面或關閉瀏覽器時，時間繼續計算。</p>' +
-      (offer || '<p>建議從 ' + next + ' 卷開始。各卷題目獨立，未作答算錯。</p>') + '<div class="result-buttons">' +
+      goalNotice(record.pacingGoal) + (offer || '<p>建議從 ' + next + ' 卷開始。各卷題目獨立，未作答算錯。</p>') + '<div class="result-buttons">' +
       forms.map(form => action('開始 ' + form + ' 卷', 'start-' + form, !!offer || form !== next)).join('') +
       '</div></section><section class="panel resource"><h2>模測紀錄</h2>' +
       (history ? '<ul class="score-list">' + history + '</ul>' : '<p class="meta">交卷後，可在這裡查看兩科答對題數與逐題檢討。</p>') + '</section>';
@@ -235,6 +236,7 @@ const timedMock = (() => {
       (exam.kind === 'short' ? '' : '<span class="count">剩餘&nbsp;<b role="timer" id="mock-clock">' +
       clock(exam.deadline - Date.now()) + '</b></span>') + '</div><p>第 ' + (index + 1) + ' / ' + paper.length + ' 題 · ' +
       (q.mode === 'L' ? '聽力' : '閱讀') + ' Part ' + q.part + ' · 已答 <span id="mock-answered">' + count + '</span> 題</p>' +
+      (index === 0 ? goalNotice(exam.pacingGoal, '本卷節奏目標') : '') +
       '<progress class="mock-progress" aria-label="已答題數" value="' + count + '" max="' + paper.length + '"></progress>' +
       context + (q.part === 2 ? '<p class="meta">聽完問題與三個回應後，選出最適合的一項。</p>' : '') +
       '<fieldset class="mock-options"><legend lang="en">' + q.prompt + '</legend><div class="answer-grid">' + options + '</div></fieldset>' +
@@ -318,19 +320,73 @@ const timedMock = (() => {
       focusHistory(firstAttempts);
   }
 
-  function pacingReview(exam, rows) {
-    if (exam.kind === 'short') return '';
-    const heading = '<h2>作答節奏回顧</h2>';
-    if (!Array.isArray(exam.opened)) {
-      return '<section class="panel resource">' + heading + '<p class="meta">無作答節奏紀錄</p></section>';
-    }
-    const counts = {L:{answered:0, seenBlank:0, unopened:0}, R:{answered:0, seenBlank:0, unopened:0}};
-    rows.forEach(({q, choice}, index) => {
+  function pacingCounts(exam, rows) {
+    if (exam.kind === 'short' || !Array.isArray(exam.opened)) return null;
+    const counts = {L:{answered:0, seenBlank:0, unopened:0, right:0}, R:{answered:0, seenBlank:0, unopened:0, right:0}};
+    rows.forEach(({q, choice, correct}, index) => {
       const section = counts[q.mode];
+      if (correct) section.right++;
       if (choice != null) section.answered++;
       else if (exam.opened.includes(index)) section.seenBlank++;
       else section.unopened++;
     });
+    return counts;
+  }
+
+  const modeNames = {L:'聽力', R:'閱讀'};
+  const paceNames = {unopened:'未開啟', seenBlank:'看過未答'};
+
+  function suggestGoal(exam, counts, record) {
+    if (!counts || record.pacingGoal || record.results.some(r => r.pacingGoal?.sourceId === exam.id)) return null;
+    const used = new Set(record.results.map(r => r.form));
+    if (forms.every(form => used.has(form))) return null;
+    for (const metric of ['unopened','seenBlank']) {
+      const mode = counts.L[metric] > counts.R[metric] ? 'L' : 'R';
+      const before = counts[mode][metric];
+      if (before > 0) return {sourceId:exam.id, form:exam.form, expired:exam.expired,
+        mode, metric, before, right:counts[mode].right};
+    }
+    return null;
+  }
+
+  function goalText(goal) {
+    const target = goal.before === 1 ? '0 題' : (goal.before - 1) + ' 題以內';
+    return modeNames[goal.mode] + paceNames[goal.metric] + '從 ' + goal.before + ' 題降至 ' + target;
+  }
+
+  function goalNotice(goal, label = '下一份新卷的節奏目標') {
+    return goal ? '<p><strong>' + label + '</strong> · ' + goalText(goal) + '</p>' : '';
+  }
+
+  function submissionLabel(exam) {
+    if (exam.expired) return '時間到，自動交卷';
+    return exam.kind !== 'short' && exam.expired === false ? '主動交卷' : '已交卷';
+  }
+
+  function goalReview(exam, counts, record) {
+    if (!counts) return '';
+    const goal = exam.pacingGoal;
+    let review = '';
+    if (goal) {
+      const section = counts[goal.mode], after = section[goal.metric], mode = modeNames[goal.mode];
+      review = '<section class="panel resource"><h2>節奏目標驗收</h2><p><strong>' +
+        (after < goal.before ? '已達成目標' : '未達目標') + '</strong> · ' + goalText(goal) + '</p><p>' +
+        examLabel(goal) + '（' + submissionLabel(goal) + '） → ' + examLabel(exam) + '（' + submissionLabel(exam) + '）</p><p>' +
+        mode + paceNames[goal.metric] + ' ' + goal.before + ' → ' + after + ' 題</p><p>' +
+        mode + '答對 ' + goal.right + ' → ' + section.right + ' 題</p></section>';
+    }
+    if (record.pacingGoal) return review + '<div class="lesson" id="adopted-pacing-goal" tabindex="-1">' + goalNotice(record.pacingGoal, '已採用下一卷的節奏目標') + '</div>';
+    const suggestion = suggestGoal(exam, counts, record);
+    if (!suggestion) return review;
+    return review + '<section class="panel resource"><h2>下一卷的節奏目標</h2><p>' + goalText(suggestion) +
+      '。下一份新卷交卷後，同時比較' + modeNames[suggestion.mode] + '答對題數。</p>' +
+      action('採用這個節奏目標', 'adopt-goal-' + encodeURIComponent(exam.id)) + '</section>';
+  }
+
+  function pacingReview(exam, counts) {
+    if (exam.kind === 'short') return '';
+    const heading = '<h2>作答節奏回顧</h2>';
+    if (!counts) return '<section class="panel resource">' + heading + '<p class="meta">無作答節奏紀錄</p></section>';
     const body = Object.entries(counts).map(([mode, {answered, seenBlank, unopened}]) =>
       '<tr><th scope="row">' + (mode === 'L' ? '聽力' : '閱讀') + '</th><td>' + answered +
       '</td><td>' + seenBlank + '</td><td>' + unopened + '</td></tr>').join('');
@@ -339,9 +395,10 @@ const timedMock = (() => {
       '<th scope="col">未開啟</th></tr></thead><tbody>' + body + '</tbody></table></section>';
   }
 
-  function resultView(exam, results) {
+  function resultView(exam, record) {
     const rows = labels(exam);
-    const firstAttempts = firstAttemptsThrough(results, exam);
+    const counts = pacingCounts(exam, rows);
+    const firstAttempts = firstAttemptsThrough(record.results, exam);
     const score = rows.filter(row => row.correct).length;
     const missing = rows.filter(row => row.choice === null).length;
     const byMode = mode => rows.filter(row => row.q.mode === mode && row.correct).length;
@@ -356,11 +413,11 @@ const timedMock = (() => {
     }).join('');
     const short = exam.kind === 'short';
     return heading(short ? '短版驗證結果' : '模測結果') + '<section class="panel"><h2 tabindex="-1" id="mock-result-title">' + title(exam) + '</h2><p class="meta">' +
-      (exam.expired ? '時間到，自動交卷' : !short && exam.expired === false ? '主動交卷' : '已交卷') + ' · 用時 ' + clock(exam.finished - exam.started) + ' · 未作答 ' + missing +
+      submissionLabel(exam) + ' · 用時 ' + clock(exam.finished - exam.started) + ' · 未作答 ' + missing +
       ' 題</p><div class="result-number">' + score + ' <small>/ ' + rows.length + ' 題答對</small></div>' +
       (short ? '' : '<p>聽力 ' + byMode('L') + ' / 6　 ·　閱讀 ' + byMode('R') + ' / 6</p><p class="meta">短模測只記錄原始答對題數。</p>') + '<div class="result-buttons">' +
       '<a class="action light" href="#home">查看今日訓練</a><a class="action light" href="#review">開啟錯題本</a>' +
-      action('返回模測清單', 'list', true) + '</div></section>' + pacingReview(exam, rows) + focusOutcome(exam, rows, firstAttempts) +
+      action('返回模測清單', 'list', true) + '</div></section>' + pacingReview(exam, counts) + goalReview(exam, counts, record) + focusOutcome(exam, rows, firstAttempts) +
       (short ? '' : focusReview(firstAttempts.filter(r => r.kind !== 'short').slice(-3))) +
       '<section class="panel resource"><h2>逐題檢討</h2>' + details + '</section>';
   }
@@ -377,7 +434,7 @@ const timedMock = (() => {
       return questionView(record.active);
     }
     const result = record.results.find(r => r.id === selectedResult);
-    return result ? resultView(result, record.results) : landing(record);
+    return result ? resultView(result, record) : landing(record);
   }
 
   function matches(exam, element) {
@@ -445,6 +502,15 @@ const timedMock = (() => {
       // The learner may have left while the navigation request waited for the storage lock.
       if (location.hash !== '#mock') return false;
       const exam = record.active;
+      if (name.startsWith('adopt-goal-')) {
+        if (exam || record.pacingGoal || name !== 'adopt-goal-' + encodeURIComponent(selectedResult)) return false;
+        const source = record.results.find(r => r.id === selectedResult);
+        if (!source) return false;
+        const suggestion = suggestGoal(source, pacingCounts(source, labels(source)), record);
+        if (!suggestion) return false;
+        record.pacingGoal = suggestion;
+        return true;
+      }
       if (verify || name.startsWith('start-')) {
         if (exam) return false;
         const form = name.slice(verify ? 7 : 6);
@@ -460,9 +526,14 @@ const timedMock = (() => {
         }
         // A different tab may already have used the suggested form.
         if (verify && recommendFocusPaper(forms, record.results, pending)?.form !== form) return false;
+        const unseen = !record.results.some(r => r.form === form);
         record.active = {id: crypto.randomUUID(), form, started: now, deadline: now + duration,
-          focusChecks: record.results.some(r => r.form === form) ? [] : pending,
+          focusChecks: unseen ? pending : [],
           index: 0, opened: [0], choices: Array(papers[form].length).fill(null)};
+        if (unseen && record.pacingGoal) {
+          record.active.pacingGoal = record.pacingGoal;
+          delete record.pacingGoal;
+        }
       } else if (!matches(exam, control)) return false;
       else if (name === 'finish') closeAttempt(record, now);
       else {
@@ -471,7 +542,8 @@ const timedMock = (() => {
       }
       return true;
     });
-    document.querySelector('#mock-question-title, #mock-result-title')?.focus();
+    if (name.startsWith('adopt-goal-')) document.getElementById('adopted-pacing-goal')?.focus();
+    else document.querySelector('#mock-question-title, #mock-result-title')?.focus();
   });
 
   // Catch up after sleep or returning from another tab, including a closed-browser timeout.
@@ -488,7 +560,8 @@ const timedMock = (() => {
     if (e.key !== storageKey) return;
     if (location.hash !== '#mock') {
       const previous = JSON.parse(e.oldValue || '{}'), next = JSON.parse(e.newValue || '{}');
-      if (next.results?.[0]?.id !== previous.results?.[0]?.id || next.active?.id !== previous.active?.id) render();
+      if (next.results?.[0]?.id !== previous.results?.[0]?.id || next.active?.id !== previous.active?.id ||
+          next.pacingGoal?.sourceId !== previous.pacingGoal?.sourceId) render();
       return;
     }
     const previous = document.querySelector('#mock-paper')?.dataset.id;
