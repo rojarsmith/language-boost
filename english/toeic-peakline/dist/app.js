@@ -34,6 +34,7 @@ function readState(){
   return defaults();
 }
 let state=readState(), active='', screen='home';
+let blankReview=null;
 const save=()=>{try{localStorage.setItem(key,JSON.stringify(state))}catch{document.querySelector('#storage-note').hidden=false;document.querySelector('#storage-note').textContent='此瀏覽器無法保存進度。這次練習仍可繼續。'}};
 function day(offset=0,base=Date.now()){const d=new Date(base);d.setDate(d.getDate()+offset);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function answers(){return state.history.flatMap(h=>h.responses)}
@@ -244,12 +245,20 @@ function start(type,fullStage=false){
   }
   showQuestion();
 }
+function startBlankReview(ids,title,trigger){
+  active='';
+  blankReview={ids,title,trigger,index:0,responses:[]};
+  showQuestion();
+  dialog.querySelector('#quiz-title').focus();
+}
 function showQuestion(){
-  const s=state.drafts[active],q=byId.get(s.ids[s.index]),r=s.responses[s.index],listen=q.mode==='L';
+  const s=blankReview||state.drafts[active],q=byId.get(s.ids[s.index]),r=s.responses[s.index],listen=q.mode==='L';
   const passage=q.material.replaceAll('||','\n');
   const context=listen?'<audio class="audio" controls preload="metadata" aria-label="英文題目錄音" src="audio/'+q.id+'.mp3"></audio>':passage?'<div class="passage" lang="en">'+passage+'</div>':'';
-  modal(quizHeading(trainingNames[active],(s.index+1)+' / '+s.ids.length+' 題 · '+(listen?'聽力':'閱讀')+' Part '+q.part)+'<progress class="progress" aria-label="本組進度" value="'+s.index+'" max="'+s.ids.length+'"></progress>'+context+
-  '<h3 class="quiz-prompt">'+q.prompt+'</h3><div class="answer-grid">'+q.choices.map((c,i)=>'<button class="choice '+(r?(i===q.right?'correct':i===r.choice?'wrong':''):'')+'" data-act="answer-'+i+'" '+(r?'disabled':'')+'><span class="letter">'+String.fromCharCode(65+i)+'</span><span lang="en">'+(!r&&q.part===2&&q.id.startsWith('focus-')?'':c)+'</span></button>').join('')+'</div>'+
+  const audioOnly=!r&&q.part===2&&(blankReview||q.id.startsWith('focus-'));
+  const tag=(blankReview?'不限時 · ':'')+(s.index+1)+' / '+s.ids.length+' 題 · '+(listen?'聽力':'閱讀')+' Part '+q.part;
+  modal(quizHeading(blankReview?.title||trainingNames[active],tag)+'<progress class="progress" aria-label="本組進度" value="'+s.index+'" max="'+s.ids.length+'"></progress>'+context+
+  '<h3 class="quiz-prompt">'+q.prompt+'</h3><div class="answer-grid">'+q.choices.map((c,i)=>'<button class="choice '+(r?(i===q.right?'correct':i===r.choice?'wrong':''):'')+'" data-act="answer-'+i+'" '+(r?'disabled':'')+'><span class="letter">'+String.fromCharCode(65+i)+'</span><span lang="en">'+(audioOnly?'':c)+'</span></button>').join('')+'</div>'+
   (r?'<div class="feedback"><b>'+(r.correct?'答對了':'正解是 '+String.fromCharCode(65+q.right))+' · '+q.skill+'</b><p>'+q.why+'</p>'+(listen?'<details><summary>查看聽力原文</summary><p class="passage" lang="en">'+passage+'</p></details>':'')+btn(s.index===s.ids.length-1?'查看練習結果':'下一題','next')+'</div>':''));
   if(r)dialog.querySelector('.feedback .action').focus({preventScroll:true});
 }
@@ -293,17 +302,32 @@ document.addEventListener('click',e=>{
     return;
   }
   if(a.startsWith('start-')){start(a.slice(6));return}
-  const s=state.drafts[active];if(!s)return;
+  const s=blankReview||state.drafts[active];if(!s)return;
   if(a==='begin'){s.intro=false;save();showQuestion();return}
   if(a.startsWith('answer-')&&!s.responses[s.index]){
     const id=s.ids[s.index],choice=Number(a.slice(7));
-    s.responses.push({id,choice,correct:choice===byId.get(id).right});save();showQuestion();return;
+    s.responses.push({id,choice,correct:choice===byId.get(id).right});
+    if(!blankReview)save();
+    showQuestion();return;
   }
   if(a==='next'&&s.responses[s.index]){
-    if(s.index===s.ids.length-1)record(s);else{s.index++;save();showQuestion()}
+    if(s.index<s.ids.length-1){
+      s.index++;
+      if(!blankReview)save();
+      showQuestion();
+    }else if(blankReview){
+      const correct=s.responses.filter(response=>response.correct).length;
+      modal(quizHeading('留白題複習完成',s.title)+'<p>本次答對 '+correct+' / '+s.ids.length+' 題</p><div class="result-buttons">'+btn('回到作答節奏回顧','close')+'</div>');
+    }else record(s);
   }
 });
-dialog.addEventListener('close',()=>{dialog.querySelectorAll('audio').forEach(a=>a.pause());render()});
+dialog.addEventListener('close',()=>{
+  const trigger=blankReview?.trigger;
+  blankReview=null;
+  dialog.querySelectorAll('audio').forEach(a=>a.pause());
+  render();
+  if(trigger)main.querySelector('[data-mock="'+trigger+'"]')?.focus({preventScroll:true});
+});
 document.addEventListener('submit',e=>{
   if(e.target.id!=='score-form')return;
   e.preventDefault();

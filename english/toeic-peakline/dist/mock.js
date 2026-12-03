@@ -320,15 +320,18 @@ const timedMock = (() => {
       focusHistory(firstAttempts);
   }
 
+  function pacingCategory(exam, choice, index) {
+    if (choice != null) return 'answered';
+    return exam.opened.includes(index) ? 'seenBlank' : 'unopened';
+  }
+
   function pacingCounts(exam, rows) {
     if (exam.kind === 'short' || !Array.isArray(exam.opened)) return null;
     const counts = {L:{answered:0, seenBlank:0, unopened:0, right:0}, R:{answered:0, seenBlank:0, unopened:0, right:0}};
     rows.forEach(({q, choice, correct}, index) => {
       const section = counts[q.mode];
       if (correct) section.right++;
-      if (choice != null) section.answered++;
-      else if (exam.opened.includes(index)) section.seenBlank++;
-      else section.unopened++;
+      section[pacingCategory(exam, choice, index)]++;
     });
     return counts;
   }
@@ -403,12 +406,16 @@ const timedMock = (() => {
     if (exam.kind === 'short') return '';
     const heading = '<h2>作答節奏回顧</h2>';
     if (!counts) return '<section class="panel resource">' + heading + '<p class="meta">無作答節奏紀錄</p></section>';
+    const blankCell = (mode, kind, count) => count ? '<button type="button" data-mock="redo-' + mode + '-' + kind +
+      '" aria-label="重做' + modeNames[mode] + paceNames[kind] + '的 ' + count + ' 題">' + count + '</button>' : '0';
     const body = Object.entries(counts).map(([mode, {answered, seenBlank, unopened}]) =>
-      '<tr><th scope="row">' + (mode === 'L' ? '聽力' : '閱讀') + '</th><td>' + answered +
-      '</td><td>' + seenBlank + '</td><td>' + unopened + '</td></tr>').join('');
+      '<tr><th scope="row">' + modeNames[mode] + '</th><td>' + answered +
+      '</td><td>' + blankCell(mode, 'seenBlank', seenBlank) + '</td><td>' + blankCell(mode, 'unopened', unopened) + '</td></tr>').join('');
+    const hint = Object.values(counts).some(section => section.seenBlank || section.unopened)
+      ? '<p class="meta">點選留白題數，可不限時重做該組原題。</p>' : '';
     return '<section class="panel resource"><table class="pacing"><caption>' + heading + '</caption>' +
       '<thead><tr><th scope="col">科目</th><th scope="col">已作答</th><th scope="col">看過未答</th>' +
-      '<th scope="col">未開啟</th></tr></thead><tbody>' + body + '</tbody></table></section>';
+      '<th scope="col">未開啟</th></tr></thead><tbody>' + body + '</tbody></table>' + hint + '</section>';
   }
 
   function resultView(exam, record) {
@@ -476,6 +483,15 @@ const timedMock = (() => {
     const control = e.target.closest('[data-mock]');
     if (!control) return;
     const name = control.dataset.mock;
+    if (name.startsWith('redo-')) {
+      const [, mode, kind] = name.split('-');
+      const exam = read().results.find(result => result.id === selectedResult);
+      if (!exam || exam.kind === 'short' || !Array.isArray(exam.opened) || !Object.hasOwn(paceNames, kind)) return;
+      const ids = labels(exam).filter(({q, choice}, index) =>
+        q.mode === mode && pacingCategory(exam, choice, index) === kind).map(({q}) => q.id);
+      if (ids.length) startBlankReview(ids, examLabel(exam) + ' · ' + modeNames[mode] + ' · ' + paceNames[kind], name);
+      return;
+    }
     if (name.startsWith('recheck-')) {
       const type = name.slice(8);
       const record = read();

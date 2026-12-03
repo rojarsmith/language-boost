@@ -16,6 +16,7 @@ dialog{width:min(600px,calc(100% - 28px));max-height:90vh;max-height:90dvh;borde
 .pacing caption { text-align:start; padding-bottom:.65em; }
 .pacing th, .pacing td { padding:.5em .25em; border-bottom:1px solid var(--line); text-align:center; }
 .pacing th:first-child { text-align:start; }
+.pacing button { min-width:2.75rem; min-height:2.75rem; border:0; border-radius:.5rem; background:#e7ede3; color:var(--green); font-weight:650; text-decoration:underline; text-underline-offset:.2em; }
 .focus-history { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 220px),1fr)); gap:16px; margin-top:16px; }
 .focus-history ol { padding-inline-start:1.6em; margin:6px 0 0; line-height:1.7; }
 .focus-row { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding:12px 0; border-top:1px solid var(--line); }
