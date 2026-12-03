@@ -12,6 +12,10 @@ dialog{width:min(600px,calc(100% - 28px));max-height:90vh;max-height:90dvh;borde
 .mock-options label { cursor:pointer; }
 .mock-options label:has(:checked) { border-color:var(--green); background:#edf4e8; }
 #mock-clock { font-variant-numeric:tabular-nums; }
+.pacing { width:100%; max-width:36rem; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+.pacing caption { text-align:start; padding-bottom:.65em; }
+.pacing th, .pacing td { padding:.5em .25em; border-bottom:1px solid var(--line); text-align:center; }
+.pacing th:first-child { text-align:start; }
 .focus-history { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 220px),1fr)); gap:16px; margin-top:16px; }
 .focus-history ol { padding-inline-start:1.6em; margin:6px 0 0; line-height:1.7; }
 .focus-row { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding:12px 0; border-top:1px solid var(--line); }

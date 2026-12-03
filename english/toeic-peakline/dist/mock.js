@@ -318,6 +318,27 @@ const timedMock = (() => {
       focusHistory(firstAttempts);
   }
 
+  function pacingReview(exam, rows) {
+    if (exam.kind === 'short') return '';
+    const heading = '<h2>作答節奏回顧</h2>';
+    if (!Array.isArray(exam.opened)) {
+      return '<section class="panel resource">' + heading + '<p class="meta">無作答節奏紀錄</p></section>';
+    }
+    const counts = {L:{answered:0, seenBlank:0, unopened:0}, R:{answered:0, seenBlank:0, unopened:0}};
+    rows.forEach(({q, choice}, index) => {
+      const section = counts[q.mode];
+      if (choice != null) section.answered++;
+      else if (exam.opened.includes(index)) section.seenBlank++;
+      else section.unopened++;
+    });
+    const body = Object.entries(counts).map(([mode, {answered, seenBlank, unopened}]) =>
+      '<tr><th scope="row">' + (mode === 'L' ? '聽力' : '閱讀') + '</th><td>' + answered +
+      '</td><td>' + seenBlank + '</td><td>' + unopened + '</td></tr>').join('');
+    return '<section class="panel resource"><table class="pacing"><caption>' + heading + '</caption>' +
+      '<thead><tr><th scope="col">科目</th><th scope="col">已作答</th><th scope="col">看過未答</th>' +
+      '<th scope="col">未開啟</th></tr></thead><tbody>' + body + '</tbody></table></section>';
+  }
+
   function resultView(exam, results) {
     const rows = labels(exam);
     const firstAttempts = firstAttemptsThrough(results, exam);
@@ -335,11 +356,11 @@ const timedMock = (() => {
     }).join('');
     const short = exam.kind === 'short';
     return heading(short ? '短版驗證結果' : '模測結果') + '<section class="panel"><h2 tabindex="-1" id="mock-result-title">' + title(exam) + '</h2><p class="meta">' +
-      (exam.expired ? '時間到，自動交卷' : '已交卷') + ' · 用時 ' + clock(exam.finished - exam.started) + ' · 未作答 ' + missing +
+      (exam.expired ? '時間到，自動交卷' : !short && exam.expired === false ? '主動交卷' : '已交卷') + ' · 用時 ' + clock(exam.finished - exam.started) + ' · 未作答 ' + missing +
       ' 題</p><div class="result-number">' + score + ' <small>/ ' + rows.length + ' 題答對</small></div>' +
       (short ? '' : '<p>聽力 ' + byMode('L') + ' / 6　 ·　閱讀 ' + byMode('R') + ' / 6</p><p class="meta">短模測只記錄原始答對題數。</p>') + '<div class="result-buttons">' +
       '<a class="action light" href="#home">查看今日訓練</a><a class="action light" href="#review">開啟錯題本</a>' +
-      action('返回模測清單', 'list', true) + '</div></section>' + focusOutcome(exam, rows, firstAttempts) +
+      action('返回模測清單', 'list', true) + '</div></section>' + pacingReview(exam, rows) + focusOutcome(exam, rows, firstAttempts) +
       (short ? '' : focusReview(firstAttempts.filter(r => r.kind !== 'short').slice(-3))) +
       '<section class="panel resource"><h2>逐題檢討</h2>' + details + '</section>';
   }
@@ -421,6 +442,8 @@ const timedMock = (() => {
     }
     if (name === 'finish' && !window.confirm('確定交卷？未作答的題目會記為未作答。')) return;
     await change((record, now) => {
+      // The learner may have left while the navigation request waited for the storage lock.
+      if (location.hash !== '#mock') return false;
       const exam = record.active;
       if (verify || name.startsWith('start-')) {
         if (exam) return false;
@@ -439,10 +462,13 @@ const timedMock = (() => {
         if (verify && recommendFocusPaper(forms, record.results, pending)?.form !== form) return false;
         record.active = {id: crypto.randomUUID(), form, started: now, deadline: now + duration,
           focusChecks: record.results.some(r => r.form === form) ? [] : pending,
-          index: 0, choices: Array(papers[form].length).fill(null)};
+          index: 0, opened: [0], choices: Array(papers[form].length).fill(null)};
       } else if (!matches(exam, control)) return false;
       else if (name === 'finish') closeAttempt(record, now);
-      else exam.index = Math.max(0, Math.min(exam.choices.length - 1, exam.index + (name === 'next' ? 1 : -1)));
+      else {
+        exam.index = Math.max(0, Math.min(exam.choices.length - 1, exam.index + (name === 'next' ? 1 : -1)));
+        if (Array.isArray(exam.opened) && !exam.opened.includes(exam.index)) exam.opened.push(exam.index);
+      }
       return true;
     });
     document.querySelector('#mock-question-title, #mock-result-title')?.focus();

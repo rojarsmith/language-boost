@@ -8,6 +8,8 @@ For TOEIC Listening and Reading, open [Peakline 多益學習基地](toeic-peakli
 
 Choose **限時模測** for one of twenty-six original 8-minute papers (A–Z). Each has six listening and six reading questions separate from the practice bank. Answers are saved as you go. The deadline continues across reloads and closed tabs. After submission, review section scores, missed items, transcripts, and explanations in the mock history.
 
+For newly started timed papers, **作答節奏回顧** shows how many listening and reading questions were answered, opened but left blank, or never opened. Returning to a question counts it once. The result records manual submission or timeout. Papers started before visit tracking show **無作答節奏紀錄**.
+
 Papers O through Z each test schedule changes, indirect responses, parts of speech, and cross-document checks. After a three-question drill in **弱項加練**, **推薦驗證卷** lists the skills covered by the unused paper that tests the most pending skills. Ties follow paper order. Start it from the drill result or the timed mock list. After submission, each skill shows its own score and a wrong answer links directly to another drill. Skills without a matching question stay pending across visits.
 
 Each skill has nine drill questions. Each set draws three, starting with unseen questions, then questions last answered incorrectly, then other review questions. Within each review group, the oldest answer is revisited first. Completed mistake-book reviews count toward this order. Reopening an unfinished set resumes the same three questions.

@@ -73,6 +73,7 @@ test('timed papers, resume, deadlines and result history', async () => {
     await pick(2);
     await act('next');
     const second = (await read()).active;
+    await page.locator('#mock-paper[data-index="1"]').waitFor();
     await page.clock.setSystemTime(new Date(second.deadline));
     await page.getByRole('radio').first().evaluate(r => r.click());
     await page.getByText(/時間到，自動交卷/).waitFor();
@@ -83,6 +84,9 @@ test('timed papers, resume, deadlines and result history', async () => {
     assert.equal(data.results[0].choices.filter(Number.isInteger).length, 1);
     assert.match(await page.locator('main').innerText(), /聽力 1 \/ 6.*閱讀 0 \/ 6/);
     assert.match(await page.locator('main').innerText(), /未作答 11 題/);
+    const pacing = page.getByRole('table',{name:'作答節奏回顧'});
+    assert.deepEqual(await pacing.getByRole('row',{name:/聽力/}).getByRole('cell').allTextContents(),['1','1','4']);
+    assert.deepEqual(await pacing.getByRole('row',{name:/閱讀/}).getByRole('cell').allTextContents(),['0','0','6']);
     await page.getByRole('link',{name:'開啟錯題本'}).click();
     await page.locator('.review-list').waitFor();
     assert.equal(await page.locator('.review-list .row').count(),11);
@@ -134,6 +138,79 @@ test('timed papers, resume, deadlines and result history', async () => {
   } finally {
     await browser.close();
   }
+});
+
+test('verification pacing survives navigation, reload and history, with both kinds of blanks eligible for recheck', async () => {
+  const browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE});
+  try {
+    const page = await browser.newPage({viewport:{width:320,height:800}});
+    const url = process.env.PEAKLINE_URL || pathToFileURL(resolve(__dirname,'../dist/index.html')).href;
+    await page.goto(url+'#home');
+    await page.evaluate(()=>{
+      for (const type of ['focus-time','focus-docs']) {
+        state.history.push({type,stage:0,day:day(-1),drillId:type,responses:[]});
+      }
+      save();
+    });
+    await page.reload();
+    await page.getByRole('button',{name:'開始 G 卷 · 驗證 2 項技巧'}).click();
+    const card = i => page.locator('#mock-paper[data-index="'+i+'"]');
+    for (let i=0;i<7;i++) {
+      if (i===0 || i===6) await card(i).getByRole('radio').first().check();
+      await card(i).getByRole('button',{name:'下一題'}).click();
+    }
+    await card(7).waitFor();
+    await page.evaluate(()=>{
+      // Leave before the queued next-question request can display question 9.
+      if (navigator.locks) document.querySelector('[data-mock="next"]').click();
+      document.querySelector('nav a[href="#home"]').click();
+    });
+    await page.getByRole('heading',{name:'今日訓練'}).waitFor();
+    await page.reload();
+    await page.getByRole('link',{name:'繼續作答 G 卷'}).click();
+    await card(7).getByRole('button',{name:'上一題'}).click();
+    await card(6).waitFor();
+    await card(6).getByRole('radio').nth(1).check();
+    page.once('dialog',d=>d.accept());
+    await card(6).getByRole('button',{name:'交卷',exact:true}).click();
+    await page.getByText(/主動交卷/).waitFor();
+    const table = page.getByRole('table',{name:'作答節奏回顧'});
+    async function checkTable() {
+      assert.deepEqual(await table.getByRole('columnheader').allTextContents(),['科目','已作答','看過未答','未開啟']);
+      assert.deepEqual(await table.getByRole('row',{name:/聽力/}).getByRole('cell').allTextContents(),['1','5','0']);
+      assert.deepEqual(await table.getByRole('row',{name:/閱讀/}).getByRole('cell').allTextContents(),['1','1','4']);
+    }
+    await checkTable();
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.reload();
+    await page.getByRole('button',{name:'查看檢討'}).click();
+    await checkTable();
+    await page.getByRole('link',{name:'查看今日訓練'}).click();
+    await page.getByRole('button',{name:'下次再驗證時間變更'}).click();
+    await page.getByRole('button',{name:'下次再驗證跨文件核對'}).click();
+    await page.getByRole('button',{name:'開始 K 卷 · 驗證 2 項技巧'}).waitFor();
+  } finally { await browser.close(); }
+});
+
+test('an attempt started before pacing tracking keeps the legacy fallback after resume', async () => {
+  const browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE});
+  try {
+    const page = await browser.newPage();
+    const url = process.env.PEAKLINE_URL || pathToFileURL(resolve(__dirname,'../dist/index.html')).href;
+    await page.goto(url+'#mock');
+    await page.evaluate(()=>{
+      const now=Date.now();
+      const active={id:'legacy',form:'A',started:now,deadline:now+480000,index:5,choices:Array(12).fill(null)};
+      localStorage.setItem('peakline-timed-mock-v1',JSON.stringify({active,results:[]}));
+    });
+    await page.reload();
+    await page.getByRole('button',{name:'下一題'}).click();
+    await page.locator('#mock-paper[data-index="6"]').waitFor();
+    page.once('dialog',d=>d.accept());
+    await page.getByRole('button',{name:'交卷',exact:true}).click();
+    await page.getByText('無作答節奏紀錄',{exact:true}).waitFor();
+    assert.equal(await page.getByRole('table',{name:'作答節奏回顧'}).count(),0);
+  } finally { await browser.close(); }
 });
 
 async function checkPaperPair(first, second, nextAfterPair) {
