@@ -16,6 +16,8 @@ In **今日訓練**, **繼續複習** opens the unfinished blank group you last 
 
 The blank-review result recommends the skill with the most incorrect retry answers among the four tracked skills. Ties go to the earlier missed question on the original paper. The recommendation opens the three-question drill, which prioritizes unseen items, or takes you to verification if that skill is already pending. A perfect retry or misses only on untagged questions show just the score.
 
+Reopen the original group with **查看結果** to see **加練與新題驗證**. Starting a drill links its score to that group, and going directly to verification links the specific pending drill. Each submission shows the paper or short check and the counts for correct, incorrect, and unanswered items. A wrong answer can lead to another drill, and a blank can be rechecked while keeping the original outcome visible. Older records keep their original scores without inferred links.
+
 From a result with pacing data, choose **採用這個節奏目標** to aim for one fewer unopened question on the next unused A–Z paper. If every question was opened, the target uses opened-but-unanswered questions instead. The section with the higher count takes priority, with reading first on a tie. Retakes and short checks preserve the goal. After the next new paper, the result compares the same section’s pacing count and correct answers and shows how each paper was submitted.
 
 **節奏目標驗收** also shows how the other kind of blank changed and how many questions were answered in the same section on each paper. For example, one fewer opened-but-unanswered question alongside two more unopened questions means one fewer question was answered overall. The change in correct answers is reported separately.

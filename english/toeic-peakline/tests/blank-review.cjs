@@ -43,14 +43,17 @@ test('retry misses recommend one skill, rotate into a three-question drill, then
     const ids = await page.evaluate(()=>state.drafts['focus-reply'].ids);
     assert.equal(new Set(ids).size,3);
     assert(ids.every(id=>!seen.includes(id)));
-    for (const id of ids) {
+    for (const [i,id] of ids.entries()) {
       const right = await page.evaluate(id=>byId.get(id).right,id);
-      await quiz.locator('.choice').nth(right).click();
+      const choice = i===0 ? (right+1) % await quiz.locator('.choice').count() : right;
+      await quiz.locator('.choice').nth(choice).click();
       await quiz.locator('[data-act="next"]').click();
     }
     await quiz.getByRole('heading',{name:'加練完成'}).waitFor();
     await quiz.getByRole('button',{name:'回到模測檢討'}).click();
     await page.locator('[data-mock="redo-L-seenBlank"]').click();
+    await quiz.getByText('加練答對 2／3 題',{exact:true}).waitFor();
+    await quiz.getByText('待驗證',{exact:true}).waitFor();
     assert.equal(await quiz.locator('[data-act^="start-focus-"]').count(),0);
     assert.equal(await page.evaluate(()=>localStorage.getItem('peakline-timed-mock-v1')),original);
     await quiz.getByRole('button',{name:/前往驗證/}).click();
@@ -60,6 +63,87 @@ test('retry misses recommend one skill, rotate into a three-question drill, then
       return paperTestsSkill(record.active.form,'focus-reply') && record.active.focusChecks.length===1 &&
         record.active.focusChecks[0].type==='focus-reply' && state.history.filter(h=>h.drillId).length===1;
     }));
+    async function submitAndReopen() {
+      page.once('dialog',d=>d.accept());
+      await page.locator('[data-mock="finish"]').click();
+      await page.locator('[data-mock="list"]').click();
+      await page.locator('[data-mock="result-retry"]').click();
+      await page.locator('[data-mock="redo-L-seenBlank"]').click();
+      await quiz.getByRole('heading',{name:'加練與新題驗證'}).waitFor();
+    }
+    await submitAndReopen();
+    await quiz.getByText('A 卷 · 答對 0 題 · 答錯 0 題 · 未作答 1 題',{exact:true}).waitFor();
+    // A newer pending drill of the same skill must never replace the linked drill.
+    const firstDrill=await page.evaluate(()=>{
+      const id=state.history.at(-1).drillId;
+      state.history.push({type:'focus-reply',drillId:'unrelated',day:day(),stage:0,responses:[]});
+      save();
+      return id;
+    });
+    await quiz.getByRole('button',{name:'補驗間接回應'}).click();
+    await quiz.getByText('補驗 · 待驗證',{exact:true}).waitFor();
+    await quiz.getByRole('button',{name:/前往驗證/}).click();
+    await page.locator('#mock-paper').waitFor();
+    const retry=await page.evaluate(()=>JSON.parse(localStorage.getItem('peakline-timed-mock-v1')).active);
+    assert.equal(retry.focusChecks.find(c=>c.type==='focus-reply').drillId,firstDrill);
+    assert(retry.focusChecks[0].retryOf);
+    await page.locator('[data-mock="next"]').click();
+    const wrong=await page.evaluate(form=>{
+      const q=byId.get('m'+form.toLowerCase()+'02'); return (q.right+1)%q.choices.length;
+    },retry.form);
+    await page.locator('#mock-paper[data-index="1"]').getByRole('radio').nth(wrong).check();
+    await submitAndReopen();
+    await quiz.getByText('A 卷 · 答對 0 題 · 答錯 0 題 · 未作答 1 題',{exact:true}).waitFor();
+    await quiz.getByText('補驗 · '+retry.form+' 卷 · 答對 0 題 · 答錯 1 題 · 未作答 0 題',{exact:true}).waitFor();
+    await quiz.getByRole('button',{name:'再加練間接回應（3 題）'}).click();
+    await quiz.locator('.choice').first().click();
+    await quiz.locator('[data-act="next"]').click();
+    await page.reload();
+    await page.locator('[data-mock="redo-L-seenBlank"]').click();
+    await quiz.getByRole('button',{name:'繼續加練間接回應'}).click();
+    await quiz.locator('.quiz-tag').filter({hasText:'2 / 3'}).waitFor();
+    assert.deepEqual(await page.evaluate(()=>state.drafts['focus-reply'].blankSources),
+      ['peakline-blank-review-v1:retry:L:seenBlank']);
+  } finally { await browser.close(); }
+});
+
+test('legacy scores stay unlinked until verification is chosen, including an already pending recheck', async () => {
+  const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE});
+  try {
+    const page=await browser.newPage();
+    await page.goto(url+'#mock');
+    await page.evaluate(()=>{
+      const type='focus-reply', drillId='prior-drill';
+      const source={id:'source',form:'O',opened:[0,1],started:1,finished:2,choices:Array(12).fill(null)};
+      const older={id:'initial-check',form:'A',started:3,finished:4,choices:Array(12).fill(null),focusChecks:[{type,drillId}]};
+      localStorage.setItem('peakline-timed-mock-v1',JSON.stringify({active:null,results:[older,source]}));
+      localStorage.setItem(blankReviews.key('source','L','seenBlank'),JSON.stringify({started:true,index:2,
+        responses:[{id:'mo01',choice:0,correct:true},{id:'mo02',choice:0,correct:false}]}));
+      state.history.push({type,drillId,day:day(),stage:0,responses:focusQuestions.filter(q=>q.skill==='間接回應').slice(0,3)
+        .map((q,i)=>({id:q.id,choice:q.right,correct:i===0}))});
+      save();
+      localStorage.setItem('peakline-focus-recheck-v1:'+type+':initial-check','1');
+    });
+    await page.reload();
+    const openOriginal=async()=>{
+      await page.locator('[data-mock="result-source"]').click();
+      await page.locator('[data-mock="redo-L-seenBlank"]').click();
+    };
+    await openOriginal();
+    const quiz=page.getByRole('dialog');
+    await quiz.getByText('本次答對 1 / 2 題',{exact:true}).waitFor();
+    assert.equal(await quiz.getByRole('heading',{name:'加練與新題驗證'}).count(),0);
+    await quiz.getByRole('button',{name:/前往驗證/}).click();
+    await page.locator('#mock-paper').waitFor();
+    const active=await page.evaluate(()=>JSON.parse(localStorage.getItem('peakline-timed-mock-v1')).active);
+    assert.deepEqual(active.focusChecks,[{type:'focus-reply',drillId:'prior-drill',retryOf:'initial-check'}]);
+    page.once('dialog',d=>d.accept());
+    await page.locator('[data-mock="finish"]').click();
+    await page.locator('[data-mock="list"]').click();
+    await openOriginal();
+    await quiz.getByText('加練答對 1／3 題',{exact:true}).waitFor();
+    await quiz.getByText('補驗 · '+active.form+' 卷 · 答對 0 題 · 答錯 0 題 · 未作答 1 題',{exact:true}).waitFor();
+    assert.equal(await quiz.getByText(/^A 卷 · 答對/).count(),0);
   } finally { await browser.close(); }
 });
 
@@ -98,6 +182,18 @@ test('a pending retry skill opens short verification when the remaining paper on
     await quiz.getByRole('button',{name:'前往驗證 · 繼續作答 短版驗證'}).click();
     await page.locator('#mock-paper').waitFor();
     assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('peakline-timed-mock-v1')).active),active);
+    const right=await page.evaluate(id=>shortQuestions.find(q=>q.id===id).right,active.focusChecks[0].questionId);
+    await page.getByRole('radio').nth(right).check();
+    page.once('dialog',d=>d.accept());
+    await page.locator('[data-mock="finish"]').click();
+    for(const form of ['O','P']){
+      await page.locator('[data-mock="list"]').click();
+      await page.locator('[data-mock="result-'+form+'"]').click();
+      await page.locator('[data-mock="redo-L-seenBlank"]').click();
+      await quiz.getByText('短版驗證 · 答對 1 題 · 答錯 0 題 · 未作答 0 題',{exact:true}).waitFor();
+      assert.equal(await quiz.locator('[data-act^="start-focus-"],[data-mock]').count(),0);
+      await quiz.getByRole('button',{name:'回到作答節奏回顧'}).click();
+    }
   } finally { await browser.close(); }
 });
 

@@ -200,6 +200,7 @@ window.addEventListener('storage',e=>{
   state=readState();
   if(dialog.open&&JSON.stringify(previousDraft)!==JSON.stringify(state.drafts[active]))dialog.close();
   if(screen!=='mock'||!document.querySelector('#mock-paper'))render();
+  refreshBlankResult();
 });
 window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0);main.focus({preventScroll:true})});
 function idsFor(type,fullStage=false){
@@ -224,7 +225,7 @@ function modal(html){
   if(!dialog.open)dialog.showModal();else{dialog.scrollTop=0;dialog.querySelector('#quiz-title')?.focus()}
 }
 function quizHeading(title,tag){return '<div class="quiz-top"><span class="quiz-tag">'+tag+'</span>'+btn(icon('close')+'<span hidden>關閉</span>','close','dismiss').replace('data-act="close"','aria-label="關閉" data-act="close"')+'</div><h2 id="quiz-title" tabindex="-1" class="quiz-prompt">'+title+'</h2>'}
-function start(type,fullStage=false){
+function start(type,fullStage=false,blankSource){
   if(!Object.hasOwn(trainingNames,type))return;
   const ids=idsFor(type,fullStage);
   if(!ids.length){go('review');return}
@@ -239,6 +240,10 @@ function start(type,fullStage=false){
     save();
   }
   const s=state.drafts[type];
+  if(blankSource && !s.blankSources?.includes(blankSource)){
+    (s.blankSources ||= []).push(blankSource);
+    save();
+  }
   if(s.intro){
     const st=stageInfo[s.stage],listen=type==='L';
     modal(quizHeading(st.title+' · '+trainingNames[type],'練習前導讀')+'<p class="sub">'+(listen?st.tip:st.read)+'</p><div class="lesson"><b>先看一個例子</b>'+(listen?st.example:st.phrase)+'</div><div class="result-buttons">'+btn('開始 '+s.ids.length+' 題練習','begin')+'</div>');return;
@@ -259,11 +264,13 @@ function showBlankReview(){
   let followup='';
   if(skill){
     const name=focusSkills[skill.type].name;
-    const verification=timedMock.verificationOffer(undefined,{requiredType:skill.type});
     followup='<p>'+name+' · 重做答錯 '+skill.wrong+' 題</p>'+
-      (verification||btn('加練'+name+'（3 題）','start-'+skill.type));
+      timedMock.blankFollowup(s.key,skill.type);
   }
   modal(quizHeading('留白題複習完成',s.title)+'<p>本次答對 '+blankReviews.score(s)+' / '+s.ids.length+' 題</p>'+followup+'<div class="result-buttons">'+btn(back,'close',followup?'action light':'action')+'</div>');
+}
+function refreshBlankResult(){
+  if(dialog.open && blankReview && blankReview.index===blankReview.ids.length)showBlankReview();
 }
 function showQuestion(){
   const s=blankReview||state.drafts[active],q=byId.get(s.ids[s.index]),r=s.responses[s.index],listen=q.mode==='L';
@@ -287,6 +294,7 @@ function record(s){
   }
   const entry={day:day(),type,stage:s.stage,responses:s.responses};
   if(Object.hasOwn(focusSkills,type))entry.drillId=crypto.randomUUID();
+  if(s.blankSources)entry.blankSources=s.blankSources;
   if(type==='diagnosis'&&!diagnosed()){
     const passedPair=(a,b)=>s.responses.find(r=>r.id===a)?.correct&&s.responses.find(r=>r.id===b)?.correct;
     state.stage=passedPair('d1','d2')?(passedPair('d3','d4')?(passedPair('d5','d6')?3:2):1):0;
@@ -295,7 +303,7 @@ function record(s){
   const num=s.responses.filter(r=>r.correct).length;
   if(entry.drillId){
     modal(quizHeading('加練完成',trainingNames[type])+'<div class="result-number">'+num+' <small>/ '+s.ids.length+' 題答對</small></div>'+(num<s.ids.length?'<p>本組錯題已加入錯題本。</p>':'')+
-      timedMock.verificationOffer()+btn(screen==='home'?'回到今日訓練':'回到模測檢討','close','action light'));
+      timedMock.verificationOffer(undefined,{requiredType:entry.blankSources ? type : undefined})+btn(screen==='home'?'回到今日訓練':'回到模測檢討','close','action light'));
     return;
   }
   const summary=['L','R'].map(m=>{const group=s.responses.filter(r=>byId.get(r.id).mode===m);return group.length?(m==='L'?'聽力':'閱讀')+' '+accuracy(group):''}).filter(Boolean).join('　／　');
@@ -318,8 +326,10 @@ document.addEventListener('click',async e=>{
   if(a.startsWith('start-')){
     const type=a.slice(6);
     if(blankReview){
-      if(timedMock.focusTracking().some(check=>check.type===type&&!check.exam)){showBlankReview();return}
+      const source=blankReview.key;
+      if(!button.hasAttribute('data-repeat') && timedMock.focusTracking().some(check=>check.type===type&&!check.exam)){showBlankReview();return}
       blankReview=null;
+      start(type,false,source);return;
     }
     start(type);return;
   }

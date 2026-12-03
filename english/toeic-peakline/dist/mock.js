@@ -126,9 +126,10 @@ const timedMock = (() => {
     timer = setInterval(update, 400);
   }
 
-  function action(label, name, light = false, requiredType) {
+  function action(label, name, light = false, check) {
     return '<button class="action' + (light ? ' light' : '') + '" data-mock="' + name + '"' +
-      (requiredType ? ' data-skill="' + requiredType + '"' : '') + '>' + label + '</button>';
+      (check ? ' data-skill="' + check.type + '" data-drill="' + encodeURIComponent(check.drillId) + '" data-retry="' +
+        encodeURIComponent(check.retryOf || '') + '"' : '') + '>' + label + '</button>';
   }
 
   function title(exam) { return exam.kind === 'short' ? '短版驗證' : '聽讀短模測 ' + examLabel(exam); }
@@ -143,7 +144,13 @@ const timedMock = (() => {
     return {checks:selectShortChecks(record.results, eligible)};
   }
 
-  function verificationOffer(record = read(), {pending = focusTracking(record).filter(check => !check.exam), showGoal = true, requiredType} = {}) {
+  function includeTarget(pending, target) {
+    if (!target || pending.some(c => c.drillId === target.drillId && c.retryOf === target.retryOf)) return pending;
+    return [...pending.filter(c => c.type !== target.type), target];
+  }
+
+  function verificationOffer(record = read(), {pending = focusTracking(record).filter(check => !check.exam), showGoal = true, requiredType, exactCheck} = {}) {
+    pending = includeTarget(pending, exactCheck);
     if (!pending.length) return '';
     const target = pending.find(check => check.type === requiredType);
     if (requiredType && !target) return '';
@@ -153,7 +160,7 @@ const timedMock = (() => {
       const covered = exam.focusChecks?.some(check => check.drillId === target.drillId) && examTestsSkill(exam, requiredType);
       const label = covered ? '前往驗證 · 繼續作答 ' : '繼續作答 ';
       return '<p>' + focusSkills[requiredType].name + (covered ? '已排入進行中的驗證。' : '已待驗證，請先完成進行中的試卷。') + '</p>' +
-        action(label + examLabel(exam), 'resume-verification');
+        action(label + examLabel(exam), 'resume-verification', false, target);
     }
     const {best, checks} = verificationPlan(record, pending, requiredType);
     if (!best) {
@@ -162,14 +169,14 @@ const timedMock = (() => {
       return '<div class="lesson"><b>短版驗證</b><p>' + (target ? '目前沒有涵蓋這項技巧的新卷。' : '目前沒有合適的新卷。') +
         '這次各出 1 題：' + skillNames(checks) + '。</p>' +
         (remaining.length ? '<p>' + (target ? '' : '專用題已用完，') + '保留待驗證：' + skillNames(remaining) + '。</p>' : '') +
-        action((target ? '前往驗證 · 短版驗證' : '開始短版驗證') + ' · ' + checks.length + ' 題', 'start-short', false, requiredType) + '</div>';
+        action((target ? '前往驗證 · 短版驗證' : '開始短版驗證') + ' · ' + checks.length + ' 題', 'start-short', false, target) + '</div>';
     }
     const remaining = pending.filter(check => !best.covered.includes(check));
     return '<div class="lesson"><b>推薦驗證卷</b><p>本卷可驗證：' + skillNames(best.covered) + '。限時 8 分鐘。</p>' +
       (remaining.length ? '<p>留待下次驗證：' + skillNames(remaining) + '。</p>' : '') +
       (showGoal ? goalNotice(record.pacingGoal) : '') +
       '<div class="result-buttons">' + action((target ? '前往驗證 · ' : '開始 ') + best.form + ' 卷 · 驗證 ' + best.covered.length + ' 項技巧',
-        'verify-' + best.form, false, requiredType) + '</div></div>';
+        'verify-' + best.form, false, target) + '</div></div>';
   }
 
   // Each request belongs to one outcome. Saving it synchronously survives an immediate reload
@@ -183,6 +190,69 @@ const timedMock = (() => {
 
   function focusTracking(record = read()) {
     return latestFocusChecks(state.history, record.results, recheckRequested);
+  }
+
+  // A recheck names the exact submission it follows. Other drills of the same skill
+  // and first attempts that did not test this skill cannot extend this history.
+  function linkedExams(record, type, drillId, retryOf) {
+    const exams = [];
+    for (const exam of firstAttemptsThrough(record.results, record.results[0])) {
+      if (exam.focusChecks?.some(c => c.type === type && c.drillId === drillId && c.retryOf === retryOf) && examTestsSkill(exam, type)) {
+        exams.push(exam);
+        retryOf = exam.id;
+      }
+    }
+    return exams;
+  }
+
+  function pendingDrill(record, type, drillId) {
+    const last = linkedExams(record, type, drillId).at(-1);
+    if (!last) return {type, drillId};
+    if (recheckRequested(type, last.id)) return {type, drillId, retryOf:last.id};
+    return null;
+  }
+
+  function blankFollowup(key, type) {
+    const record = read();
+    const direct = blankReviews.read(key).verificationLinks || [];
+    const drills = state.history.filter(h => h.type === type && h.drillId &&
+      (h.blankSources?.includes(key) || direct.some(link => link.drillId === h.drillId)));
+    const name = focusSkills[type].name;
+    const draft = state.drafts[type];
+    if (!drills.length && !draft?.blankSources?.includes(key)) {
+      return verificationOffer(record,{requiredType:type}) || btn('加練'+name+'（3 題）','start-'+type);
+    }
+    let next = '';
+    const items = drills.map((drill, index) => {
+      const link = direct.find(c => c.drillId === drill.drillId);
+      const retryOf = drill.blankSources?.includes(key) ? undefined : link?.retryOf;
+      const exams = linkedExams(record, type, drill.drillId, retryOf);
+      const score = drill.responses.length ? '加練答對 '+blankReviews.score(drill)+'／'+drill.responses.length+' 題' : '已連結待驗證的加練';
+      let lines = '<li><strong>'+score+'</strong>';
+      for (const exam of exams) {
+        const counts = countFocus(labels(exam), type);
+        const check = exam.focusChecks.find(c => c.drillId === drill.drillId && c.type === type);
+        lines += '<p>'+(check.retryOf ? '補驗 · ' : '')+examLabel(exam)+' · 答對 '+counts.right+' 題 · 答錯 '+counts.wrong+' 題 · 未作答 '+counts.blank+' 題</p>';
+      }
+      const last = exams.at(-1);
+      const pending = !last || recheckRequested(type,last.id);
+      if (pending) {
+        const check = {type, drillId:drill.drillId};
+        if (last || retryOf) check.retryOf = last?.id || retryOf;
+        const active = record.active;
+        const covered = active?.focusChecks?.some(c => c.drillId === check.drillId && c.retryOf === check.retryOf) && examTestsSkill(active,type);
+        lines += '<p>'+(check.retryOf ? '補驗 · ' : '')+'待驗證'+(covered ? ' · '+examLabel(active) : '')+'</p>';
+        if (index === drills.length-1) next = verificationOffer(record,{requiredType:type,exactCheck:check});
+      } else if (index === drills.length-1) {
+        const counts = countFocus(labels(last),type);
+        if (counts.wrong) next += '<button class="action" data-act="start-'+type+'" data-repeat>再加練'+name+'（3 題）</button>';
+        if (counts.blank) next += '<button class="action light" data-mock="recheck-'+type+'" data-drill="'+encodeURIComponent(drill.drillId)+
+          '" data-result="'+encodeURIComponent(last.id)+'">補驗'+name+'</button>';
+      }
+      return lines+'</li>';
+    }).join('');
+    if (draft?.blankSources?.includes(key)) next = '<button class="action" data-act="start-'+type+'" data-repeat>繼續加練'+name+'</button>';
+    return (items ? '<section class="lesson"><h3>加練與新題驗證</h3><ol>'+items+'</ol></section>' : '')+next;
   }
 
   function homeVerification(checks) {
@@ -568,9 +638,10 @@ const timedMock = (() => {
     if (name.startsWith('recheck-')) {
       const type = name.slice(8);
       const record = read();
-      const exam = focusTracking(record).find(c => c.type === type)?.exam;
+      const linkedDrill = control.dataset.drill && decodeURIComponent(control.dataset.drill);
+      const exam = linkedDrill ? linkedExams(record,type,linkedDrill).at(-1) : focusTracking(record).find(c => c.type === type)?.exam;
       if (!exam || encodeURIComponent(exam.id) !== control.dataset.result || !countFocus(labels(exam), type).blank) return;
-      if (correctOnLaterPaper(firstAttemptsThrough(record.results, record.results[0]), exam.id, type)) return;
+      if (!linkedDrill && correctOnLaterPaper(firstAttemptsThrough(record.results, record.results[0]), exam.id, type)) return;
       const key = recheckKey(type, exam.id);
       try { localStorage.setItem(key, '1'); }
       catch {
@@ -580,12 +651,24 @@ const timedMock = (() => {
         note.textContent = '瀏覽器儲存不可用。這次補驗會保留在目前分頁。';
       }
       render();
+      if (linkedDrill && blankReview && dialog.open) {showBlankReview();return}
       main.querySelector('[data-mock^="verify-"], [data-mock="start-short"], .lesson a[href="#mock"]')?.focus({preventScroll:true});
       return;
     }
     const verify = name.startsWith('verify-');
     const short = name === 'start-short';
     const resume = name === 'resume-verification';
+    const type = control.dataset.skill;
+    const drillId = control.dataset.drill && decodeURIComponent(control.dataset.drill);
+    const retryOf = control.dataset.retry && decodeURIComponent(control.dataset.retry) || undefined;
+    if ((verify || short || resume) && drillId) {
+      const check = pendingDrill(read(), type, drillId);
+      if (!check || check.retryOf !== retryOf) {
+        if (blankReview && dialog.open) showBlankReview(); else render();
+        return;
+      }
+      if (blankReview) await blankReviews.linkVerification(blankReview.key, check);
+    }
     if ((verify || short || resume) && dialog.open) {
       // Finish the dialog's close/redraw before moving focus to the first question.
       const closed = new Promise(resolve => dialog.addEventListener('close', resolve, {once:true}));
@@ -622,7 +705,9 @@ const timedMock = (() => {
       if (verify || name.startsWith('start-')) {
         if (exam) return false;
         const form = name.slice(verify ? 7 : 6);
-        const pending = focusTracking(record).filter(check => !check.exam);
+        const exact = drillId && pendingDrill(record, type, drillId);
+        if (drillId && (!exact || exact.retryOf !== retryOf)) return false;
+        const pending = includeTarget(focusTracking(record).filter(check => !check.exam),exact);
         const requiredType = control.dataset.skill;
         if (requiredType && !pending.some(check => check.type === requiredType)) return false;
         const plan = (short || verify) ? verificationPlan(record, pending, requiredType) : null;
@@ -666,15 +751,23 @@ const timedMock = (() => {
     if (e.key === blankReviews.clockKey) return;
     if (e.key?.startsWith(blankReviews.prefix)) {
       // Closing the quiz redraws its originating page with the saved progress.
-      if (dialog.open) return;
+      if (dialog.open) {
+        if (e.key === blankReview?.key) refreshBlankResult();
+        return;
+      }
       if (screen === 'home' || (location.hash === '#mock' && selectedResult && !document.querySelector('#mock-paper'))) render();
       return;
     }
     if (e.key?.startsWith(recheckPrefix)) {
       if (!document.querySelector('#mock-paper')) render();
+      refreshBlankResult();
       return;
     }
     if (e.key !== storageKey) return;
+    if (blankReview && dialog.open) {
+      const before = JSON.parse(e.oldValue || '{}'), after = JSON.parse(e.newValue || '{}');
+      if (before.active?.id !== after.active?.id || before.results?.[0]?.id !== after.results?.[0]?.id) refreshBlankResult();
+    }
     if (location.hash !== '#mock') {
       const previous = JSON.parse(e.oldValue || '{}'), next = JSON.parse(e.newValue || '{}');
       if (next.results?.[0]?.id !== previous.results?.[0]?.id || next.active?.id !== previous.active?.id ||
@@ -691,5 +784,5 @@ const timedMock = (() => {
     window.addEventListener('pageshow', sync);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
   }, {once:true});
-  return { page, feedback, verificationOffer, dailyFocusCandidates, focusTracking, homeVerification, homeBlankReview };
+  return { page, feedback, verificationOffer, dailyFocusCandidates, focusTracking, homeVerification, homeBlankReview, blankFollowup };
 })();

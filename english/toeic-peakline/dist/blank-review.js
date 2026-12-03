@@ -74,5 +74,14 @@ const blankReviews = (() => {
 
   function score(progress) { return progress.responses.filter(answer => answer.correct).length; }
 
-  return {prefix, clockKey, key, read, savedKeys, start, update, score};
+  function linkVerification(key, check) {
+    return change(key, progress => {
+      const links = progress.verificationLinks ||= [];
+      if (links.some(link => link.drillId === check.drillId)) return false;
+      links.push(check);
+      return true;
+    });
+  }
+
+  return {prefix, clockKey, key, read, savedKeys, start, update, score, linkVerification};
 })();
