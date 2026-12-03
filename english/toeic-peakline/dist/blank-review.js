@@ -2,6 +2,8 @@
 const blankReviews = (() => {
   const prefix = 'peakline-blank-review-v1:';
   const unsaved = new Map();
+  const clockKey = prefix + 'clock';
+  let lastActivity = 0;
 
   function key(attempt, mode, kind) {
     return prefix + encodeURIComponent(attempt) + ':' + mode + ':' + kind;
@@ -16,12 +18,31 @@ const blankReviews = (() => {
     return {index:0, responses:[]};
   }
 
+  function savedKeys() {
+    const keys = new Set(unsaved.keys());
+    try {
+      for (const name of Object.keys(localStorage)) {
+        if (name.startsWith(prefix) && name !== clockKey) keys.add(name);
+      }
+    } catch {}
+    return keys;
+  }
+
   function change(key, edit) {
     function write() {
       const progress = read(key);
       if (!edit(progress)) return progress;
-      try { localStorage.setItem(key, JSON.stringify(progress)); }
+      // One ordering across groups and tabs, even for actions in the same millisecond.
+      lastActivity = Math.max(Date.now(), lastActivity + 1);
+      try {
+        lastActivity = Math.max(lastActivity, (Number(localStorage.getItem(clockKey)) || 0) + 1);
+        localStorage.setItem(clockKey, String(lastActivity));
+        progress.updatedAt = lastActivity;
+        localStorage.setItem(key, JSON.stringify(progress));
+        unsaved.delete(key);
+      }
       catch {
+        progress.updatedAt = lastActivity;
         unsaved.set(key, progress);
         const note = document.getElementById('storage-note');
         note.textContent = '瀏覽器無法儲存，複習進度暫時只保留在目前分頁。';
@@ -29,12 +50,12 @@ const blankReviews = (() => {
       }
       return progress;
     }
-    return navigator.locks ? navigator.locks.request(key, write) : write();
+    return navigator.locks ? navigator.locks.request(clockKey, write) : write();
   }
 
-  function start(key) {
+  function start(key, total) {
     return change(key, progress => {
-      if (progress.started) return false;
+      if (progress.index >= total) return false;
       progress.started = true;
       return true;
     });
@@ -53,5 +74,5 @@ const blankReviews = (() => {
 
   function score(progress) { return progress.responses.filter(answer => answer.correct).length; }
 
-  return {prefix, key, read, start, update, score};
+  return {prefix, clockKey, key, read, savedKeys, start, update, score};
 })();

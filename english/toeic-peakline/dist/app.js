@@ -155,7 +155,7 @@ function home(){
   ].map(([ic,c,n,u,l])=>'<div class="stat"><span class="stat-icon '+c+'">'+icon(ic)+'</span><div><strong>'+n+'<small>'+u+'</small></strong><p>'+l+'</p></div></div>').join('')+'</section>'+
   '<div class="grid"><section class="panel"><div class="card-title"><h2>今日訓練</h2><span class="count">'+tasks.filter(done).length+' / '+tasks.length+' 完成</span></div>'+
   timedMock.homeVerification(checks)+planNote+focusRow+taskRow(first,trainingNames[first],first==='diagnosis'?'聽讀定位 · 6 題':first==='review'?'重新練習錯題 · 最多 6 題':'聽力與閱讀 · 4 題','compass','peach',done(first))+
-  subjectRows+'</section>'+
+  subjectRows+timedMock.homeBlankReview()+'</section>'+
   '<section class="panel"><div class="card-title"><h2>登峰路線</h2><a class="text-btn" href="#route">查看路線</a></div><ol class="route-mini">'+
   stageInfo.map((s,i)=>'<li class="'+(i===state.stage?'current':'')+'"><span class="node"></span><strong>'+s.title+(i===state.stage?' · 目前':'')+'</strong><span>'+s.range+' 分</span></li>').join('')+'</ol></section></div>'+week();
 }
@@ -254,7 +254,8 @@ function startBlankReview(ids,title,trigger,key,progress){
 function showBlankReview(){
   const s=blankReview;
   if(s.index<s.ids.length){showQuestion();return}
-  modal(quizHeading('留白題複習完成',s.title)+'<p>本次答對 '+blankReviews.score(s)+' / '+s.ids.length+' 題</p><div class="result-buttons">'+btn('回到作答節奏回顧','close')+'</div>');
+  const back=s.trigger==='resume-blank'?'回到今日訓練':'回到作答節奏回顧';
+  modal(quizHeading('留白題複習完成',s.title)+'<p>本次答對 '+blankReviews.score(s)+' / '+s.ids.length+' 題</p><div class="result-buttons">'+btn(back,'close')+'</div>');
 }
 function showQuestion(){
   const s=blankReview||state.drafts[active],q=byId.get(s.ids[s.index]),r=s.responses[s.index],listen=q.mode==='L';
@@ -325,14 +326,14 @@ async function updateBlankReview(session,response){
   if(blankReview===session && dialog.open){
     Object.assign(session,progress);
     showBlankReview();
-  }else if(!dialog.open && main.querySelector('.pacing'))render();
+  }else if(!dialog.open && (screen==='home'||main.querySelector('.pacing')))render();
 }
 dialog.addEventListener('close',()=>{
   const trigger=blankReview?.trigger;
   blankReview=null;
   dialog.querySelectorAll('audio').forEach(a=>a.pause());
   render();
-  if(trigger)main.querySelector('[data-mock="'+trigger+'"]')?.focus({preventScroll:true});
+  if(trigger)(main.querySelector('[data-mock="'+trigger+'"]')||main).focus({preventScroll:true});
 });
 document.addEventListener('submit',e=>{
   if(e.target.id!=='score-form')return;

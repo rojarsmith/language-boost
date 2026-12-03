@@ -339,6 +339,44 @@ const timedMock = (() => {
   const modeNames = {L:'聽力', R:'閱讀'};
   const paceNames = {unopened:'未開啟', seenBlank:'看過未答'};
 
+  function blankGroup(exam, mode, kind) {
+    if (!exam || exam.kind === 'short' || !Array.isArray(exam.opened) ||
+        !Object.hasOwn(modeNames, mode) || !Object.hasOwn(paceNames, kind)) return null;
+    const ids = labels(exam).filter(({q, choice}, index) =>
+      q.mode === mode && pacingCategory(exam, choice, index) === kind).map(({q}) => q.id);
+    return {ids, key:blankReviews.key(exam.id, mode, kind), title:examLabel(exam) + ' · ' + modeNames[mode] + ' · ' + paceNames[kind]};
+  }
+
+  function latestBlankGroup() {
+    const keys = blankReviews.savedKeys();
+    if (!keys.size) return null;
+    const exams = new Map(read().results.map(exam => [encodeURIComponent(exam.id), exam]));
+    let latest = null;
+    for (const key of keys) {
+      const [attempt, mode, kind] = key.slice(blankReviews.prefix.length).split(':');
+      const exam = exams.get(attempt);
+      const group = blankGroup(exam, mode, kind);
+      if (!group) continue;
+      const progress = blankReviews.read(key);
+      if (!progress.started || progress.index >= group.ids.length) continue;
+      // Older reviews have no activity timestamp. Prefer a dated interaction, then a newer submission.
+      const updatedAt = progress.updatedAt || 0;
+      if (!latest || updatedAt > latest.updatedAt || (updatedAt === latest.updatedAt && exam.finished > latest.finished)) {
+        latest = {...group, updatedAt, finished:exam.finished, reviewed:progress.responses.length};
+      }
+    }
+    return latest;
+  }
+
+  function homeBlankReview() {
+    const group = latestBlankGroup();
+    if (!group) return '';
+    return '<section class="lesson"><h3>留白題複習</h3><p id="home-blank-progress">' + group.title +
+      ' · 已複習 ' + group.reviewed + '／' + group.ids.length + ' 題</p>' +
+      '<button type="button" class="action light" data-mock="resume-blank" data-group="' + group.key +
+      '" aria-describedby="home-blank-progress">繼續複習</button></section>';
+  }
+
   function suggestGoal(exam, counts, record) {
     if (!counts || record.pacingGoal || record.results.some(r => r.pacingGoal?.sourceId === exam.id)) return null;
     const used = new Set(record.results.map(r => r.form));
@@ -491,19 +529,21 @@ const timedMock = (() => {
     const control = e.target.closest('[data-mock]');
     if (!control) return;
     const name = control.dataset.mock;
-    if (name.startsWith('redo-')) {
+    const fromHome = name === 'resume-blank';
+    if (fromHome || name.startsWith('redo-')) {
       const [, mode, kind] = name.split('-');
-      const exam = read().results.find(result => result.id === selectedResult);
-      if (!exam || exam.kind === 'short' || !Array.isArray(exam.opened) || !Object.hasOwn(paceNames, kind)) return;
-      const ids = labels(exam).filter(({q, choice}, index) =>
-        q.mode === mode && pacingCategory(exam, choice, index) === kind).map(({q}) => q.id);
-      if (ids.length) {
-        const key = blankReviews.key(exam.id, mode, kind);
-        const progress = await blankReviews.start(key);
-        if (location.hash !== '#mock' || selectedResult !== exam.id || dialog.open) return;
-        history.replaceState({...history.state, blankReviewResult:exam.id}, '');
-        startBlankReview(ids, examLabel(exam) + ' · ' + modeNames[mode] + ' · ' + paceNames[kind], name, key, progress);
+      const attempt = selectedResult;
+      const group = fromHome ? latestBlankGroup() : blankGroup(read().results.find(result => result.id === attempt), mode, kind);
+      if (!group?.ids.length || (fromHome && group.key !== control.dataset.group)) {render();return}
+      const progress = await blankReviews.start(group.key, group.ids.length);
+      if (dialog.open) return;
+      if (fromHome) {
+        if (screen !== 'home' || progress.index >= group.ids.length) {render();return}
+      } else {
+        if (location.hash !== '#mock' || selectedResult !== attempt) return;
+        history.replaceState({...history.state, blankReviewResult:attempt}, '');
       }
+      startBlankReview(group.ids, group.title, name, group.key, progress);
       return;
     }
     if (name.startsWith('recheck-')) {
@@ -600,8 +640,11 @@ const timedMock = (() => {
     else if (location.hash === '#mock') render();
   }
   function syncStorage(e) {
+    if (e.key === blankReviews.clockKey) return;
     if (e.key?.startsWith(blankReviews.prefix)) {
-      if (location.hash === '#mock' && selectedResult && !document.querySelector('#mock-paper')) render();
+      // Closing the quiz redraws its originating page with the saved progress.
+      if (dialog.open) return;
+      if (screen === 'home' || (location.hash === '#mock' && selectedResult && !document.querySelector('#mock-paper'))) render();
       return;
     }
     if (e.key?.startsWith(recheckPrefix)) {
@@ -625,5 +668,5 @@ const timedMock = (() => {
     window.addEventListener('pageshow', sync);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
   }, {once:true});
-  return { page, feedback, verificationOffer, dailyFocusCandidates, focusTracking, homeVerification };
+  return { page, feedback, verificationOffer, dailyFocusCandidates, focusTracking, homeVerification, homeBlankReview };
 })();

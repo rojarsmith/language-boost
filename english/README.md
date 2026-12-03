@@ -12,6 +12,8 @@ For newly started timed papers, **作答節奏回顧** shows how many listening 
 
 Choose **重做** in a pacing cell to retry its original questions without a timer. Each submission saves progress separately for each section and blank category in this browser. After closing or reloading, **繼續** returns to the current question, including its answer and explanation if already answered. **查看結果** reopens the completed group’s score. The table keeps the original blank counts alongside the review progress.
 
+In **今日訓練**, **繼續複習** opens the unfinished blank group you last opened, answered, or advanced. Completing it reveals the next most recent unfinished group. For reviews saved before activity times were recorded, the home page uses submission time until you interact with them again.
+
 From a result with pacing data, choose **採用這個節奏目標** to aim for one fewer unopened question on the next unused A–Z paper. If every question was opened, the target uses opened-but-unanswered questions instead. The section with the higher count takes priority, with reading first on a tie. Retakes and short checks preserve the goal. After the next new paper, the result compares the same section’s pacing count and correct answers and shows how each paper was submitted.
 
 **節奏目標驗收** also shows how the other kind of blank changed and how many questions were answered in the same section on each paper. For example, one fewer opened-but-unanswered question alongside two more unopened questions means one fewer question was answered overall. The change in correct answers is reported separately.

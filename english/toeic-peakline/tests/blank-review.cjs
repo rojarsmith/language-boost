@@ -5,6 +5,91 @@ const {pathToFileURL} = require('node:url');
 const {chromium} = require(process.env.PLAYWRIGHT_PACKAGE || 'playwright');
 const url = process.env.PEAKLINE_URL || pathToFileURL(resolve(__dirname, '../dist/index.html')).href;
 
+test('home resumes the last touched blank group, rotates after completion and keeps the daily plan', async () => {
+  const browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE});
+  try {
+    const context = await browser.newContext({viewport:{width:320,height:800}});
+    const mock = await context.newPage();
+    await mock.goto(url+'#mock');
+    const papers = await mock.evaluate(() => {
+      const bank = form => mockQuestions.filter(q => q.id.startsWith('m'+form.toLowerCase()));
+      const older = bank('O'), newer = bank('P');
+      const now = Date.now();
+      const results = [
+        {form:'P',id:'newer',started:now-2000,finished:now-1000,opened:newer.slice(0,10).map((_,i)=>i),
+          choices:newer.map((q,i)=>i>=10 ? null : q.right)},
+        {form:'O',id:'older',started:now-4000,finished:now-3000,opened:older.map((_,i)=>i),
+          choices:older.map((q,i)=>i<2 ? null : q.right)}
+      ];
+      localStorage.setItem('peakline-timed-mock-v1',JSON.stringify({active:null,results}));
+      // Existing installs already have review progress but no recorded activity time.
+      for (const [attempt,mode,kind] of [['older','L','seenBlank'],['newer','R','unopened']]) {
+        localStorage.setItem(blankReviews.key(attempt,mode,kind), JSON.stringify({started:true,index:0,responses:[]}));
+      }
+      state.history.push({type:'focus-time',drillId:'pending',day:day(),stage:0,responses:[]});
+      save();
+      return {older,newer};
+    });
+    await mock.reload();
+    const home = await context.newPage();
+    await home.goto(url); // default route, including cross-tab updates
+    const resume = home.getByRole('button',{name:'繼續複習',exact:true});
+    const info = home.locator('#home-blank-progress');
+    const quiz = home.getByRole('dialog');
+    const daily = () => home.locator('.row[data-act="start-L"],.row[data-act="start-R"],[data-mock^="verify-"]').allTextContents();
+    const initialPlan = await daily();
+    assert.equal(initialPlan.length,3);
+    async function card(text) {
+      await info.filter({hasText:text}).waitFor();
+      assert.equal(await resume.count(),1);
+    }
+    await card('P 卷 · 閱讀 · 未開啟 · 已複習 0／2 題');
+    await resume.click();
+    await quiz.locator('.choice').nth(papers.newer[10].right).click();
+    await quiz.locator('.feedback').waitFor();
+    await home.keyboard.press('Escape');
+    await card('P 卷 · 閱讀 · 未開啟 · 已複習 1／2 題');
+
+    await mock.locator('[data-mock="result-older"]').click();
+    await mock.locator('[data-mock="redo-L-seenBlank"]').click();
+    await card('O 卷 · 聽力 · 看過未答 · 已複習 0／2 題');
+    const mockQuiz = mock.getByRole('dialog');
+    await mockQuiz.locator('.choice').nth(papers.older[0].right).click();
+    await mockQuiz.locator('[data-act="next"]').click();
+    await mockQuiz.locator('.quiz-tag').filter({hasText:'2 / 2'}).waitFor();
+    await mock.keyboard.press('Escape');
+    await home.reload();
+    await card('O 卷 · 聽力 · 看過未答 · 已複習 1／2 題');
+    await resume.click();
+    assert.equal(await quiz.locator('audio').getAttribute('src'),'audio/'+papers.older[1].id+'.mp3');
+    assert.equal(await quiz.locator('.feedback').count(),0);
+    await quiz.locator('.choice').nth(papers.older[1].right).click();
+    await quiz.locator('[data-act="next"]').click();
+    await quiz.getByText('本次答對 2 / 2 題',{exact:true}).waitFor();
+    await quiz.getByRole('button',{name:'回到今日訓練'}).click();
+
+    await card('P 卷 · 閱讀 · 未開啟 · 已複習 1／2 題');
+    await resume.click();
+    assert.equal(await quiz.locator('.feedback p').first().textContent(),papers.newer[10].why);
+    assert.equal(await quiz.locator('.choice:disabled').count(),papers.newer[10].choices.length);
+    await quiz.locator('[data-act="next"]').click();
+    await quiz.locator('.quiz-tag').filter({hasText:'2 / 2'}).waitFor();
+    await quiz.locator('.choice').nth(papers.newer[11].right).click();
+    await quiz.locator('[data-act="next"]').click();
+    await quiz.getByRole('button',{name:'回到今日訓練'}).click();
+    await resume.waitFor({state:'detached'});
+    await home.reload();
+    assert.equal(await info.count(),0);
+    assert.deepEqual(await daily(),initialPlan);
+    await home.locator('[data-mock^="verify-"]').click();
+    await home.locator('#mock-paper').waitFor();
+    const active = await home.evaluate(()=>JSON.parse(localStorage.getItem('peakline-timed-mock-v1')).active);
+    assert.deepEqual(active.focusChecks,[{type:'focus-time',drillId:'pending'}]);
+  } finally {
+    await browser.close();
+  }
+});
+
 test('retry the selected attempt’s blank groups and retain the original skill recheck', async () => {
   const browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE});
   try {
@@ -72,8 +157,9 @@ test('retry the selected attempt’s blank groups and retain the original skill 
           const trigger = action('繼續');
           const cell = trigger.locator('..');
           assert.equal(await cell.locator('.pacing-count').textContent(),String(indices.length));
-          assert.equal(await cell.locator('small').textContent(),'已複習 '+(position+1)+'／'+indices.length+' 題');
+          await cell.getByText('已複習 '+(position+1)+'／'+indices.length+' 題',{exact:true}).waitFor();
           await trigger.click();
+          await quiz.locator('.feedback').waitFor();
           assert.equal(await quiz.locator('.choice:disabled').count(),q.choices.length);
           assert.match(await quiz.locator('.choice').nth(choice).getAttribute('class'),/correct|wrong/);
         }
