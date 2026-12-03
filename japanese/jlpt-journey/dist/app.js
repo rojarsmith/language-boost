@@ -492,7 +492,7 @@ function focusLibrary(level) {
     groups.join("") + "</section>";
 }
 function focusExplanation(topic) {
-  if (!topic) return "";
+  if (!topic || topic.mixed) return "";
   const examples = topic.examples.map((line) => {
     const end = line.indexOf("。") + 1;
     return '<p><span lang="ja">' + mockEscape(line.slice(0, end)) +
@@ -528,6 +528,7 @@ function route() {
       ? button("select-" + i, "設為目前學習級別", "plain")
       : '<span class="caption">目前學習級別</span>') +
     button("exam-" + i, "本級限時模測", "plain") +
+    (i === 2 ? button("mixed", mixedResult(state) ? "查看混合小測結果" : "混合辨析小測 · 6 題／約 5 分鐘", "plain") : "") +
     "</div>" +
     lessonRows(i) +
     "</section>" + focusLibrary(i) +
@@ -779,6 +780,10 @@ function record(id, correct, mode) {
 }
 dialog.addEventListener("submit", (event) => {
   event.preventDefault();
+  if (event.target.id === "mixed-paper") {
+    submitMixed(event.target).catch(() => toast("交卷失敗，請再試一次。"));
+    return;
+  }
   if (event.target.id === "plan-settings") {
     const form = new FormData(event.target);
     const minutes = Number(form.get("minutes")),
@@ -954,6 +959,9 @@ document.addEventListener("click", (e) => {
   if (!b) return;
   const [a, v, k] = b.dataset.act.split("-");
   switch (a) {
+    case "mixed":
+      showMixed();
+      break;
     case "focus": {
       const topic = focusBank.find((t) => t.key === v);
       if (!topic) break;
@@ -1051,6 +1059,9 @@ document.addEventListener("click", (e) => {
       render();
       break;
   }
+});
+dialog.addEventListener("change", (event) => {
+  if (event.target.form?.id === "mixed-paper") saveMixedDraft(event.target.form);
 });
 dialog.addEventListener("close", () => {
   player.pause();

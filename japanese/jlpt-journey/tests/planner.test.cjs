@@ -8,6 +8,8 @@ const files = [
   "curriculum.js",
   ...[5, 4, 3, 2, 1].map((n) => "extra-n" + n + ".js"),
   "focus-bank.js",
+  "mixed-bank.js",
+  "mixed.js",
   "focus.js",
   "planner.js",
   "weekly.js",
@@ -40,6 +42,55 @@ const fresh = () => ({
 const { focusBank, focusProgress, nextFocusTask } = vm.runInContext(
   "({focusBank, focusProgress, nextFocusTask})", context,
 );
+const { mixedQuiz, gradeMixed } = vm.runInContext("({mixedQuiz, gradeMixed})", context);
+test("the six mixed quiz questions and their transfer items are exclusive to this paper", () => {
+  const otherQuestions = [
+    ...course.flatMap((level) => [...level.diagnostic, ...level.lessons.flatMap((u) => u.questions)]),
+    ...mocks.flat(2),
+    ...focusBank.flatMap((t) => [t.starter, ...t.checks]),
+  ];
+  const prompts = new Set(otherQuestions.map((q) => q.prompt.trim()));
+  assert.deepEqual(new Set(mixedQuiz.map((t) => t.key)), new Set([
+    "opportunity", "process", "interval", "selfdecision", "arrangement", "habit",
+  ]));
+  assert.equal(mixedQuiz.length, 6);
+  for (const topic of mixedQuiz) {
+    assert.equal(topic.checks.length, 3);
+    for (const q of [topic.question, ...topic.checks]) {
+      assert.ok(!prompts.has(q.prompt.trim()), q.prompt);
+      prompts.add(q.prompt.trim());
+      assert.ok(new Set(q.options).size === 4 && q.options[q.answer] && q.why);
+    }
+  }
+});
+test("grading is all-or-nothing and only a missed usage gets a new question three days later", () => {
+  const answers = mixedQuiz.map((t) => t.question.answer);
+  for (let missed = -1; missed < answers.length; missed++) {
+    const s = { ...fresh(), days: [], answers: 0 };
+    const choices = answers.slice();
+    if (missed >= 0) choices[missed] = (choices[missed] + 1) % 4;
+    assert.equal(gradeMixed(s, choices.slice(1), today, 1), null);
+    assert.equal(gradeMixed(s, [null, ...choices.slice(1)], today, 1), null);
+    assert.deepEqual(s.activity, {});
+    const result = gradeMixed(s, choices, today, 1);
+    gradeMixed(s, answers, "2026-11-26", 2);
+    assert.equal(s.answers, 6);
+    assert.deepEqual(s.days, [today]);
+    assert.equal(result.entries.filter((e) => e.correct).length, missed >= 0 ? 5 : 6);
+    assert.equal(summary(course, s.activity, [], today).minutes, 5);
+    assert.equal(s.level, 0);
+    const tasks = (date) => plan(course, s, date).tasks.filter((t) => t.id.includes("-fmixed"));
+    assert.equal(tasks("2026-11-27").length, 0);
+    const due = tasks("2026-11-28");
+    assert.equal(due.length, missed >= 0 ? 1 : 0);
+    if (missed < 0) continue;
+    const prefix = "2-fmixed" + mixedQuiz[missed].key + "-";
+    assert.equal(due[0].id, prefix + "0");
+    assert.equal(due[0].kind, "focusCheck");
+    s.focusSeen = Object.fromEntries(mixedQuiz[missed].checks.map((_, i) => [prefix + i, "2026-11-28"]));
+    assert.equal(tasks("2026-11-29").length, 0);
+  }
+});
 test("focus practice uses independent questions with mapped sources and held-out mock forms", () => {
   const prompts = new Set([
     ...course.flatMap((l) => [...l.diagnostic, ...l.lessons.flatMap((u) => u.questions)]),

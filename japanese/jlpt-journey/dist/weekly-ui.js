@@ -1,10 +1,12 @@
 "use strict";
 let selectedWeek = null;
 function focusAction(row, end, earliest) {
+  if (!row.due && row.events.at(-1).kind === "mixedQuiz") return "本卷答對，無需加練。";
   if (!row.due) return row.streak >= 2
     ? "已連續答對兩道不同新題，暫停這個考點的加練。"
     : "已完成原考點重練，本輪結束。";
   const next = nextFocusTask(row, state.focusSeen, end);
+  if (!next) return "這個用法的補強新題都已看過，下週暫停加題。";
   const date = earliest && earliest > row.due ? earliest : row.due;
   const action = next.kind === "focusCheck"
     ? "安排同考點新題" : "新題已用完，安排原考點重練";
@@ -13,17 +15,27 @@ function focusAction(row, end, earliest) {
 function focusFollowup(topic) {
   const row = focusProgress(state, mockBook.history, day()).find((r) => r.topic === topic);
   if (!row) return "";
-  return focusAction(row, day(), day()) + (row.due && topic.level > state.level
+  return focusAction(row, day(), day()) + (row.due && topic.level > state.level && !topic.mixed
     ? "此考點會在學習級別達到 " + curriculum[topic.level].level + " 時排入課表。" : "");
 }
 function weeklyFocus(start, end, next) {
   const rows = focusProgress(state, mockBook.history, end);
   const items = [];
+  const mixedItems = [];
   for (const row of rows) {
     const events = row.events.filter((e) => e.date >= start);
     if (!events.length && !row.due) continue;
     const checks = events.filter((e) => e.kind === "focusCheck");
     const hits = checks.filter((e) => e.correct).length;
+    if (row.topic.mixed) {
+      const grade = row.events.find((e) => e.kind === "mixedQuiz");
+      const score = grade ? (grade.correct ? "1 / 1" : "0 / 1") : "—";
+      mixedItems.push("<li><b>" + mockEscape(row.topic.title) + "</b><div>" +
+        (grade?.date < start ? "先前小測 " : "本週小測 ") + score +
+        (checks.length ? "；本週補強新題 " + hits + " / " + checks.length : "") +
+        "。<br>" + focusAction(row, end, next) + "</div></li>");
+      continue;
+    }
     const evidence = checks.length
       ? "同考點新題答對 " + hits + " / " + checks.length + " 題。" +
         (row.streak > 0 ? "已能在新句子用對這個考點。" : "最近仍有失誤。")
@@ -34,7 +46,11 @@ function weeklyFocus(start, end, next) {
       mockEscape(row.topic.title) + "</b><div>" + evidence + "<br>" +
       focusAction(row, end, next) + "</div></li>");
   }
-  return '<section class="paper block"><h2>考點進步與下週安排</h2>' +
+  const mixed = mixedItems.length
+    ? '<section class="paper block"><h2>N3 混合小測成績與下週安排</h2><ul class="week-actions">' +
+      mixedItems.join("") + "</ul></section>" : "";
+  if (mixed && !items.length) return mixed;
+  return mixed + '<section class="paper block"><h2>考點進步與下週安排</h2>' +
     (items.length ? '<ul class="week-actions">' + items.join("") + "</ul>" +
       '<p class="caption">依本週已記錄的結果預估；只安排目前級別及以下的考點。首次新題答對後隔七天再驗證，連續答對兩題即可結束。</p>'
       : '<p>本週尚無待補強的考點。可到「學習路線」選一個考點試答。</p>') +

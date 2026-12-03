@@ -53,9 +53,9 @@ function dailyPlan(course, state, date, mockHistory = [], reservedId) {
       .reduce((sum, t) => sum + t.minutes, 0);
   for (const row of focusProgress(state, mockHistory, date)) {
     if (focusMinutes < 2 || remaining < 2) break;
-    if (!row.due || row.due > date || row.topic.level > level) continue;
+    if (!row.due || row.due > date || (row.topic.level > level && !row.topic.mixed)) continue;
     const task = nextFocusTask(row, state.focusSeen, date, reservedId);
-    if (add(task.id, task.kind)) focusMinutes -= 2;
+    if (task && add(task.id, task.kind)) focusMinutes -= 2;
   }
   const relevant = Object.entries(state.review).filter(([id]) => {
     const [i, j, k] = id.split("-");

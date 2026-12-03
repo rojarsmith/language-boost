@@ -3,7 +3,7 @@
 const focusQuestions = new Map();
 const focusSources = new Map();
 const focusMockSources = new Map();
-for (const topic of focusBank) {
+for (const topic of [...focusBank, ...mixedTopics]) {
   const prefix = topic.level + "-f" + topic.key + "-";
   focusQuestions.set(prefix + "s", { topic, question: topic.starter });
   topic.checks.forEach((question, i) =>
@@ -22,7 +22,7 @@ function focusProgress(state, history, end) {
     for (const item of log) {
       if (typeof item.correct !== "boolean") continue;
       const topic = focusQuestions.get(item.id)?.topic || focusSources.get(item.id);
-      if (topic && (!item.correct || ["focusCheck", "focusPractice"].includes(item.kind)))
+      if (topic && (!item.correct || ["focusCheck", "focusPractice", "mixedQuiz"].includes(item.kind)))
         events.push({ ...item, date, topic });
     }
   }
@@ -46,7 +46,7 @@ function focusProgress(state, history, end) {
       row.used.add(e.id);
       row.streak = e.correct ? row.streak + 1 : 0;
       row.due = row.streak >= 2 ? null : shiftStudyDate(e.date, e.correct ? 7 : 3);
-    } else if (e.kind === "focusPractice" && e.correct) {
+    } else if (e.correct) {
       row.due = null;
     } else {
       row.streak = 0;
@@ -69,5 +69,5 @@ function nextFocusTask(row, exposures, asOf, reservedId) {
     if (!row.used.has(id) && (!exposures?.[id] || exposures[id] > asOf || id === reservedId))
       return { id, kind: "focusCheck" };
   }
-  return { id: prefix + "s", kind: "focusPractice" };
+  return row.topic.mixed ? null : { id: prefix + "s", kind: "focusPractice" };
 }
