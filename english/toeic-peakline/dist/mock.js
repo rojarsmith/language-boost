@@ -8,7 +8,7 @@ const timedMock = (() => {
     form, mockQuestions.filter(q => q.id.startsWith('m' + form.toLowerCase()))
   ]));
   let cache = { active: null, results: [] };
-  let selectedResult = null;
+  let selectedResult = location.hash === '#mock' ? history.state?.blankReviewResult : null;
   let timer = null;
   let memoryOnly = false;
   let expiring = false;
@@ -406,16 +406,24 @@ const timedMock = (() => {
     if (exam.kind === 'short') return '';
     const heading = '<h2>作答節奏回顧</h2>';
     if (!counts) return '<section class="panel resource">' + heading + '<p class="meta">無作答節奏紀錄</p></section>';
-    const blankCell = (mode, kind, count) => count ? '<button type="button" data-mock="redo-' + mode + '-' + kind +
-      '" aria-label="重做' + modeNames[mode] + paceNames[kind] + '的 ' + count + ' 題">' + count + '</button>' : '0';
+    function blankCell(mode, kind, count) {
+      if (!count) return '0';
+      const progress = blankReviews.read(blankReviews.key(exam.id, mode, kind));
+      const done = progress.index === count;
+      const reviewed = progress.responses.length;
+      const action = done ? '查看結果' : progress.started ? '繼續' : '重做';
+      const group = modeNames[mode] + paceNames[kind] + '的 ' + count + ' 題';
+      const status = done ? '已完成 · 答對 ' + blankReviews.score(progress) + '／' + count + ' 題' :
+        '已複習 ' + reviewed + '／' + count + ' 題';
+      return '<span class="pacing-count">' + count + '</span><small>' + status + '</small>' +
+        '<button type="button" data-mock="redo-' + mode + '-' + kind + '" aria-label="' + action + '：' + group + '">' + action + '</button>';
+    }
     const body = Object.entries(counts).map(([mode, {answered, seenBlank, unopened}]) =>
       '<tr><th scope="row">' + modeNames[mode] + '</th><td>' + answered +
       '</td><td>' + blankCell(mode, 'seenBlank', seenBlank) + '</td><td>' + blankCell(mode, 'unopened', unopened) + '</td></tr>').join('');
-    const hint = Object.values(counts).some(section => section.seenBlank || section.unopened)
-      ? '<p class="meta">點選留白題數，可不限時重做該組原題。</p>' : '';
     return '<section class="panel resource"><table class="pacing"><caption>' + heading + '</caption>' +
       '<thead><tr><th scope="col">科目</th><th scope="col">已作答</th><th scope="col">看過未答</th>' +
-      '<th scope="col">未開啟</th></tr></thead><tbody>' + body + '</tbody></table>' + hint + '</section>';
+      '<th scope="col">未開啟</th></tr></thead><tbody>' + body + '</tbody></table></section>';
   }
 
   function resultView(exam, record) {
@@ -489,7 +497,13 @@ const timedMock = (() => {
       if (!exam || exam.kind === 'short' || !Array.isArray(exam.opened) || !Object.hasOwn(paceNames, kind)) return;
       const ids = labels(exam).filter(({q, choice}, index) =>
         q.mode === mode && pacingCategory(exam, choice, index) === kind).map(({q}) => q.id);
-      if (ids.length) startBlankReview(ids, examLabel(exam) + ' · ' + modeNames[mode] + ' · ' + paceNames[kind], name);
+      if (ids.length) {
+        const key = blankReviews.key(exam.id, mode, kind);
+        const progress = await blankReviews.start(key);
+        if (location.hash !== '#mock' || selectedResult !== exam.id || dialog.open) return;
+        history.replaceState({...history.state, blankReviewResult:exam.id}, '');
+        startBlankReview(ids, examLabel(exam) + ' · ' + modeNames[mode] + ' · ' + paceNames[kind], name, key, progress);
+      }
       return;
     }
     if (name.startsWith('recheck-')) {
@@ -524,6 +538,7 @@ const timedMock = (() => {
       await navigated;
     }
     if (name === 'list' || name.startsWith('result-')) {
+      if (history.state?.blankReviewResult) history.replaceState({...history.state, blankReviewResult:null}, '');
       selectedResult = name === 'list' ? null : name.slice(7);
       render();
       main.focus();
@@ -585,6 +600,10 @@ const timedMock = (() => {
     else if (location.hash === '#mock') render();
   }
   function syncStorage(e) {
+    if (e.key?.startsWith(blankReviews.prefix)) {
+      if (location.hash === '#mock' && selectedResult && !document.querySelector('#mock-paper')) render();
+      return;
+    }
     if (e.key?.startsWith(recheckPrefix)) {
       if (!document.querySelector('#mock-paper')) render();
       return;

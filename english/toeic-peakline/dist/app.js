@@ -245,11 +245,16 @@ function start(type,fullStage=false){
   }
   showQuestion();
 }
-function startBlankReview(ids,title,trigger){
+function startBlankReview(ids,title,trigger,key,progress){
   active='';
-  blankReview={ids,title,trigger,index:0,responses:[]};
-  showQuestion();
+  blankReview={ids,title,trigger,key,...progress};
+  showBlankReview();
   dialog.querySelector('#quiz-title').focus();
+}
+function showBlankReview(){
+  const s=blankReview;
+  if(s.index<s.ids.length){showQuestion();return}
+  modal(quizHeading('留白題複習完成',s.title)+'<p>本次答對 '+blankReviews.score(s)+' / '+s.ids.length+' 題</p><div class="result-buttons">'+btn('回到作答節奏回顧','close')+'</div>');
 }
 function showQuestion(){
   const s=blankReview||state.drafts[active],q=byId.get(s.ids[s.index]),r=s.responses[s.index],listen=q.mode==='L';
@@ -289,7 +294,7 @@ function record(s){
   const advice=type==='diagnosis'?'建議從「'+stageInfo[state.stage].title+'」開始。你可以在學習路線中調整起點。':next==='advance'?'本階段八題皆已答對，可以選擇下一階段。':next==='route'?'本階段已完成，接著用未見過的完整模考檢查時間分配。':'下一組建議練習「'+label+'」。';
   modal(quizHeading('練習結果',trainingNames[type])+'<div class="result-number">'+num+' <small>/ '+s.ids.length+' 題答對</small></div><p class="meta">'+summary+'</p><div class="lesson">'+advice+(num<s.ids.length?' 答錯的題目已排入明天的錯題複習。':'')+'</div><div class="result-buttons">'+btn(label?'開始'+label:'查看學習路線',label?'start-'+next:'route')+btn('回到總覽','home','action light')+'</div>');
 }
-document.addEventListener('click',e=>{
+document.addEventListener('click',async e=>{
   const button=e.target.closest('[data-act]');if(!button)return;
   const a=button.dataset.act;
   if(a==='close'){dialog.close();return}
@@ -306,21 +311,22 @@ document.addEventListener('click',e=>{
   if(a==='begin'){s.intro=false;save();showQuestion();return}
   if(a.startsWith('answer-')&&!s.responses[s.index]){
     const id=s.ids[s.index],choice=Number(a.slice(7));
-    s.responses.push({id,choice,correct:choice===byId.get(id).right});
-    if(!blankReview)save();
-    showQuestion();return;
-  }
-  if(a==='next'&&s.responses[s.index]){
-    if(s.index<s.ids.length-1){
-      s.index++;
-      if(!blankReview)save();
-      showQuestion();
-    }else if(blankReview){
-      const correct=s.responses.filter(response=>response.correct).length;
-      modal(quizHeading('留白題複習完成',s.title)+'<p>本次答對 '+correct+' / '+s.ids.length+' 題</p><div class="result-buttons">'+btn('回到作答節奏回顧','close')+'</div>');
-    }else record(s);
+    const response={id,choice,correct:choice===byId.get(id).right};
+    if(blankReview)await updateBlankReview(s,response);
+    else {s.responses.push(response);save();showQuestion()}
+  }else if(a==='next'&&s.responses[s.index]){
+    if(blankReview)await updateBlankReview(s);
+    else if(s.index<s.ids.length-1){s.index++;save();showQuestion()}
+    else record(s);
   }
 });
+async function updateBlankReview(session,response){
+  const progress=await blankReviews.update(session.key,session.index,response);
+  if(blankReview===session && dialog.open){
+    Object.assign(session,progress);
+    showBlankReview();
+  }else if(!dialog.open && main.querySelector('.pacing'))render();
+}
 dialog.addEventListener('close',()=>{
   const trigger=blankReview?.trigger;
   blankReview=null;

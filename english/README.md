@@ -10,7 +10,7 @@ Choose **限時模測** for one of twenty-six original 8-minute papers (A–Z). 
 
 For newly started timed papers, **作答節奏回顧** shows how many listening and reading questions were answered, opened but left blank, or never opened. Returning to a question counts it once. The result records manual submission or timeout. Papers started before visit tracking show **無作答節奏紀錄**.
 
-Select a nonzero blank count to retry that section’s original questions without a timer. Each answer reveals its explanation. The group score appears at the end and is kept only for this review. The original result and pending skill checks stay intact.
+Choose **重做** in a pacing cell to retry its original questions without a timer. Each submission saves progress separately for each section and blank category in this browser. After closing or reloading, **繼續** returns to the current question, including its answer and explanation if already answered. **查看結果** reopens the completed group’s score. The table keeps the original blank counts alongside the review progress.
 
 From a result with pacing data, choose **採用這個節奏目標** to aim for one fewer unopened question on the next unused A–Z paper. If every question was opened, the target uses opened-but-unanswered questions instead. The section with the higher count takes priority, with reading first on a tie. Retakes and short checks preserve the goal. After the next new paper, the result compares the same section’s pacing count and correct answers and shows how each paper was submitted.
 

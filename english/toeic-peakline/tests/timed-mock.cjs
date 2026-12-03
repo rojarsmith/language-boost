@@ -6,6 +6,11 @@ const {resolve} = require('node:path');
 const {pathToFileURL} = require('node:url');
 const {chromium} = require(process.env.PLAYWRIGHT_PACKAGE || 'playwright');
 
+function pacingNumbers(table, section) {
+  return table.getByRole('row',{name:section}).getByRole('cell').evaluateAll(cells =>
+    cells.map(cell => (cell.querySelector('.pacing-count') || cell).textContent));
+}
+
 test('timed papers, resume, deadlines and result history', async () => {
   const browser = await chromium.launch({executablePath: process.env.PLAYWRIGHT_EXECUTABLE});
   try {
@@ -85,8 +90,8 @@ test('timed papers, resume, deadlines and result history', async () => {
     assert.match(await page.locator('main').innerText(), /聽力 1 \/ 6.*閱讀 0 \/ 6/);
     assert.match(await page.locator('main').innerText(), /未作答 11 題/);
     const pacing = page.getByRole('table',{name:'作答節奏回顧'});
-    assert.deepEqual(await pacing.getByRole('row',{name:/聽力/}).getByRole('cell').allTextContents(),['1','1','4']);
-    assert.deepEqual(await pacing.getByRole('row',{name:/閱讀/}).getByRole('cell').allTextContents(),['0','0','6']);
+    assert.deepEqual(await pacingNumbers(pacing,/聽力/),['1','1','4']);
+    assert.deepEqual(await pacingNumbers(pacing,/閱讀/),['0','0','6']);
     await page.getByRole('link',{name:'開啟錯題本'}).click();
     await page.locator('.review-list').waitFor();
     assert.equal(await page.locator('.review-list .row').count(),11);
@@ -177,8 +182,8 @@ test('verification pacing survives navigation, reload and history, with both kin
     const table = page.getByRole('table',{name:'作答節奏回顧'});
     async function checkTable() {
       assert.deepEqual(await table.getByRole('columnheader').allTextContents(),['科目','已作答','看過未答','未開啟']);
-      assert.deepEqual(await table.getByRole('row',{name:/聽力/}).getByRole('cell').allTextContents(),['1','5','0']);
-      assert.deepEqual(await table.getByRole('row',{name:/閱讀/}).getByRole('cell').allTextContents(),['1','1','4']);
+      assert.deepEqual(await pacingNumbers(table,/聽力/),['1','5','0']);
+      assert.deepEqual(await pacingNumbers(table,/閱讀/),['1','1','4']);
     }
     await checkTable();
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
