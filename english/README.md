@@ -14,6 +14,8 @@ Expand **留白題後續** below the table to see how the original blanks from t
 
 After answering a blank in review, you can mark why you originally left it blank. Listening and reading have their own reasons. Select a reason in **留白題後續** to revisit the questions and their explanations. Changing or clearing a mark updates the counts immediately. Each original blank counts once, including questions still to try under **未標記**.
 
+When at least two of those papers have **時間用完** marked in the same section, you can adopt a goal of leaving one fewer question blank than on the most recent first submission. A section with zero blanks on that paper needs no goal. An existing goal stays in effect. The next new timed paper reports whether you met the target and compares both blanks and correct answers in that section.
+
 For newly started timed papers, **作答節奏回顧** shows how many listening and reading questions were answered, opened but left blank, or never opened. Returning to a question counts it once. The result records manual submission or timeout. Papers started before visit tracking show **無作答節奏紀錄**.
 
 Choose **重做** in a pacing cell to retry its original questions without a timer. Each submission saves progress separately for each section and blank category in this browser. After closing or reloading, **繼續** returns to the current question, including its answer and explanation if already answered. **查看結果** reopens the completed group’s score. The table keeps the original blank counts alongside the review progress.

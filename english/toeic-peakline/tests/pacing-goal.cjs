@@ -11,6 +11,120 @@ async function submit(page) {
   await page.locator('#mock-result-title').waitFor();
 }
 
+test('time marks on distinct first papers suggest one fewer total blank on the next new paper', async () => {
+  const browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE});
+  try {
+    const page = await browser.newPage({viewport:{width:320,height:800}});
+    await page.goto(url+'#mock');
+    await page.evaluate(()=>{
+      function paper(id,form,blanks,unopened=[]) {
+        const questions=mockQuestions.filter(q=>q.id.startsWith('m'+form.toLowerCase()));
+        return {id,form,started:1,finished:2,expired:false,
+          choices:questions.map((q,i)=>blanks.includes(i)?null:q.right),
+          opened:questions.map((_,i)=>i).filter(i=>!unopened.includes(i))};
+      }
+      function mark(exam,id,kind,reason='time'){
+        const q=byId.get(id), key=blankReviews.key(exam,q.mode,kind);
+        localStorage.setItem(key,JSON.stringify({started:true,index:1,responses:[{id,choice:q.right,correct:true}],reasons:{[id]:reason}}));
+      }
+      const short={id:'short',kind:'short',started:1,finished:2,choices:[null],
+        focusChecks:[{type:shortQuestions[0].focusType,questionId:shortQuestions[0].id,drillId:'check'}]};
+      const results=[short,paper('repeat','C',[0]),paper('latest','D',[0,4],[4]),
+        paper('C','C',[0,6]),paper('B','B',[0,1,6],[1]),paper('outside','A',[0])];
+      localStorage.setItem('peakline-timed-mock-v1',JSON.stringify({active:null,results}));
+      mark('outside','ma01','seenBlank');
+      mark('repeat','mc01','seenBlank');
+      mark('B','mb01','seenBlank');
+      mark('B','mb02','unopened');
+      mark('B','mb07','seenBlank');
+      mark('C','mc07','seenBlank');
+      mark('C','mc01','seenBlank','unclear');
+    });
+    await page.reload();
+    const panel=page.locator('#blank-outcomes');
+    await panel.locator(':scope > summary').click();
+    assert.equal(await panel.locator('[data-mock="adopt-time-goal"]').count(),0);
+    const unclear=panel.locator('#outcomes-L-unclear');
+    await unclear.locator('summary').click();
+    await unclear.getByRole('radio',{name:'時間用完'}).click();
+    const adopt=panel.getByRole('button',{name:'採用聽力留白目標'});
+    await adopt.waitFor();
+    assert.equal(await panel.getByRole('button',{name:'採用閱讀留白目標'}).count(),0);
+    await panel.getByText(/有 2 卷的聽力標過「時間用完」。以 D 卷為基準，下一卷聽力留白從 2 題降至 1 題以內/).waitFor();
+    await adopt.press('Enter');
+    await panel.getByText('已採用下一卷的節奏目標').waitFor();
+    assert.equal(await panel.locator('[data-mock="adopt-time-goal"]').count(),0);
+    await page.reload();
+    await page.locator('[data-mock="start-D"]').click();
+    await submit(page);
+    assert.equal(await page.getByRole('heading',{name:'節奏目標驗收'}).count(),0);
+    await page.locator('[data-mock="list"]').click();
+    await page.locator('[data-mock="start-E"]').click();
+    await page.getByText('本卷節奏目標').waitFor();
+    const answers=await page.evaluate(()=>mockQuestions.filter(q=>q.id.startsWith('me')).map(q=>q.right));
+    for(let i=0;i<5;i++){
+      const card=page.locator('#mock-paper[data-index="'+i+'"]');
+      await card.getByRole('radio').nth(answers[i]).check();
+      if(i<4)await card.getByRole('button',{name:'下一題'}).click();
+    }
+    await submit(page);
+    await page.getByText('已達成目標',{exact:true}).waitFor();
+    await page.getByText('聽力留白 2 → 1 題',{exact:true}).waitFor();
+    await page.getByText('聽力答對 4 → 5 題（多 1 題）',{exact:true}).waitFor();
+  } finally { await browser.close(); }
+});
+
+test('both subjects can qualify, a pending goal wins, and a missed target uses the latest first score', async () => {
+  const browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE});
+  try {
+    const page=await browser.newPage();
+    await page.goto(url+'#mock');
+    await page.evaluate(()=>{
+      const results=['C','B','A'].map(form=>{
+        const questions=mockQuestions.filter(q=>q.id.startsWith('m'+form.toLowerCase()));
+        const exam={id:form,form,started:1,finished:2,expired:false,
+          choices:questions.map((q,i)=>[0,6].includes(i)?null:q.right)};
+        if(form==='C')return exam; // Totals are available even on papers saved before visit tracking.
+        exam.opened=questions.map((_,i)=>i);
+        for(const q of [questions[0],questions[6]]){
+          localStorage.setItem(blankReviews.key(form,q.mode,'seenBlank'),JSON.stringify({index:1,started:true,
+            responses:[{id:q.id,choice:q.right,correct:true}],reasons:{[q.id]:'time'}}));
+        }
+        return exam;
+      });
+      localStorage.setItem('peakline-timed-mock-v1',JSON.stringify({active:null,results}));
+    });
+    await page.reload();
+    const panel=page.locator('#blank-outcomes');
+    await panel.locator(':scope > summary').click();
+    await panel.getByRole('button',{name:'採用聽力留白目標'}).waitFor();
+    const reading=panel.getByRole('button',{name:'採用閱讀留白目標'});
+    // The still-visible offer must not replace a goal already saved by another tab.
+    const existing={sourceId:'B',form:'B',expired:false,mode:'L',metric:'seenBlank',before:1,right:5};
+    await page.evaluate(goal=>{
+      const key='peakline-timed-mock-v1', record=JSON.parse(localStorage.getItem(key));
+      localStorage.setItem(key,JSON.stringify({...record,pacingGoal:goal}));
+    },existing);
+    await reading.click();
+    await panel.getByText(/聽力看過未答從 1 題降至 0 題/).waitFor();
+    assert.equal(await panel.locator('[data-mock="adopt-time-goal"]').count(),0);
+    await page.evaluate(()=>{
+      const key='peakline-timed-mock-v1', record=JSON.parse(localStorage.getItem(key));
+      delete record.pacingGoal;
+      localStorage.setItem(key,JSON.stringify(record));
+    });
+    await page.reload();
+    await panel.locator(':scope > summary').click();
+    await reading.click();
+    await panel.getByText(/閱讀留白從 1 題降至 0 題/).waitFor();
+    await page.locator('[data-mock="start-D"]').click();
+    await submit(page);
+    await page.getByText('未達目標',{exact:true}).waitFor();
+    await page.getByText('閱讀留白 1 → 6 題',{exact:true}).waitFor();
+    await page.getByText('閱讀答對 5 → 0 題（少 5 題）',{exact:true}).waitFor();
+  } finally { await browser.close(); }
+});
+
 test('one adopted goal survives reload, retakes and short checks, then compares the next new timed paper', async () => {
   const browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE});
   try {

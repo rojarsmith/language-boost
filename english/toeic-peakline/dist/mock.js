@@ -289,18 +289,27 @@ const timedMock = (() => {
     return offer + (outcomes ? '<div><h3>最近技巧驗證結果</h3><ul>' + outcomes + '</ul></div>' : '');
   }
 
-  function listeningReadingTrend(results) {
-    const recent = firstAttemptsThrough(results, results[0]).filter(exam => exam.kind !== 'short').slice(-3).reverse();
+  function recentFirstPapers(results) {
+    return firstAttemptsThrough(results, results[0]).filter(exam => exam.kind !== 'short').slice(-3).reverse();
+  }
+
+  function paperCounts(exam) {
+    const counts = {L:{right:0,wrong:0,blank:0}, R:{right:0,wrong:0,blank:0}};
+    for (const {q, choice, correct} of labels(exam)) {
+      const section = counts[q.mode];
+      if (choice == null) section.blank++;
+      else if (correct) section.right++;
+      else section.wrong++;
+    }
+    return counts;
+  }
+
+  function listeningReadingTrend(record) {
+    const recent = recentFirstPapers(record.results);
     const title = '<h2 id="trend-title">最近 3 份新卷的聽讀趨勢</h2>';
     if (!recent.length) return '<section class="panel resource">' + title + '<p class="meta">完成第一份限時模測後，即可查看聽力與閱讀的題數。</p></section>';
     const rows = recent.map(exam => {
-      const counts = {L:{right:0,wrong:0,blank:0}, R:{right:0,wrong:0,blank:0}};
-      for (const {q, choice, correct} of labels(exam)) {
-        const section = counts[q.mode];
-        if (choice == null) section.blank++;
-        else if (correct) section.right++;
-        else section.wrong++;
-      }
+      const counts = paperCounts(exam);
       const cells = [counts.L, counts.R].map(s => '<td>'+s.right+'</td><td>'+s.wrong+'</td><td>'+s.blank+'</td>').join('');
       return '<tr><th scope="row"><button class="action light" data-mock="result" data-result="'+exam.id+'">回看 '+examLabel(exam)+'</button></th>'+cells+'</tr>';
     }).join('');
@@ -309,7 +318,7 @@ const timedMock = (() => {
       '<div class="trend-scroll" role="region" aria-labelledby="trend-title" tabindex="0"><table class="mock-trend" aria-labelledby="trend-title">'+
       '<colgroup span="1"></colgroup><colgroup span="3"></colgroup><colgroup span="3"></colgroup>'+
       '<thead><tr><th scope="col" rowspan="2">試卷</th><th scope="colgroup" colspan="3">聽力</th><th scope="colgroup" colspan="3">閱讀</th></tr>'+
-      '<tr>'+metrics+metrics+'</tr></thead><tbody>'+rows+'</tbody></table></div>'+blankReviewOutcomes(recent)+'</section>';
+      '<tr>'+metrics+metrics+'</tr></thead><tbody>'+rows+'</tbody></table></div>'+blankReviewOutcomes(recent,record)+'</section>';
   }
 
   function landing(record) {
@@ -326,7 +335,7 @@ const timedMock = (() => {
       '<section class="panel"><h2>8 分鐘聽讀短模測</h2><p class="sub">每卷 12 題，先聽力 6 題，再閱讀 6 題。兩部分共用 8 分鐘。可回頭改答或重播錄音；交卷後才顯示答案與解析。切換頁面或關閉瀏覽器時，時間繼續計算。</p>' +
       goalNotice(record.pacingGoal) + (offer || '<p>建議從 ' + next + ' 卷開始。各卷題目獨立，未作答算錯。</p>') + '<div class="result-buttons">' +
       forms.map(form => action('開始 ' + form + ' 卷', 'start-' + form, !!offer || form !== next)).join('') +
-      '</div></section>' + listeningReadingTrend(record.results) + '<section class="panel resource"><h2>模測紀錄</h2>' +
+      '</div></section>' + listeningReadingTrend(record) + '<section class="panel resource"><h2>模測紀錄</h2>' +
       (history ? '<ul class="score-list">' + history + '</ul>' : '<p class="meta">交卷後，可在這裡查看兩科答對題數與逐題檢討。</p>') + '</section>';
   }
 
@@ -450,6 +459,8 @@ const timedMock = (() => {
 
   const modeNames = {L:'聽力', R:'閱讀'};
   const paceNames = {unopened:'未開啟', seenBlank:'看過未答'};
+  const goalMetricNames = {...paceNames, blank:'留白'};
+  const retryOutcomes = {right:'重做答對', wrong:'重做答錯', pending:'尚未重做'};
 
   function blankGroup(exam, mode, kind) {
     if (!exam || exam.kind === 'short' || !Array.isArray(exam.opened) ||
@@ -459,10 +470,12 @@ const timedMock = (() => {
     return {ids, key:blankReviews.key(exam.id, mode, kind), title:examLabel(exam) + ' · ' + modeNames[mode] + ' · ' + paceNames[kind]};
   }
 
-  function reviewOutcomesByGroup(exams, mode, categories) {
+  function reviewOutcomesByGroup(exams, mode) {
+    const categories = {...retryOutcomes,...blankReviews.reasonLabels[mode],unmarked:'未標記'};
     const emptyBuckets = () => Object.fromEntries(Object.keys(categories).map(category => [category, []]));
     const buckets = emptyBuckets();
     for (const exam of exams) {
+      if (!Array.isArray(exam.opened)) continue;
       for (const kind of Object.keys(paceNames)) {
         const group = blankGroup(exam, mode, kind);
         if (!group.ids.length) continue;
@@ -485,16 +498,34 @@ const timedMock = (() => {
     return buckets;
   }
 
-  function blankReviewOutcomes(recent) {
+  function hasNewPaper(results) {
+    const used = new Set(results.map(exam => exam.form));
+    return forms.some(form => !used.has(form));
+  }
+
+  function timeGoal(record, recent, mode, markedGroups) {
+    const markedPapers = new Set(markedGroups.map(({exam}) => exam.form)).size;
+    if (markedPapers < 2 || record.pacingGoal || !hasNewPaper(record.results)) return null;
+    const source = recent[0], baseline = paperCounts(source)[mode];
+    if (!baseline.blank) return null;
+    return {sourceId:source.id, form:source.form, expired:source.expired, mode, metric:'blank',
+      before:baseline.blank, right:baseline.right, markedPapers};
+  }
+
+  function blankReviewOutcomes(recent, record) {
     const known = recent.filter(exam => Array.isArray(exam.opened));
     const legacy = recent.filter(exam => !Array.isArray(exam.opened)).map(exam =>
       '<p class="meta">'+examLabel(exam)+' · 無複習紀錄</p>').join('');
-    const categories = {right:'重做答對', wrong:'重做答錯', pending:'尚未重做'};
     // A storage update can redraw the mock list while the learner is inspecting a category.
     const disclosure = id => '<details id="'+id+'"'+(document.getElementById(id)?.open ? ' open' : '')+'>';
     const sections = Object.entries(modeNames).map(([mode, subject]) => {
       const reasons = {...blankReviews.reasonLabels[mode], unmarked:'未標記'};
-      const buckets = reviewOutcomesByGroup(known, mode, {...categories,...reasons});
+      const buckets = reviewOutcomesByGroup(known, mode);
+      const suggestion = timeGoal(record, recent, mode, buckets.time);
+      const offer = suggestion ? '<div class="lesson"><p>最近 '+recent.length+' 份新卷中，有 '+suggestion.markedPapers+
+        ' 卷的'+subject+'標過「時間用完」。以 '+examLabel(suggestion)+'為基準，下一卷'+goalText(suggestion)+'。</p>'+
+        '<button type="button" class="action light" data-mock="adopt-time-goal" data-mode="'+mode+'" data-source="'+
+        encodeURIComponent(suggestion.sourceId)+'">採用'+subject+'留白目標</button></div>' : '';
       function renderCount([category,label]) {
         const groups = buckets[category];
         const count = groups.reduce((sum, entry) => sum+entry.items.length,0);
@@ -519,10 +550,12 @@ const timedMock = (() => {
         if (openDirectly) return groupRows;
         return disclosure('outcomes-'+mode+'-'+category)+'<summary>'+text+'</summary>'+groupRows+'</details>';
       }
-      return '<section><h3>'+subject+'</h3>'+Object.entries(categories).map(renderCount).join('')+
-        '<h4>留白原因</h4>'+Object.entries(reasons).map(renderCount).join('')+'</section>';
+      return '<section><h3>'+subject+'</h3>'+Object.entries(retryOutcomes).map(renderCount).join('')+
+        '<h4>留白原因</h4>'+Object.entries(reasons).map(renderCount).join('')+offer+'</section>';
     }).join('');
-    return disclosure('blank-outcomes')+'<summary>留白題後續</summary>'+legacy+
+    const adopted = record.pacingGoal ? '<div class="lesson" id="adopted-pacing-goal" tabindex="-1">'+
+      goalNotice(record.pacingGoal,'已採用下一卷的節奏目標')+'</div>' : '';
+    return disclosure('blank-outcomes')+'<summary>留白題後續</summary>'+adopted+legacy+
       (known.length ? '<div class="outcome-sections">'+sections+'</div>' : '')+'</details>';
   }
 
@@ -558,8 +591,7 @@ const timedMock = (() => {
 
   function suggestGoal(exam, counts, record) {
     if (!counts || record.pacingGoal || record.results.some(r => r.pacingGoal?.sourceId === exam.id)) return null;
-    const used = new Set(record.results.map(r => r.form));
-    if (forms.every(form => used.has(form))) return null;
+    if (!hasNewPaper(record.results)) return null;
     for (const metric of ['unopened','seenBlank']) {
       const mode = counts.L[metric] > counts.R[metric] ? 'L' : 'R';
       const before = counts[mode][metric];
@@ -571,7 +603,7 @@ const timedMock = (() => {
 
   function goalText(goal) {
     const target = goal.before === 1 ? '0 題' : (goal.before - 1) + ' 題以內';
-    return modeNames[goal.mode] + paceNames[goal.metric] + '從 ' + goal.before + ' 題降至 ' + target;
+    return modeNames[goal.mode] + goalMetricNames[goal.metric] + '從 ' + goal.before + ' 題降至 ' + target;
   }
 
   function goalNotice(goal, label = '下一份新卷的節奏目標') {
@@ -589,6 +621,7 @@ const timedMock = (() => {
   }
 
   function pacingInterpretation(goal, section, results) {
+    if (goal.metric === 'blank') return '';
     const source = results.find(r => r.id === goal.sourceId);
     const baseline = source && pacingCounts(source, labels(source))?.[goal.mode];
     if (!baseline) return '';
@@ -603,11 +636,12 @@ const timedMock = (() => {
     const goal = exam.pacingGoal;
     let review = '';
     if (goal) {
-      const section = counts[goal.mode], after = section[goal.metric], mode = modeNames[goal.mode];
+      const section = counts[goal.mode], mode = modeNames[goal.mode];
+      const after = goal.metric === 'blank' ? section.seenBlank + section.unopened : section[goal.metric];
       review = '<section class="panel resource"><h2>節奏目標驗收</h2><p><strong>' +
         (after < goal.before ? '已達成目標' : '未達目標') + '</strong> · ' + goalText(goal) + '</p><p>' +
         examLabel(goal) + '（' + submissionLabel(goal) + '） → ' + examLabel(exam) + '（' + submissionLabel(exam) + '）</p><p>' +
-        mode + paceNames[goal.metric] + ' ' + goal.before + ' → ' + after + ' 題</p>' +
+        mode + goalMetricNames[goal.metric] + ' ' + goal.before + ' → ' + after + ' 題</p>' +
         pacingInterpretation(goal, section, record.results) + '<p>' +
         mode + '答對 ' + goal.right + ' → ' + section.right + ' 題（' + countChange(goal.right, section.right) + '）</p></section>';
     }
@@ -790,6 +824,16 @@ const timedMock = (() => {
       // The learner may have left while the navigation request waited for the storage lock.
       if (location.hash !== '#mock') return false;
       const exam = record.active;
+      if (name === 'adopt-time-goal') {
+        const mode = control.dataset.mode;
+        if (exam || selectedResult || record.pacingGoal || !Object.hasOwn(modeNames,mode)) return false;
+        const recent = recentFirstPapers(record.results);
+        if (!recent.length || encodeURIComponent(recent[0].id) !== control.dataset.source) return false;
+        const suggestion = timeGoal(record,recent,mode,reviewOutcomesByGroup(recent,mode).time);
+        if (!suggestion) return false;
+        record.pacingGoal = suggestion;
+        return true;
+      }
       if (name.startsWith('adopt-goal-')) {
         if (exam || record.pacingGoal || name !== 'adopt-goal-' + encodeURIComponent(selectedResult)) return false;
         const source = record.results.find(r => r.id === selectedResult);
@@ -834,7 +878,7 @@ const timedMock = (() => {
       }
       return true;
     });
-    if (name.startsWith('adopt-goal-')) document.getElementById('adopted-pacing-goal')?.focus();
+    if (name.startsWith('adopt-goal-') || name === 'adopt-time-goal') document.getElementById('adopted-pacing-goal')?.focus();
     else document.querySelector('#mock-question-title, #mock-result-title')?.focus();
   });
 
