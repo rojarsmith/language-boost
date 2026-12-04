@@ -10,6 +10,8 @@ Choose **限時模測** for one of twenty-six original 8-minute papers (A–Z). 
 
 **最近 3 份新卷的聽讀趨勢** lists up to three distinct papers by their first submission, newest first. Each row shows raw counts of correct, incorrect, and blank answers for listening and reading. Select the paper to reopen that submission.
 
+Expand **留白題後續** below the table to see how the original blanks from those same submissions fared in untimed review. Listening and reading each show correct retries, incorrect retries, and questions still to try. Counts include answers saved mid-group. Select a count to find its original groups, read explanations for saved answers, or resume a group. Papers without pacing data are marked **無複習紀錄** and excluded from these counts.
+
 For newly started timed papers, **作答節奏回顧** shows how many listening and reading questions were answered, opened but left blank, or never opened. Returning to a question counts it once. The result records manual submission or timeout. Papers started before visit tracking show **無作答節奏紀錄**.
 
 Choose **重做** in a pacing cell to retry its original questions without a timer. Each submission saves progress separately for each section and blank category in this browser. After closing or reloading, **繼續** returns to the current question, including its answer and explanation if already answered. **查看結果** reopens the completed group’s score. The table keeps the original blank counts alongside the review progress.

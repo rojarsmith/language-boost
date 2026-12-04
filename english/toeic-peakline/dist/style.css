@@ -17,6 +17,11 @@ dialog{width:min(600px,calc(100% - 28px));max-height:90vh;max-height:90dvh;borde
 .pacing th, .pacing td { padding:.5em .25em; border-bottom:1px solid var(--line); text-align:center; }
 .pacing th:first-child { text-align:start; }
 .trend-scroll { overflow-x:auto; margin-top:.75rem; }
+#blank-outcomes { margin-top:1rem; }
+#blank-outcomes summary { font-weight:650; padding:.45rem 0; }
+.outcome-sections { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap:1rem; }
+.outcome-group { padding:.65rem 0; border-bottom:1px solid var(--line); }
+.outcome-group > button { display:block; margin-top:.5rem; }
 .mock-trend { width:100%; min-width:24rem; max-width:42rem; border-collapse:collapse; font-variant-numeric:tabular-nums; }
 .mock-trend th, .mock-trend td { padding:.45em .25em; text-align:center; border-bottom:1px solid var(--line); }
 .mock-trend th[scope=row], .mock-trend th[rowspan] { text-align:start; }

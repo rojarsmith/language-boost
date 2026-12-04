@@ -309,7 +309,7 @@ const timedMock = (() => {
       '<div class="trend-scroll" role="region" aria-labelledby="trend-title" tabindex="0"><table class="mock-trend" aria-labelledby="trend-title">'+
       '<colgroup span="1"></colgroup><colgroup span="3"></colgroup><colgroup span="3"></colgroup>'+
       '<thead><tr><th scope="col" rowspan="2">試卷</th><th scope="colgroup" colspan="3">聽力</th><th scope="colgroup" colspan="3">閱讀</th></tr>'+
-      '<tr>'+metrics+metrics+'</tr></thead><tbody>'+rows+'</tbody></table></div></section>';
+      '<tr>'+metrics+metrics+'</tr></thead><tbody>'+rows+'</tbody></table></div>'+blankReviewOutcomes(recent)+'</section>';
   }
 
   function landing(record) {
@@ -459,6 +459,66 @@ const timedMock = (() => {
     return {ids, key:blankReviews.key(exam.id, mode, kind), title:examLabel(exam) + ' · ' + modeNames[mode] + ' · ' + paceNames[kind]};
   }
 
+  function reviewOutcomesByGroup(exams, mode) {
+    const buckets = {right:[], wrong:[], pending:[]};
+    for (const exam of exams) {
+      for (const kind of Object.keys(paceNames)) {
+        const group = blankGroup(exam, mode, kind);
+        if (!group.ids.length) continue;
+        const progress = blankReviews.read(group.key);
+        const items = {right:[], wrong:[], pending:[]};
+        // Walk original blanks once. Only the first saved answer for that question counts.
+        for (const id of group.ids) {
+          const q = byId.get(id);
+          const answer = progress.responses.find(r => r.id === id && Number.isInteger(r.choice) && q.choices[r.choice] != null);
+          if (!answer) items.pending.push({q});
+          else items[answer.correct ? 'right' : 'wrong'].push({q, choice:answer.choice});
+        }
+        for (const [category, matches] of Object.entries(items)) {
+          if (matches.length) buckets[category].push({exam, kind, group, progress, items:matches});
+        }
+      }
+    }
+    return buckets;
+  }
+
+  function blankReviewOutcomes(recent) {
+    const known = recent.filter(exam => Array.isArray(exam.opened));
+    const legacy = recent.filter(exam => !Array.isArray(exam.opened)).map(exam =>
+      '<p class="meta">'+examLabel(exam)+' · 無複習紀錄</p>').join('');
+    const categories = {right:'重做答對', wrong:'重做答錯', pending:'尚未重做'};
+    // A storage update can redraw the mock list while the learner is inspecting a category.
+    const disclosure = id => '<details id="'+id+'"'+(document.getElementById(id)?.open ? ' open' : '')+'>';
+    const sections = Object.entries(modeNames).map(([mode, subject]) => {
+      const buckets = reviewOutcomesByGroup(known, mode);
+      const counts = Object.entries(categories).map(([category,label]) => {
+        const groups = buckets[category];
+        const count = groups.reduce((sum, entry) => sum+entry.items.length,0);
+        const text = label+' '+count+' 題';
+        if (!count) return '<p class="meta">'+text+'</p>';
+        const openDirectly = category === 'pending' && groups.length === 1;
+        const groupRows = groups.map(({exam,kind,group,progress,items}) => {
+          const command = progress.index === group.ids.length ? '查看原題組結果' : progress.started ? '接續複習' : '開始複習';
+          const title = examLabel(exam)+' · '+paceNames[kind];
+          const trigger = 'trend-'+encodeURIComponent(exam.id)+'-'+mode+'-'+kind+'-'+category;
+          const button = '<button type="button" class="action light" id="'+trigger+'" data-mock="trend-blank" data-result="'+encodeURIComponent(exam.id)+
+            '" data-mode="'+mode+'" data-kind="'+kind+'" aria-label="'+(openDirectly ? text+' · ' : '')+command+'：'+group.title+'">'+(openDirectly ? text : command)+'</button>';
+          if (openDirectly) return button;
+          const explanations = category === 'pending' ? '' : items.map(({q,choice}) => {
+            const number = examQuestions(exam).indexOf(q)+1;
+            return '<div class="lesson"><strong>第 '+number+' 題 · '+q.skill+'</strong>'+answerExplanation(q,choice,number)+'</div>';
+          }).join('');
+          return '<div class="outcome-group"><strong>'+title+' · '+items.length+' 題</strong>'+explanations+button+'</div>';
+        }).join('');
+        if (openDirectly) return groupRows;
+        return disclosure('outcomes-'+mode+'-'+category)+'<summary>'+text+'</summary>'+groupRows+'</details>';
+      }).join('');
+      return '<section><h3>'+subject+'</h3>'+counts+'</section>';
+    }).join('');
+    return disclosure('blank-outcomes')+'<summary>留白題後續</summary>'+legacy+
+      (known.length ? '<div class="outcome-sections">'+sections+'</div>' : '')+'</details>';
+  }
+
   function latestBlankGroup() {
     const keys = blankReviews.savedKeys();
     if (!keys.size) return null;
@@ -576,6 +636,14 @@ const timedMock = (() => {
       '<th scope="col">未開啟</th></tr></thead><tbody>' + body + '</tbody></table></section>';
   }
 
+  function answerExplanation(q, choice, number) {
+    const chosen = choice == null ? '未作答' : q.choices[choice];
+    return (q.material ? '<p class="passage" lang="en">' + q.material.replaceAll('||', '\n') + '</p>' : '') +
+      (q.mode === 'L' ? '<audio class="audio" controls preload="none" aria-label="重聽第 ' + number + ' 題" src="audio/' + q.id + '.mp3"></audio>' : '') +
+      '<p lang="en">' + q.prompt + '</p><p>你的答案：' + chosen + '</p><p><strong>正解：' +
+      q.choices[q.right] + '</strong></p><p>' + q.why + '</p>';
+  }
+
   function resultView(exam, record) {
     const rows = labels(exam);
     const counts = pacingCounts(exam, rows);
@@ -585,12 +653,8 @@ const timedMock = (() => {
     const byMode = mode => rows.filter(row => row.q.mode === mode && row.correct).length;
     const details = rows.map(({q, choice, correct}, i) => {
       const status = choice === null ? '未作答' : correct ? '答對' : '答錯';
-      const chosen = choice === null ? '未作答' : q.choices[choice];
       return '<details><summary>第 ' + (i + 1) + ' 題 · ' + q.skill + ' · ' + status + '</summary>' +
-        (q.material ? '<p class="passage" lang="en">' + q.material.replaceAll('||', '\n') + '</p>' : '') +
-        (q.mode === 'L' ? '<audio class="audio" controls preload="none" aria-label="重聽第 ' + (i + 1) + ' 題" src="audio/' + q.id + '.mp3"></audio>' : '') +
-        '<p lang="en">' + q.prompt + '</p><p>你的答案：' + chosen + '</p><p><strong>正解：' +
-        q.choices[q.right] + '</strong></p><p>' + q.why + '</p></details>';
+        answerExplanation(q,choice,i+1)+'</details>';
     }).join('');
     const short = exam.kind === 'short';
     return heading(short ? '短版驗證結果' : '模測結果') + '<section class="panel"><h2 tabindex="-1" id="mock-result-title">' + title(exam) + '</h2><p class="meta">' +
@@ -642,20 +706,23 @@ const timedMock = (() => {
     if (!control) return;
     const name = control.dataset.mock;
     const fromHome = name === 'resume-blank';
-    if (fromHome || name.startsWith('redo-')) {
-      const [, mode, kind] = name.split('-');
-      const attempt = selectedResult;
+    const fromTrend = name === 'trend-blank';
+    if (fromHome || fromTrend || name.startsWith('redo-')) {
+      const [mode, kind] = fromTrend ? [control.dataset.mode,control.dataset.kind] : name.split('-').slice(1);
+      const attempt = fromTrend ? decodeURIComponent(control.dataset.result) : selectedResult;
       const group = fromHome ? latestBlankGroup() : blankGroup(read().results.find(result => result.id === attempt), mode, kind);
       if (!group?.ids.length || (fromHome && group.key !== control.dataset.group)) {render();return}
       const progress = await blankReviews.start(group.key, group.ids.length);
       if (dialog.open) return;
       if (fromHome) {
         if (screen !== 'home' || progress.index >= group.ids.length) {render();return}
+      } else if (fromTrend) {
+        if (screen !== 'mock' || read().active || selectedResult) return;
       } else {
         if (location.hash !== '#mock' || selectedResult !== attempt) return;
         history.replaceState({...history.state, blankReviewResult:attempt}, '');
       }
-      startBlankReview(group.ids, group.title, name, group.key, progress);
+      startBlankReview(group.ids, group.title, name, group.key, progress, fromTrend ? control.id : null);
       return;
     }
     if (name.startsWith('recheck-')) {
@@ -778,7 +845,7 @@ const timedMock = (() => {
         if (e.key === blankReview?.key) refreshBlankResult();
         return;
       }
-      if (screen === 'home' || (location.hash === '#mock' && selectedResult && !document.querySelector('#mock-paper'))) render();
+      if (screen === 'home' || (location.hash === '#mock' && !document.querySelector('#mock-paper'))) render();
       return;
     }
     if (e.key?.startsWith(recheckPrefix)) {

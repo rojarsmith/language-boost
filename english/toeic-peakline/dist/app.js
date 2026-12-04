@@ -250,16 +250,16 @@ function start(type,fullStage=false,blankSource){
   }
   showQuestion();
 }
-function startBlankReview(ids,title,trigger,key,progress){
+function startBlankReview(ids,title,trigger,key,progress,returnId){
   active='';
-  blankReview={ids,title,trigger,key,...progress};
+  blankReview={ids,title,trigger,key,returnId,...progress};
   showBlankReview();
   dialog.querySelector('#quiz-title').focus();
 }
 function showBlankReview(){
   const s=blankReview;
   if(s.index<s.ids.length){showQuestion();return}
-  const back=s.trigger==='resume-blank'?'回到今日訓練':'回到作答節奏回顧';
+  const back=s.trigger==='resume-blank'?'回到今日訓練':s.trigger==='trend-blank'?'回到留白題後續':'回到作答節奏回顧';
   const skill=blankReviewWeakness(s.ids,s.responses);
   let followup='';
   if(skill){
@@ -351,14 +351,16 @@ async function updateBlankReview(session,response){
   if(blankReview===session && dialog.open){
     Object.assign(session,progress);
     showBlankReview();
-  }else if(!dialog.open && (screen==='home'||main.querySelector('.pacing')))render();
+  }else if(!dialog.open && (screen==='home'||main.querySelector('.pacing, #blank-outcomes')))render();
 }
 dialog.addEventListener('close',()=>{
   const trigger=blankReview?.trigger;
+  const returnId=blankReview?.returnId;
   blankReview=null;
   dialog.querySelectorAll('audio').forEach(a=>a.pause());
   render();
-  if(trigger)(main.querySelector('[data-mock="'+trigger+'"]')||main).focus({preventScroll:true});
+  if(returnId)(document.getElementById(returnId)||main.querySelector('#blank-outcomes > summary')||main).focus({preventScroll:true});
+  else if(trigger)(main.querySelector('[data-mock="'+trigger+'"]')||main).focus({preventScroll:true});
 });
 document.addEventListener('submit',e=>{
   if(e.target.id!=='score-form')return;
