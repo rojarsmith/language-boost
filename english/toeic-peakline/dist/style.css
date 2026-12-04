@@ -22,6 +22,10 @@ dialog{width:min(600px,calc(100% - 28px));max-height:90vh;max-height:90dvh;borde
 .outcome-sections { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap:1rem; }
 .outcome-group { padding:.65rem 0; border-bottom:1px solid var(--line); }
 .outcome-group > button { display:block; margin-top:.5rem; }
+.blank-reasons { display:flex; flex-wrap:wrap; gap:.25rem .8rem; min-inline-size:0; margin:.75rem 0; padding:.4rem .75rem; border:1px solid var(--line); border-radius:9px; }
+.blank-reasons legend { padding:0 .25rem; font-weight:650; }
+.blank-reasons label { display:inline-flex; align-items:center; gap:.35rem; padding:.4rem 0; cursor:pointer; }
+.blank-reasons input { margin:0; accent-color:var(--green); }
 .mock-trend { width:100%; min-width:24rem; max-width:42rem; border-collapse:collapse; font-variant-numeric:tabular-nums; }
 .mock-trend th, .mock-trend td { padding:.45em .25em; text-align:center; border-bottom:1px solid var(--line); }
 .mock-trend th[scope=row], .mock-trend th[rowspan] { text-align:start; }

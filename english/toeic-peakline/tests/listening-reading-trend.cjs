@@ -52,6 +52,8 @@ test('blank follow-up counts original questions once and opens the matching grou
     };
     await checkCounts(listening,[1,1,2]);
     await checkCounts(reading,[1,1,1]);
+    await listening.getByText('未標記 4 題',{exact:true}).waitFor();
+    await reading.getByText('未標記 3 題',{exact:true}).waitFor();
     const before=await page.evaluate(()=>({...localStorage}));
     await listening.getByText('重做答對 1 題',{exact:true}).click();
     await listening.locator('#outcomes-L-right').getByText(paper[0].why,{exact:true}).waitFor();
@@ -61,13 +63,34 @@ test('blank follow-up counts original questions once and opens the matching grou
     await listening.locator('#outcomes-L-pending').getByRole('button',{name:'接續複習：O 卷 · 聽力 · 看過未答'}).click();
     const quiz=page.getByRole('dialog');
     await quiz.getByText(paper[0].why,{exact:true}).waitFor();
+    await quiz.getByRole('radio',{name:'沒聽清楚'}).check();
+    assert.equal(await quiz.getByRole('radio',{name:'沒讀懂題意'}).count(),0);
     await quiz.locator('[data-act="next"]').click();
     await quiz.locator('.quiz-tag').filter({hasText:'2 / 2'}).waitFor();
+    assert.equal(await quiz.getByRole('radio').count(),0);
     const wrong=(paper[1].right+1)%paper[1].choices.length;
     await quiz.locator('.choice').nth(wrong).click();
     await quiz.getByText(paper[1].why,{exact:true}).waitFor();
     await page.keyboard.press('Escape');
     await checkCounts(listening,[1,2,1]);
+    await listening.getByText('未標記 3 題',{exact:true}).waitFor();
+    await listening.getByText('沒聽清楚 1 題',{exact:true}).click();
+    const unclear=listening.locator('#outcomes-L-unclear');
+    await unclear.getByText(paper[0].why,{exact:true}).waitFor();
+    assert.equal(await unclear.locator('audio').getAttribute('src'),'audio/mo01.mp3');
+    await unclear.getByRole('radio',{name:'時間用完'}).click();
+    await listening.getByText('沒聽清楚 0 題',{exact:true}).waitFor();
+    await listening.getByText('時間用完 1 題',{exact:true}).waitFor();
+    assert(await listening.locator('#outcomes-L-time').getByRole('radio',{name:'時間用完'}).isChecked());
+    await listening.getByText('未標記 3 題',{exact:true}).waitFor();
+    const readingWrong=reading.locator('#outcomes-R-wrong');
+    await reading.getByText('重做答錯 1 題',{exact:true}).click();
+    await readingWrong.getByRole('radio',{name:'讀懂但選不出'}).click();
+    await reading.getByText('讀懂但選不出 1 題',{exact:true}).click();
+    await reading.locator('#outcomes-R-unsure').getByRole('radio',{name:'未標記'}).click();
+    await reading.getByText('未標記 3 題',{exact:true}).waitFor();
+    await reading.getByText('讀懂但選不出 0 題',{exact:true}).waitFor();
+    assert.equal(await page.evaluate(()=>localStorage.getItem('peakline-timed-mock-v1')),before['peakline-timed-mock-v1']);
     await listening.getByRole('button',{name:/尚未重做 1 題.*開始複習/}).click();
     assert.equal(await quiz.locator('audio').getAttribute('src'),'audio/mo05.mp3');
     await page.keyboard.press('Escape');
@@ -80,6 +103,10 @@ test('blank follow-up counts original questions once and opens the matching grou
     await quiz.getByRole('button',{name:'查看練習結果'}).click();
     await quiz.getByRole('button',{name:'回到留白題後續'}).click();
     await original.getByRole('button',{name:/查看原題組結果/}).click();
+    await quiz.getByText('回看解析與留白原因',{exact:true}).click();
+    const completed=quiz.locator('.lesson').filter({hasText:paper[1].why});
+    assert(await completed.getByRole('radio',{name:'未標記'}).isChecked());
+    await completed.getByRole('radio',{name:'聽懂但選不出'}).check();
     await quiz.getByRole('button',{name:'加練間接回應（3 題）'}).click();
     assert.deepEqual(await page.evaluate(()=>state.drafts['focus-reply'].blankSources),
       ['peakline-blank-review-v1:original:L:seenBlank']);
@@ -87,6 +114,11 @@ test('blank follow-up counts original questions once and opens the matching grou
     await summary.click();
     await checkCounts(listening,[1,2,1]);
     await checkCounts(reading,[1,1,1]);
+    await listening.getByText('時間用完 1 題',{exact:true}).click();
+    assert(await listening.locator('#outcomes-L-time').getByRole('radio',{name:'時間用完'}).isChecked());
+    await listening.getByText('聽懂但選不出 1 題',{exact:true}).click();
+    await listening.locator('#outcomes-L-unsure').getByText(paper[1].why,{exact:true}).waitFor();
+    await listening.getByText('未標記 2 題',{exact:true}).waitFor();
     await page.evaluate(()=>{
       const key='peakline-timed-mock-v1';
       const record=JSON.parse(localStorage.getItem(key));
@@ -97,6 +129,7 @@ test('blank follow-up counts original questions once and opens the matching grou
     await summary.click();
     await panel.getByText('B 卷 · 無複習紀錄',{exact:true}).waitFor();
     assert.equal(await panel.getByText(/尚未重做/).count(),0);
+    assert.equal(await panel.getByText(/未標記/).count(),0);
   } finally { await browser.close(); }
 });
 

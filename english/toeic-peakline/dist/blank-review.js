@@ -4,6 +4,15 @@ const blankReviews = (() => {
   const unsaved = new Map();
   const clockKey = prefix + 'clock';
   let lastActivity = 0;
+  const reasonLabels = {
+    L:{time:'時間用完', unclear:'沒聽清楚', unsure:'聽懂但選不出'},
+    R:{time:'時間用完', unclear:'沒讀懂題意', unsure:'讀懂但選不出'}
+  };
+
+  function reasonFor(progress, q) {
+    const reason = progress.reasons?.[q.id];
+    return Object.hasOwn(reasonLabels[q.mode], reason) ? reason : '';
+  }
 
   function key(attempt, mode, kind) {
     return prefix + encodeURIComponent(attempt) + ':' + mode + ':' + kind;
@@ -74,6 +83,17 @@ const blankReviews = (() => {
 
   function score(progress) { return progress.responses.filter(answer => answer.correct).length; }
 
+  function setReason(key, q, reason) {
+    return change(key, progress => {
+      if (reason && !Object.hasOwn(reasonLabels[q.mode], reason)) return false;
+      if (!progress.responses.some(r => r.id === q.id && Number.isInteger(r.choice) && q.choices[r.choice] != null)) return false;
+      if (reasonFor(progress, q) === reason) return false;
+      if (reason) (progress.reasons ||= {})[q.id] = reason;
+      else delete progress.reasons[q.id];
+      return true;
+    });
+  }
+
   function linkVerification(key, check) {
     return change(key, progress => {
       const links = progress.verificationLinks ||= [];
@@ -83,5 +103,5 @@ const blankReviews = (() => {
     });
   }
 
-  return {prefix, clockKey, key, read, savedKeys, start, update, score, linkVerification};
+  return {prefix, clockKey, key, read, savedKeys, start, update, score, linkVerification, reasonLabels, reasonFor, setReason};
 })();

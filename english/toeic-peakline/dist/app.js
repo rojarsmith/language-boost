@@ -256,6 +256,17 @@ function startBlankReview(ids,title,trigger,key,progress,returnId){
   showBlankReview();
   dialog.querySelector('#quiz-title').focus();
 }
+function blankReasonFields(key,progress,q,context){
+  const name=context+'-'+key+'-'+q.id;
+  const selected=blankReviews.reasonFor(progress,q);
+  const options={'':'未標記',...blankReviews.reasonLabels[q.mode]};
+  const choices=Object.entries(options).map(([value,label])=>{
+    const id=name+'-'+(value||'unmarked');
+    return '<label for="'+id+'"><input type="radio" id="'+id+'" name="'+name+'" value="'+value+'"'+
+      (selected===value?' checked':'')+'> '+label+'</label>';
+  }).join('');
+  return '<fieldset class="blank-reasons" data-review-key="'+key+'" data-question="'+q.id+'"><legend>留白原因（選填）</legend>'+choices+'</fieldset>';
+}
 function showBlankReview(){
   const s=blankReview;
   if(s.index<s.ids.length){showQuestion();return}
@@ -267,7 +278,13 @@ function showBlankReview(){
     followup='<p>'+name+' · 重做答錯 '+skill.wrong+' 題</p>'+
       timedMock.blankFollowup(s.key,skill.type);
   }
-  modal(quizHeading('留白題複習完成',s.title)+'<p>本次答對 '+blankReviews.score(s)+' / '+s.ids.length+' 題</p>'+followup+'<div class="result-buttons">'+btn(back,'close',followup?'action light':'action')+'</div>');
+  const review=s.ids.map((id,index)=>{
+    const q=byId.get(id), answer=s.responses.find(r=>r.id===id);
+    if(!answer)return '';
+    return '<div class="lesson">'+timedMock.answerExplanation(q,answer.choice,index+1)+blankReasonFields(s.key,s,q,'completed')+'</div>';
+  }).join('');
+  modal(quizHeading('留白題複習完成',s.title)+'<p>本次答對 '+blankReviews.score(s)+' / '+s.ids.length+' 題</p>'+followup+
+    '<details><summary>回看解析與留白原因</summary>'+review+'</details><div class="result-buttons">'+btn(back,'close',followup?'action light':'action')+'</div>');
 }
 function refreshBlankResult(){
   if(dialog.open && blankReview && blankReview.index===blankReview.ids.length)showBlankReview();
@@ -280,7 +297,8 @@ function showQuestion(){
   const tag=(blankReview?'不限時 · ':'')+(s.index+1)+' / '+s.ids.length+' 題 · '+(listen?'聽力':'閱讀')+' Part '+q.part;
   modal(quizHeading(blankReview?.title||trainingNames[active],tag)+'<progress class="progress" aria-label="本組進度" value="'+s.index+'" max="'+s.ids.length+'"></progress>'+context+
   '<h3 class="quiz-prompt">'+q.prompt+'</h3><div class="answer-grid">'+q.choices.map((c,i)=>'<button class="choice '+(r?(i===q.right?'correct':i===r.choice?'wrong':''):'')+'" data-act="answer-'+i+'" '+(r?'disabled':'')+'><span class="letter">'+String.fromCharCode(65+i)+'</span><span lang="en">'+(audioOnly?'':c)+'</span></button>').join('')+'</div>'+
-  (r?'<div class="feedback"><b>'+(r.correct?'答對了':'正解是 '+String.fromCharCode(65+q.right))+' · '+q.skill+'</b><p>'+q.why+'</p>'+(listen?'<details><summary>查看聽力原文</summary><p class="passage" lang="en">'+passage+'</p></details>':'')+btn(s.index===s.ids.length-1?'查看練習結果':'下一題','next')+'</div>':''));
+  (r?'<div class="feedback"><b>'+(r.correct?'答對了':'正解是 '+String.fromCharCode(65+q.right))+' · '+q.skill+'</b><p>'+q.why+'</p>'+(listen?'<details><summary>查看聽力原文</summary><p class="passage" lang="en">'+passage+'</p></details>':'')+
+    (blankReview?blankReasonFields(s.key,s,q,'retry'):'')+btn(s.index===s.ids.length-1?'查看練習結果':'下一題','next')+'</div>':''));
   if(r)dialog.querySelector('.feedback .action').focus({preventScroll:true});
 }
 function record(s){
@@ -311,6 +329,29 @@ function record(s){
   const advice=type==='diagnosis'?'建議從「'+stageInfo[state.stage].title+'」開始。你可以在學習路線中調整起點。':next==='advance'?'本階段八題皆已答對，可以選擇下一階段。':next==='route'?'本階段已完成，接著用未見過的完整模考檢查時間分配。':'下一組建議練習「'+label+'」。';
   modal(quizHeading('練習結果',trainingNames[type])+'<div class="result-number">'+num+' <small>/ '+s.ids.length+' 題答對</small></div><p class="meta">'+summary+'</p><div class="lesson">'+advice+(num<s.ids.length?' 答錯的題目已排入明天的錯題複習。':'')+'</div><div class="result-buttons">'+btn(label?'開始'+label:'查看學習路線',label?'start-'+next:'route')+btn('回到總覽','home','action light')+'</div>');
 }
+document.addEventListener('change',async e=>{
+  const input=e.target, fields=input.closest('.blank-reasons');
+  if(!fields || input.type!=='radio')return;
+  const key=fields.dataset.reviewKey, q=byId.get(fields.dataset.question);
+  const progress=await blankReviews.setReason(key,q,input.value);
+  if(blankReview?.key===key)blankReview.reasons=progress.reasons;
+  if(!dialog.open && main.querySelector('#blank-outcomes')){
+    const restoreFocus=document.activeElement===input;
+    render();
+    if(restoreFocus){
+      const reason=blankReviews.reasonFor(progress,q)||'unmarked';
+      const sameInput=document.getElementById(input.id);
+      if(sameInput)sameInput.focus({preventScroll:true});
+      else {
+        const moved=document.getElementById('outcomes-'+q.mode+'-'+reason);
+        if(moved){
+          moved.open=true;
+          document.getElementById(reason+'-'+key+'-'+q.id+'-'+reason)?.focus();
+        }
+      }
+    }
+  }
+});
 document.addEventListener('click',async e=>{
   const button=e.target.closest('[data-act]');if(!button)return;
   const a=button.dataset.act;
