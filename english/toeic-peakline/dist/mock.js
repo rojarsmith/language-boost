@@ -289,6 +289,29 @@ const timedMock = (() => {
     return offer + (outcomes ? '<div><h3>最近技巧驗證結果</h3><ul>' + outcomes + '</ul></div>' : '');
   }
 
+  function listeningReadingTrend(results) {
+    const recent = firstAttemptsThrough(results, results[0]).filter(exam => exam.kind !== 'short').slice(-3).reverse();
+    const title = '<h2 id="trend-title">最近 3 份新卷的聽讀趨勢</h2>';
+    if (!recent.length) return '<section class="panel resource">' + title + '<p class="meta">完成第一份限時模測後，即可查看聽力與閱讀的題數。</p></section>';
+    const rows = recent.map(exam => {
+      const counts = {L:{right:0,wrong:0,blank:0}, R:{right:0,wrong:0,blank:0}};
+      for (const {q, choice, correct} of labels(exam)) {
+        const section = counts[q.mode];
+        if (choice == null) section.blank++;
+        else if (correct) section.right++;
+        else section.wrong++;
+      }
+      const cells = [counts.L, counts.R].map(s => '<td>'+s.right+'</td><td>'+s.wrong+'</td><td>'+s.blank+'</td>').join('');
+      return '<tr><th scope="row"><button class="action light" data-mock="result" data-result="'+exam.id+'">回看 '+examLabel(exam)+'</button></th>'+cells+'</tr>';
+    }).join('');
+    const metrics = '<th scope="col">答對</th><th scope="col">答錯</th><th scope="col">留白</th>';
+    return '<section class="panel resource">'+title+'<p class="meta">依首次交卷時間由近到遠排列，每科各 6 題。</p>'+
+      '<div class="trend-scroll" role="region" aria-labelledby="trend-title" tabindex="0"><table class="mock-trend" aria-labelledby="trend-title">'+
+      '<colgroup span="1"></colgroup><colgroup span="3"></colgroup><colgroup span="3"></colgroup>'+
+      '<thead><tr><th scope="col" rowspan="2">試卷</th><th scope="colgroup" colspan="3">聽力</th><th scope="colgroup" colspan="3">閱讀</th></tr>'+
+      '<tr>'+metrics+metrics+'</tr></thead><tbody>'+rows+'</tbody></table></div></section>';
+  }
+
   function landing(record) {
     const lastIndex = forms.indexOf(record.results.find(r => r.kind !== 'short')?.form);
     const next = forms[(lastIndex + 1) % forms.length];
@@ -303,7 +326,7 @@ const timedMock = (() => {
       '<section class="panel"><h2>8 分鐘聽讀短模測</h2><p class="sub">每卷 12 題，先聽力 6 題，再閱讀 6 題。兩部分共用 8 分鐘。可回頭改答或重播錄音；交卷後才顯示答案與解析。切換頁面或關閉瀏覽器時，時間繼續計算。</p>' +
       goalNotice(record.pacingGoal) + (offer || '<p>建議從 ' + next + ' 卷開始。各卷題目獨立，未作答算錯。</p>') + '<div class="result-buttons">' +
       forms.map(form => action('開始 ' + form + ' 卷', 'start-' + form, !!offer || form !== next)).join('') +
-      '</div></section><section class="panel resource"><h2>模測紀錄</h2>' +
+      '</div></section>' + listeningReadingTrend(record.results) + '<section class="panel resource"><h2>模測紀錄</h2>' +
       (history ? '<ul class="score-list">' + history + '</ul>' : '<p class="meta">交卷後，可在這裡查看兩科答對題數與逐題檢討。</p>') + '</section>';
   }
 
@@ -681,9 +704,9 @@ const timedMock = (() => {
       await navigated;
     }
     if (resume) {render();main.querySelector('#mock-question-title')?.focus();return}
-    if (name === 'list' || name.startsWith('result-')) {
+    if (name === 'list' || name === 'result' || name.startsWith('result-')) {
       if (history.state?.blankReviewResult) history.replaceState({...history.state, blankReviewResult:null}, '');
-      selectedResult = name === 'list' ? null : name.slice(7);
+      selectedResult = name === 'list' ? null : control.dataset.result || name.slice(7);
       render();
       main.focus();
       return;
