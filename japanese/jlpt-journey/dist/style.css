@@ -1071,6 +1071,21 @@ progress {
 .week-actions li {
   margin-bottom: 0.7rem;
 }
+.mixed-scores {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .5rem;
+  margin: .5rem 0;
+}
+.mixed-scores dt, .mixed-scores small {
+  font-size: .875rem;
+}
+.mixed-scores dd {
+  margin: .25rem 0;
+}
+.mixed-scores small {
+  display: block;
+}
 @media (max-width: 720px) {
   .week-pair {
     grid-template-columns: 1fr;

@@ -9,6 +9,7 @@ const files = [
   ...[5, 4, 3, 2, 1].map((n) => "extra-n" + n + ".js"),
   "focus-bank.js",
   "mixed-bank.js",
+  "mixed-bank-b.js",
   "mixed.js",
   "focus.js",
   "planner.js",
@@ -42,7 +43,8 @@ const fresh = () => ({
 const { focusBank, focusProgress, nextFocusTask } = vm.runInContext(
   "({focusBank, focusProgress, nextFocusTask})", context,
 );
-const { mixedQuiz, gradeMixed } = vm.runInContext("({mixedQuiz, gradeMixed})", context);
+const { mixedQuiz, mixedQuizB, gradeMixed, mixedResult, bUnlockTime } =
+  vm.runInContext("({mixedQuiz, mixedQuizB, gradeMixed, mixedResult, bUnlockTime})", context);
 test("the six mixed quiz questions and their transfer items are exclusive to this paper", () => {
   const otherQuestions = [
     ...course.flatMap((level) => [...level.diagnostic, ...level.lessons.flatMap((u) => u.questions)]),
@@ -62,6 +64,61 @@ test("the six mixed quiz questions and their transfer items are exclusive to thi
       assert.ok(new Set(q.options).size === 4 && q.options[q.answer] && q.why);
     }
   }
+  assert.equal(mixedQuizB.length, 6);
+  assert.deepEqual(new Set(mixedQuizB.map((t) => t.key)), new Set(mixedQuiz.map((t) => t.key)));
+  for (const { question, check } of mixedQuizB) {
+    for (const q of [question, check]) {
+      assert.ok(!prompts.has(q.prompt.trim()), q.prompt);
+      prompts.add(q.prompt.trim());
+      assert.ok(new Set(q.options).size === 4 && q.options[q.answer] && q.why);
+    }
+  }
+});
+test("paper B unlocks exactly 168 hours after a legacy A submission and credits each form once", () => {
+  const s = { ...fresh(), days: [], answers: 0 };
+  const time = Date.parse("2026-12-04T20:15:00+08:00");
+  const answers = mixedQuizB.map((t) => t.question.answer);
+  const opens = time + 7 * 86400000;
+  assert.equal(gradeMixed(s, answers, "2026-12-11", opens, "B"), null);
+  gradeMixed(s, mixedQuiz.map((t) => t.question.answer), "2026-12-04", time);
+  const stored = JSON.parse(JSON.stringify(s));
+  assert.equal(bUnlockTime(stored), opens);
+  assert.equal(gradeMixed(stored, answers, "2026-12-11", opens - 1, "B"), null);
+  assert.equal(gradeMixed(stored, answers.slice(1), "2026-12-11", opens, "B"), null);
+  const b = gradeMixed(stored, answers, "2026-12-11", opens, "B");
+  assert.ok(b.entries.every((e) => e.correct && e.id.endsWith("-b")));
+  assert.deepEqual(gradeMixed(stored, answers.map(() => 0), "2026-12-12", opens + 86400000, "B"), b);
+  assert.equal(stored.answers, 12);
+  assert.equal(mixedResult(stored).date, "2026-12-04");
+  const w = summary(course, stored.activity, [], "2026-12-11");
+  assert.equal(w.minutes, 5);
+  assert.equal(w.papers.length, 0);
+  assert.equal(stored.level, 0);
+});
+test("a double miss wins the next Monday's limited slot and has a fresh reserved scenario", () => {
+  const s = { ...fresh(), days: [], answers: 0, minutes: 5, focusSeen: {} };
+  const time = Date.parse("2026-12-04T11:00:00+08:00");
+  const responses = (paper, misses) => paper.map(({ key, question: q }) =>
+    misses.includes(key) ? (q.answer + 1) % 4 : q.answer);
+  gradeMixed(s, responses(mixedQuiz, ["process", "opportunity"]), "2026-12-04", time);
+  const prefix = "2-fmixedprocess-";
+  for (let i = 0; i < 3; i++) s.focusSeen[prefix + i] = "2026-12-07";
+  s.activity["2026-12-07"] = [{ id: prefix + "2", kind: "focusCheck", correct: true, minutes: 2 }];
+  gradeMixed(s, responses(mixedQuizB, ["process", "arrangement"]), "2026-12-11", time + 7 * 86400000, "B");
+  // This older N5 error and the B-only error also compete for the one available slot.
+  s.activity["2026-12-08"] = [{ id: focusBank[0].sources[0], correct: false, minutes: 2 }];
+  const before = focusProgress(s, [], "2026-12-10").find((r) => r.topic.key === "mixedprocess");
+  assert.equal(before.bMissed, undefined);
+  assert.ok(!plan(course, s, "2026-12-13").tasks.some((t) => t.id.startsWith(prefix)));
+  const monday = plan(course, s, "2026-12-14").tasks;
+  assert.equal(monday[0].id, prefix + "r");
+  assert.ok(monday.reduce((n,t) => n + t.minutes, 0) <= 5);
+  const rows = focusProgress(s, [], "2026-12-14");
+  assert.equal(rows.find((r) => r.topic.key === "mixedarrangement").priority, false);
+  assert.equal(rows.find((r) => r.topic.key === "mixedopportunity").due, null);
+  s.activity["2026-12-14"] = [{ ...monday[0], correct: true }];
+  assert.equal(focusProgress(s, [], "2026-12-14").find((r) => r.topic.key === "mixedprocess").priority, false);
+  assert.ok(!plan(course, s, "2026-12-15").tasks.some((t) => t.id === prefix + "r"));
 });
 test("grading is all-or-nothing and only a missed usage gets a new question three days later", () => {
   const answers = mixedQuiz.map((t) => t.question.answer);

@@ -12,6 +12,12 @@ for (const topic of [...focusBank, ...mixedTopics]) {
   for (const id of [...topic.sources, prefix + "s"]) focusSources.set(id, topic);
   for (const id of topic.mockSources) focusMockSources.set(id, topic);
 }
+for (const { key, question, check } of mixedQuizB) {
+  const prefix = "2-fmixed" + key + "-";
+  const { topic } = focusQuestions.get(prefix + "s");
+  focusQuestions.set(prefix + "b", { topic, question });
+  focusQuestions.set(prefix + "r", { topic, question: check });
+}
 
 // Rebuild from dated evidence so past reports and pre-upgrade mistakes use
 // the same rules as today's plan. Unanswered mock items provide no evidence.
@@ -22,7 +28,7 @@ function focusProgress(state, history, end) {
     for (const item of log) {
       if (typeof item.correct !== "boolean") continue;
       const topic = focusQuestions.get(item.id)?.topic || focusSources.get(item.id);
-      if (topic && (!item.correct || ["focusCheck", "focusPractice", "mixedQuiz"].includes(item.kind)))
+      if (topic && (!item.correct || ["focusCheck", "focusPractice", "mixedQuiz", "mixedQuizB"].includes(item.kind)))
         events.push({ ...item, date, topic });
     }
   }
@@ -44,8 +50,16 @@ function focusProgress(state, history, end) {
     row.events.push(e);
     if (e.kind === "focusCheck") {
       row.used.add(e.id);
+      row.priority = false;
       row.streak = e.correct ? row.streak + 1 : 0;
       row.due = row.streak >= 2 ? null : shiftStudyDate(e.date, e.correct ? 7 : 3);
+    } else if (e.kind === "mixedQuizB") {
+      row.bMissed = !e.correct;
+      row.priority = row.bMissed && row.events.some((a) => a.kind === "mixedQuiz" && !a.correct);
+      row.streak = 0;
+      row.due = e.correct ? null : row.priority
+        ? shiftStudyDate(weekMonday(e.date), 7)
+        : shiftStudyDate(e.date, 3);
     } else if (e.correct) {
       row.due = null;
     } else {
@@ -57,6 +71,7 @@ function focusProgress(state, history, end) {
     progress.set(e.topic.key, row);
   }
   return [...progress.values()].sort((a, b) =>
+    Number(!!b.priority) - Number(!!a.priority) ||
     (a.due || "9999").localeCompare(b.due || "9999") ||
     a.topic.key.localeCompare(b.topic.key),
   );
@@ -64,9 +79,11 @@ function focusProgress(state, history, end) {
 
 function nextFocusTask(row, exposures, asOf, reservedId) {
   const prefix = row.topic.level + "-f" + row.topic.key + "-";
+  const fresh = (id) => !row.used.has(id) && (!exposures?.[id] || exposures[id] > asOf || id === reservedId);
+  if (row.bMissed && fresh(prefix + "r")) return { id: prefix + "r", kind: "focusCheck" };
   for (let i = 0; i < row.topic.checks.length; i++) {
     const id = prefix + i;
-    if (!row.used.has(id) && (!exposures?.[id] || exposures[id] > asOf || id === reservedId))
+    if (fresh(id))
       return { id, kind: "focusCheck" };
   }
   return row.topic.mixed ? null : { id: prefix + "s", kind: "focusPractice" };

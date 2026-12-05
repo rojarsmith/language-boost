@@ -1,7 +1,7 @@
 "use strict";
 let selectedWeek = null;
 function focusAction(row, end, earliest) {
-  if (!row.due && row.events.at(-1).kind === "mixedQuiz") return "本卷答對，無需加練。";
+  if (!row.due && ["mixedQuiz", "mixedQuizB"].includes(row.events.at(-1).kind)) return "本卷答對，無需加練。";
   if (!row.due) return row.streak >= 2
     ? "已連續答對兩道不同新題，暫停這個考點的加練。"
     : "已完成原考點重練，本輪結束。";
@@ -10,7 +10,7 @@ function focusAction(row, end, earliest) {
   const date = earliest && earliest > row.due ? earliest : row.due;
   const action = next.kind === "focusCheck"
     ? "安排同考點新題" : "新題已用完，安排原考點重練";
-  return date + " 起，" + action + "（依每日時間順延）。";
+  return date + " 起，" + (row.priority ? "兩卷皆錯，優先" : "") + action + "（依每日時間順延）。";
 }
 function focusFollowup(topic) {
   const row = focusProgress(state, mockBook.history, day()).find((r) => r.topic === topic);
@@ -24,16 +24,24 @@ function weeklyFocus(start, end, next) {
   const mixedItems = [];
   for (const row of rows) {
     const events = row.events.filter((e) => e.date >= start);
-    if (!events.length && !row.due) continue;
+    if (!events.length && !row.due && !row.topic.mixed) continue;
     const checks = events.filter((e) => e.kind === "focusCheck");
     const hits = checks.filter((e) => e.correct).length;
     if (row.topic.mixed) {
-      const grade = row.events.find((e) => e.kind === "mixedQuiz");
-      const score = grade ? (grade.correct ? "1 / 1" : "0 / 1") : "—";
-      mixedItems.push("<li><b>" + mockEscape(row.topic.title) + "</b><div>" +
-        (grade?.date < start ? "先前小測 " : "本週小測 ") + score +
-        (checks.length ? "；本週補強新題 " + hits + " / " + checks.length : "") +
-        "。<br>" + focusAction(row, end, next) + "</div></li>");
+      const a = row.events.find((e) => e.kind === "mixedQuiz");
+      const bIndex = row.events.findIndex((e) => e.kind === "mixedQuizB");
+      const b = row.events[bIndex];
+      const between = (b ? row.events.slice(0, bIndex) : row.events).filter((e) => e.kind === "focusCheck");
+      const later = b ? row.events.slice(bIndex + 1).filter((e) => e.kind === "focusCheck" && e.date >= start) : [];
+      const grade = (e) => e ? (e.correct ? "1 / 1" : "0 / 1") + "<small>" + e.date + "</small>" : "尚未交卷";
+      const practice = (list) => scoreFraction(list.filter((e) => e.correct).length, list.length);
+      const followup = between.length ? practice(between) + "<small>最近 " + between.at(-1).date + "</small>"
+        : a?.correct ? "無需加練" : "尚無作答";
+      mixedItems.push("<li><b>" + mockEscape(row.topic.title) + '</b><dl class="mixed-scores">' +
+        "<div><dt>A 卷</dt><dd>" + grade(a) + "</dd></div><div><dt>三天後補強</dt><dd>" + followup +
+        "</dd></div><div><dt>B 卷</dt><dd>" + grade(b) + "</dd></div></dl>" +
+        (later.length ? "<div>B 卷後本週補強 " + practice(later) + "</div>" : "") +
+        "<div>" + focusAction(row, end, next) + "</div></li>");
       continue;
     }
     const evidence = checks.length
@@ -47,7 +55,7 @@ function weeklyFocus(start, end, next) {
       focusAction(row, end, next) + "</div></li>");
   }
   const mixed = mixedItems.length
-    ? '<section class="paper block"><h2>N3 混合小測成績與下週安排</h2><ul class="week-actions">' +
+    ? '<section class="paper block"><h2>N3 混合小測成績與下週安排</h2><p>截至本週末的紀錄。三天後補強顯示 A 卷交卷後、B 卷交卷前的新題答對數／作答數。</p><ul class="week-actions">' +
       mixedItems.join("") + "</ul></section>" : "";
   if (mixed && !items.length) return mixed;
   return mixed + '<section class="paper block"><h2>考點進步與下週安排</h2>' +

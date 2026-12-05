@@ -528,7 +528,7 @@ function route() {
       ? button("select-" + i, "設為目前學習級別", "plain")
       : '<span class="caption">目前學習級別</span>') +
     button("exam-" + i, "本級限時模測", "plain") +
-    (i === 2 ? button("mixed", mixedResult(state) ? "查看混合小測結果" : "混合辨析小測 · 6 題／約 5 分鐘", "plain") : "") +
+    (i === 2 ? mixedControls() : "") +
     "</div>" +
     lessonRows(i) +
     "</section>" + focusLibrary(i) +
@@ -960,7 +960,7 @@ document.addEventListener("click", (e) => {
   const [a, v, k] = b.dataset.act.split("-");
   switch (a) {
     case "mixed":
-      showMixed();
+      showMixed(v === "b" ? "B" : "A");
       break;
     case "focus": {
       const topic = focusBank.find((t) => t.key === v);
