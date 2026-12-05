@@ -485,7 +485,7 @@ const timedMock = (() => {
         for (const id of group.ids) {
           const q = byId.get(id);
           const answer = progress.responses.find(r => r.id === id && Number.isInteger(r.choice) && q.choices[r.choice] != null);
-          const item = {q, choice:answer?.choice};
+          const item = {q, choice:answer?.choice, number:examQuestions(exam).indexOf(q)+1};
           const outcome = answer ? (answer.correct ? 'right' : 'wrong') : 'pending';
           items[outcome].push(item);
           items[(answer && blankReviews.reasonFor(progress,q)) || 'unmarked'].push(item);
@@ -539,8 +539,7 @@ const timedMock = (() => {
           const button = '<button type="button" class="action light" id="'+trigger+'" data-mock="trend-blank" data-result="'+encodeURIComponent(exam.id)+
             '" data-mode="'+mode+'" data-kind="'+kind+'" aria-label="'+(openDirectly ? text+' · ' : '')+command+'：'+group.title+'">'+(openDirectly ? text : command)+'</button>';
           if (openDirectly) return button;
-          const explanations = category === 'pending' ? '' : items.map(({q,choice}) => {
-            const number = examQuestions(exam).indexOf(q)+1;
+          const explanations = category === 'pending' ? '' : items.map(({q,choice,number}) => {
             const body = choice == null ? '<p>尚未重做</p>' :
               answerExplanation(q,choice,number)+blankReasonFields(group.key,progress,q,category);
             return '<div class="lesson"><strong>第 '+number+' 題 · '+q.skill+'</strong>'+body+'</div>';
@@ -551,7 +550,8 @@ const timedMock = (() => {
         return disclosure('outcomes-'+mode+'-'+category)+'<summary>'+text+'</summary>'+groupRows+'</details>';
       }
       return '<section><h3>'+subject+'</h3>'+Object.entries(retryOutcomes).map(renderCount).join('')+
-        '<h4>留白原因</h4>'+Object.entries(reasons).map(renderCount).join('')+offer+'</section>';
+        '<h4>留白原因</h4>'+Object.entries(reasons).map(renderCount).join('')+
+        (mode === 'L' ? listeningReview.panel(buckets.unclear) : '')+offer+'</section>';
     }).join('');
     const adopted = record.pacingGoal ? '<div class="lesson" id="adopted-pacing-goal" tabindex="-1">'+
       goalNotice(record.pacingGoal,'已採用下一卷的節奏目標')+'</div>' : '';
@@ -746,6 +746,13 @@ const timedMock = (() => {
     const control = e.target.closest('[data-mock]');
     if (!control) return;
     const name = control.dataset.mock;
+    if (name.startsWith('listen-')) {
+      const record = read();
+      const groups = location.hash === '#mock' && !record.active && !selectedResult ?
+        reviewOutcomesByGroup(recentFirstPapers(record.results),'L').unclear : [];
+      listeningReview.handle(name,groups);
+      return;
+    }
     const fromHome = name === 'resume-blank';
     const fromTrend = name === 'trend-blank';
     if (fromHome || fromTrend || name.startsWith('redo-')) {
@@ -889,6 +896,10 @@ const timedMock = (() => {
     else if (location.hash === '#mock') render();
   }
   function syncStorage(e) {
+    if (e.key?.startsWith(listeningReview.prefix)) {
+      if (!dialog.open && main.querySelector('#blank-outcomes')) render();
+      return;
+    }
     if (e.key === blankReviews.clockKey) return;
     if (e.key?.startsWith(blankReviews.prefix)) {
       // Closing the quiz redraws its originating page with the saved progress.
