@@ -396,11 +396,14 @@ async function updateBlankReview(session,response){
 }
 dialog.addEventListener('close',()=>{
   const trigger=blankReview?.trigger;
-  const returnId=blankReview?.returnId || (dialog.querySelector('[data-listening-key]') ? 'listen-start' : null);
+  const returnId=blankReview?.returnId || dialog.querySelector('[data-review-return]')?.dataset.reviewReturn;
   blankReview=null;
   dialog.querySelectorAll('audio').forEach(a=>a.pause());
   render();
-  if(returnId)(document.getElementById(returnId)||(returnId==='listen-start' && document.getElementById('listening-review-title'))||main.querySelector('#blank-outcomes > summary')||main).focus({preventScroll:true});
+  if(returnId){
+    const reviewTitles={'listen-start':'listening-review-title','read-start':'reading-review-title'};
+    (document.getElementById(returnId)||document.getElementById(reviewTitles[returnId])||main.querySelector('#blank-outcomes > summary')||main).focus({preventScroll:true});
+  }
   else if(trigger)(main.querySelector('[data-mock="'+trigger+'"]')||main).focus({preventScroll:true});
 });
 document.addEventListener('submit',e=>{

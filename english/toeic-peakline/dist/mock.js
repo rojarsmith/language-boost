@@ -551,7 +551,7 @@ const timedMock = (() => {
       }
       return '<section><h3>'+subject+'</h3>'+Object.entries(retryOutcomes).map(renderCount).join('')+
         '<h4>留白原因</h4>'+Object.entries(reasons).map(renderCount).join('')+
-        (mode === 'L' ? listeningReview.panel(buckets.unclear) : '')+offer+'</section>';
+        (mode === 'L' ? listeningReview.panel(buckets.unclear) : readingReview.panel(buckets.unclear))+offer+'</section>';
     }).join('');
     const adopted = record.pacingGoal ? '<div class="lesson" id="adopted-pacing-goal" tabindex="-1">'+
       goalNotice(record.pacingGoal,'已採用下一卷的節奏目標')+'</div>' : '';
@@ -746,11 +746,14 @@ const timedMock = (() => {
     const control = e.target.closest('[data-mock]');
     if (!control) return;
     const name = control.dataset.mock;
-    if (name.startsWith('listen-')) {
-      const record = read();
-      const groups = location.hash === '#mock' && !record.active && !selectedResult ?
-        reviewOutcomesByGroup(recentFirstPapers(record.results),'L').unclear : [];
-      listeningReview.handle(name,groups);
+    if (name.startsWith('listen-') || name.startsWith('read-')) {
+      function unclearGroups(mode) {
+        const record = read();
+        return location.hash === '#mock' && !record.active && !selectedResult ?
+          reviewOutcomesByGroup(recentFirstPapers(record.results),mode).unclear : [];
+      }
+      if (name.startsWith('read-')) await readingReview.handle(control,() => unclearGroups('R'));
+      else listeningReview.handle(name,unclearGroups('L'));
       return;
     }
     const fromHome = name === 'resume-blank';
@@ -896,7 +899,7 @@ const timedMock = (() => {
     else if (location.hash === '#mock') render();
   }
   function syncStorage(e) {
-    if (e.key?.startsWith(listeningReview.prefix)) {
+    if (e.key?.startsWith(listeningReview.prefix) || e.key?.startsWith(readingReview.prefix)) {
       if (!dialog.open && main.querySelector('#blank-outcomes')) render();
       return;
     }
