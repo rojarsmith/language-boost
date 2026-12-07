@@ -401,7 +401,7 @@ dialog.addEventListener('close',()=>{
   dialog.querySelectorAll('audio').forEach(a=>a.pause());
   render();
   if(returnId){
-    const reviewTitles={'listen-start':'listening-review-title','read-start':'reading-review-title'};
+    const reviewTitles={'listen-start':'listening-review-title','read-start':'read-title','compare-start':'compare-title'};
     (document.getElementById(returnId)||document.getElementById(reviewTitles[returnId])||main.querySelector('#blank-outcomes > summary')||main).focus({preventScroll:true});
   }
   else if(trigger)(main.querySelector('[data-mock="'+trigger+'"]')||main).focus({preventScroll:true});
