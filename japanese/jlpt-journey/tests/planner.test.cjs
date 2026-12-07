@@ -95,6 +95,38 @@ test("paper B unlocks exactly 168 hours after a legacy A submission and credits 
   assert.equal(w.papers.length, 0);
   assert.equal(stored.level, 0);
 });
+test("today reserves five minutes for pending B across weeks and replaces the reservation with one grade", () => {
+  const s = { ...fresh(), days: [], answers: 0, minutes: 9 };
+  const start = Date.parse("2026-12-04T14:30:00+08:00");
+  const unlock = start + 7 * 86400000;
+  const schedule = (date, now) => plan(course, s, date, [], undefined, now);
+  const hasPaper = (p) => p.tasks.some((t) => t.kind === "mixedPaperB");
+  assert.equal(hasPaper(schedule("2026-12-04", start)), false);
+  gradeMixed(s, mixedQuiz.map((t) => t.question.answer), "2026-12-04", start);
+  const locked = schedule("2026-12-11", unlock - 1);
+  assert.equal(locked.lockedBUntil, unlock);
+  assert.equal(hasPaper(locked), false);
+  s.activity["2026-12-11"] = [{ id: "0-0-0", kind: "new", minutes: 5, correct: true }];
+  const short = schedule("2026-12-11", unlock);
+  assert.ok(short.deferB && !hasPaper(short));
+  s.minutes = 10;
+  assert.deepEqual(Array.from(schedule("2026-12-11", unlock).tasks, t => t.id), ["mixed-b"]);
+  const later = "2026-12-21", now = Date.parse(later + "T09:00:00+08:00");
+  const p = schedule(later, now);
+  assert.equal(p.tasks[0].id, "mixed-b");
+  assert.equal(p.spent, 0);
+  assert.ok(p.tasks.reduce((n, t) => n + t.minutes, 0) <= s.minutes);
+  assert.equal(s.activity[later], undefined);
+  const choices = mixedQuizB.map((t) => t.question.answer);
+  gradeMixed(s, choices, later, now, "B");
+  gradeMixed(s, choices, later, now + 1, "B");
+  const done = schedule(later, now + 1);
+  assert.equal(done.spent, 5);
+  assert.equal(done.log.length, 6);
+  assert.ok(!hasPaper(done) && !done.deferB && done.lockedBUntil === null);
+  assert.ok(done.tasks.length && done.tasks.every((t) => t.kind === "new"));
+  assert.equal(summary(course, s.activity, [], later).minutes, 5);
+});
 test("a double miss wins the next Monday's limited slot and has a fresh reserved scenario", () => {
   const s = { ...fresh(), days: [], answers: 0, minutes: 5, focusSeen: {} };
   const time = Date.parse("2026-12-04T11:00:00+08:00");

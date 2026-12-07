@@ -302,7 +302,7 @@ function hero(plan) {
     i === 4
       ? "讀懂言外之意，<br>挑戰 N1。"
       : "從 " + curriculum[i].level + " 出發，<br>向 N1 前進。";
-  const todo = plan.tasks.length;
+  const todo = plan.tasks.reduce((n, t) => n + (t.kind === "mixedPaperB" ? mixedQuizB.length : 1), 0);
   return (
     '<section class="hero"><img class="hero-art" src="fuji.webp" alt="" width="1440" height="720" fetchpriority="high"><div class="hero-copy"><div class="eyebrow">' +
     icon("sun") +
@@ -338,6 +338,11 @@ function planCard(plan) {
     group.minutes += task.minutes;
   }
   const rows = [...groups.values()].map(({ task, count, minutes }) => {
+    if (task.kind === "mixedPaperB") {
+      return '<button type="button" class="row" data-act="task-mixed-b"><span class="tile t1">' +
+        icon("clock") + '</span><span><strong>N3 混合辨析 B 卷</strong><small>開始小測 · ' +
+        mixedQuizB.length + ' 題</small></span><span class="row-action">' + minutes + ' 分 ' + icon("chev") + "</span></button>";
+    }
     const skill = questionSkill(curriculum, task.id);
     const weak = task.kind === "new" && plan.weights[skill] > 1;
     return (
@@ -391,6 +396,9 @@ function planCard(plan) {
     day() +
     "</small>" +
     mockPlanNote() +
+    (plan.lockedBUntil !== null ? '<p class="caption">' + mixedUnlockNotice(plan.lockedBUntil) + "。</p>" : "") +
+    (plan.deferB ? '<p class="caption">N3 混合辨析 B 卷已開放。今日剩餘 ' +
+      Math.max(0, state.minutes - plan.spent) + " 分鐘，未滿 5 分鐘，順延至下個學習日。</p>" : "") +
     '</div><div class="rows">' +
     (rows.join("") ||
       '<p class="empty">今天的排程已完成。明天會依最新進度接續安排。</p>') +
@@ -402,8 +410,8 @@ function planCard(plan) {
     "</div></section>"
   );
 }
-function currentDailyPlan(reservedId) {
-  return dailyPlan(curriculum, state, day(), mockBook.history, reservedId);
+function currentDailyPlan(reservedId, now = Date.now()) {
+  return dailyPlan(curriculum, state, day(), mockBook.history, reservedId, now);
 }
 function today() {
   const plan = currentDailyPlan();
@@ -445,7 +453,8 @@ function planSettings() {
   );
 }
 function startPlan(requestedId) {
-  const plan = currentDailyPlan();
+  const started = Date.now();
+  const plan = currentDailyPlan(undefined, started);
   const task = requestedId
     ? plan.tasks.find((t) => t.id === requestedId)
     : plan.tasks[0];
@@ -461,8 +470,13 @@ function startPlan(requestedId) {
     );
     return;
   }
+  if (task.kind === "mixedPaperB") {
+    showMixed("B");
+    return;
+  }
   session = {
     type: "plan",
+    started,
     task,
     date: day(),
     ids: [task.id],
@@ -811,7 +825,7 @@ dialog.addEventListener("submit", (event) => {
     correct = Number(new FormData(form).get("choice")) === q.answer;
   if (
     s.type === "plan" &&
-    (s.date !== day() || !currentDailyPlan(id).tasks.some((t) => t.id === id))
+    (s.date !== day() || !currentDailyPlan(id, s.started).tasks.some((t) => t.id === id))
   ) {
     startPlan();
     return;

@@ -6,6 +6,7 @@ const mixedTopics = mixedQuiz.map(({ key, title, question, checks }) => ({
   key: "mixed" + key, title, starter: question, checks, level: 2, mixed: true,
   sources: [], mockSources: [],
 }));
+const mixedPaperMinutes = 5;
 
 function mixedResult(learner, paper = "A") {
   const kind = paper === "B" ? "mixedQuizB" : "mixedQuiz";
@@ -39,7 +40,7 @@ function gradeMixed(learner, choices, date, time, paper = "A") {
     id: "2-fmixed" + key + (isB ? "-b" : "-s"), kind: isB ? "mixedQuizB" : "mixedQuiz", choice: choices[i],
     correct: choices[i] === question.answer, time,
     // The entire six-question paper counts once toward the five-minute budget.
-    minutes: i === 0 ? 5 : 0,
+    minutes: i === 0 ? mixedPaperMinutes : 0,
   }));
   (learner.activity[date] ||= []).push(...entries);
   learner.answers += entries.length;
@@ -48,6 +49,14 @@ function gradeMixed(learner, choices, date, time, paper = "A") {
 }
 
 let mixedUnlockTimer;
+function mixedUnlockNotice(unlock) {
+  clearTimeout(mixedUnlockTimer);
+  mixedUnlockTimer = setTimeout(() => {
+    if (page() === "today" || (page() === "route" && viewLevel === 2)) render();
+  }, Math.min(Math.max(0, unlock - Date.now()), 2147483647));
+  const opens = new Date(unlock).toLocaleString("zh-TW", { dateStyle: "short", timeStyle: "medium", hour12: false });
+  return "N3 混合辨析 B 卷於 " + opens + " 開放";
+}
 function mixedControls() {
   const unlock = bUnlockTime(state);
   const a = button("mixed", mixedResult(state) ? "查看 A 卷結果" : "混合辨析 A 卷 · 6 題／約 5 分鐘", "plain");
@@ -56,9 +65,7 @@ function mixedControls() {
   if (mixedResult(state, "B")) return a + button("mixed-b", "查看 B 卷結果", "plain");
   const delay = unlock - Date.now();
   if (delay <= 0) return a + button("mixed-b", "混合辨析 B 卷 · 6 題／約 5 分鐘", "plain");
-  mixedUnlockTimer = setTimeout(() => { if (page() === "route" && viewLevel === 2) render(); }, delay);
-  const opens = new Date(unlock).toLocaleString("zh-TW", { dateStyle: "short", timeStyle: "medium", hour12: false });
-  return a + '<span class="caption">B 卷於 ' + opens + " 開放</span>";
+  return a + '<span class="caption">' + mixedUnlockNotice(unlock) + "</span>";
 }
 
 function showMixed(paper = "A") {

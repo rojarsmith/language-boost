@@ -22,7 +22,7 @@ function lessonComplete(course, state, level, index) {
   );
 }
 
-function dailyPlan(course, state, date, mockHistory = [], reservedId) {
+function dailyPlan(course, state, date, mockHistory = [], reservedId, now = new Date(date + "T00:00:00").getTime()) {
   const level = state.level;
   const previousWeek = shiftStudyDate(weekMonday(date), -7);
   const { targets } = weeklySummary(
@@ -38,6 +38,14 @@ function dailyPlan(course, state, date, mockHistory = [], reservedId) {
   const seen = new Set(log.map((item) => item.id));
   const tasks = [];
   let remaining = Math.max(0, state.minutes - spent);
+  const unlock = bUnlockTime(state);
+  const pendingB = unlock !== null && !mixedResult(state, "B");
+  const dueB = pendingB && now >= unlock;
+  const deferB = dueB && remaining < mixedPaperMinutes;
+  if (dueB && !deferB) {
+    tasks.push({ id: "mixed-b", kind: "mixedPaperB", minutes: mixedPaperMinutes });
+    remaining -= mixedPaperMinutes;
+  }
   function add(id, kind) {
     const minutes = questionMinutes(course, id, kind);
     if (minutes > remaining || seen.has(id)) return false;
@@ -166,6 +174,8 @@ function dailyPlan(course, state, date, mockHistory = [], reservedId) {
     level,
     spent,
     tasks,
+    lockedBUntil: pendingB && !dueB ? unlock : null,
+    deferB,
     log,
     weights,
     weeklyTargets: targets,
