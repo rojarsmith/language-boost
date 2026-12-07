@@ -559,7 +559,9 @@ function notes() {
           '<div class="stat paper"><b>' + n + "</b>" + label + "</div>",
       )
       .join("") +
-    '</div><section class="block paper"><h2>錯題複習</h2><p>錯題可在這裡立即重練。每日計畫會在下一個學習日優先安排尚未補強的題目，複習答對後依序間隔 1、3、7 天再練習。</p>' +
+    '</div><section class="block paper"><h2>學習進度備份與還原</h2><p>將課表、錯題、補強、小測和升級模測紀錄存成 JSON 檔。換瀏覽器時可從這裡還原。</p><div class="tools">' +
+    button("export", "匯出備份", "plain") + button("import", "還原備份", "plain") +
+    '</div></section><section class="block paper"><h2>錯題複習</h2><p>錯題可在這裡立即重練。每日計畫會在下一個學習日優先安排尚未補強的題目，複習答對後依序間隔 1、3、7 天再練習。</p>' +
     (ids.length
       ? '<div class="tools">' +
         (due().length
@@ -959,6 +961,12 @@ document.addEventListener("click", (e) => {
   if (!b) return;
   const [a, v, k] = b.dataset.act.split("-");
   switch (a) {
+    case "export":
+      exportProgress();
+      break;
+    case "import":
+      chooseBackup();
+      break;
     case "mixed":
       showMixed(v === "b" ? "B" : "A");
       break;
