@@ -22,6 +22,8 @@ For Part 7 reading blanks marked **沒讀懂題意**, choose **開始拆解**. R
 
 For Part 7 blanks marked **讀懂但選不出**, choose **開始比較**, mark two candidates, then pick one and submit. Compare the passage evidence and rationale for each candidate. If neither was correct, the correct option appears alongside them with its evidence. **下次再比** gives the question priority on your next visit. **已能分辨** finishes it independently of the saved pair and answer.
 
+In the listening section, **聽懂但選不出** offers Part 2 questions from the same three first submissions. Replay the original recording, shortlist two letters, then choose one and submit. The question and response transcripts appear with the reasons for accepting or ruling out each candidate. If both candidates were incorrect, the correct response is explained too. **下次再比** and **已能分辨** track listening progress independently of the submitted answer, original score, and blank reason.
+
 For newly started timed papers, **作答節奏回顧** shows how many listening and reading questions were answered, opened but left blank, or never opened. Returning to a question counts it once. The result records manual submission or timeout. Papers started before visit tracking show **無作答節奏紀錄**.
 
 Choose **重做** in a pacing cell to retry its original questions without a timer. Each submission saves progress separately for each section and blank category in this browser. After closing or reloading, **繼續** returns to the current question, including its answer and explanation if already answered. **查看結果** reopens the completed group’s score. The table keeps the original blank counts alongside the review progress.

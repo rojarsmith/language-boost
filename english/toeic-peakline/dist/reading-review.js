@@ -1,4 +1,4 @@
-function createReadingReview({prefix, command, title, heading, later, understood, verb, body, getAnswer}) {
+function createQuestionReview({part, prefix, command, title, heading, later, understood, verb, body, getAnswer}) {
   const start = command+'-start';
   const unsaved = new Map();
 
@@ -22,7 +22,7 @@ function createReadingReview({prefix, command, title, heading, later, understood
   }
 
   function items(groups) {
-    return groups.flatMap(({exam,items}) => items.filter(({q}) => q.part === 7).map(({q,number}) => {
+    return groups.flatMap(({exam,items}) => items.filter(({q}) => q.part === part).map(({q,number}) => {
       const key = prefix + encodeURIComponent(exam.id) + ':' + q.id;
       return {key, q, number, form:exam.form, record:progress(key)};
     }));
@@ -54,11 +54,14 @@ function createReadingReview({prefix, command, title, heading, later, understood
     const answer = record.answers.length > record.rated ? record.answers.at(-1) : null;
     const rating = '<div class="result-buttons"><button type="button" class="action" data-mock="'+command+'-understood">'+understood+'</button>'+
       '<button type="button" class="action light" data-mock="'+command+'-later">'+later+'</button></div>';
-    modal(quizHeading(title,form+' 卷 · 第 '+number+' 題 · 閱讀 Part 7')+
-      '<div data-reading-key="'+key+'" data-count="'+record.answers.length+'" data-review-return="'+start+'">'+
-      '<p class="passage" lang="en">'+q.material.replaceAll('||','\n')+'</p><h3 class="quiz-prompt" lang="en">'+q.prompt+'</h3>'+
+    const listening = q.mode === 'L';
+    const context = listening ? originalRecording(q,command+'-replay') :
+      '<p class="passage" lang="en">'+q.material.replaceAll('||','\n')+'</p><h3 class="quiz-prompt" lang="en">'+q.prompt+'</h3>';
+    modal(quizHeading(title,form+' 卷 · 第 '+number+' 題 · '+(listening?'聽力':'閱讀')+' Part '+part)+
+      '<div data-question-review-key="'+key+'" data-count="'+record.answers.length+'" data-review-return="'+start+'">'+context+
       body(q,answer)+(answer ? rating : '')+'</div>');
     dialog.querySelector(answer ? '.feedback h3' : '#quiz-title').focus();
+    if (listening && !answer) dialog.querySelector('audio').play().catch(() => {});
   }
 
   function handle(control, getGroups) {
@@ -69,15 +72,17 @@ function createReadingReview({prefix, command, title, heading, later, understood
       if (row) show(row); else render();
       return;
     }
-    const view = control.closest('[data-reading-key]');
+    const view = control.closest('[data-question-review-key]');
     if (!view) return;
     function update() {
       if (!dialog.open || !view.isConnected) return;
-      const row = items(getGroups()).find(item => item.key === view.dataset.readingKey);
+      const row = items(getGroups()).find(item => item.key === view.dataset.questionReviewKey);
       if (!row || row.record.understanding === 'understood') { dialog.close(); return; }
       const {record,q,key} = row;
       if (record.answers.length !== Number(view.dataset.count)) { show(row); return; }
-      if (action === command+'-answer') {
+      if (action === command+'-replay' && q.mode === 'L') {
+        replayRecording(view.querySelector('audio'));
+      } else if (action === command+'-answer') {
         if (record.rated === record.answers.length) {
           const response = getAnswer(control,q);
           if (!response) return;
@@ -94,14 +99,15 @@ function createReadingReview({prefix, command, title, heading, later, understood
         dialog.close();
       }
     }
-    if (navigator.locks) return navigator.locks.request(view.dataset.readingKey,update);
+    if (navigator.locks) return navigator.locks.request(view.dataset.questionReviewKey,update);
     update();
   }
 
   return {prefix, panel, handle};
 }
 
-const readingReview = createReadingReview({
+const readingReview = createQuestionReview({
+  part:7,
   prefix:'peakline-reading-review-v1:', command:'read', title:'拆解閱讀原題', heading:'沒讀懂題意，拆解 Part 7 原題',
   later:'下次再讀', understood:'已讀懂', verb:'拆解',
   body(q,answer) {

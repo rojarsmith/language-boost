@@ -551,7 +551,8 @@ const timedMock = (() => {
       }
       return '<section><h3>'+subject+'</h3>'+Object.entries(retryOutcomes).map(renderCount).join('')+
         '<h4>留白原因</h4>'+Object.entries(reasons).map(renderCount).join('')+
-        (mode === 'L' ? listeningReview.panel(buckets.unclear) : readingReview.panel(buckets.unclear)+readingComparison.panel(buckets.unsure))+offer+'</section>';
+        (mode === 'L' ? listeningReview.panel(buckets.unclear)+listeningComparison.panel(buckets.unsure) :
+          readingReview.panel(buckets.unclear)+readingComparison.panel(buckets.unsure))+offer+'</section>';
     }).join('');
     const adopted = record.pacingGoal ? '<div class="lesson" id="adopted-pacing-goal" tabindex="-1">'+
       goalNotice(record.pacingGoal,'已採用下一卷的節奏目標')+'</div>' : '';
@@ -746,13 +747,14 @@ const timedMock = (() => {
     const control = e.target.closest('[data-mock]');
     if (!control) return;
     const name = control.dataset.mock;
-    if (name.startsWith('listen-') || name.startsWith('read-') || name.startsWith('compare-')) {
+    if (name.startsWith('listen-') || name.startsWith('read-') || name.startsWith('compare-') || name.startsWith('reply-')) {
       function markedGroups(mode,reason) {
         const record = read();
         return location.hash === '#mock' && !record.active && !selectedResult ?
           reviewOutcomesByGroup(recentFirstPapers(record.results),mode)[reason] : [];
       }
-      if (name.startsWith('compare-')) await readingComparison.handle(control,() => markedGroups('R','unsure'));
+      if (name.startsWith('reply-')) await listeningComparison.handle(control,() => markedGroups('L','unsure'));
+      else if (name.startsWith('compare-')) await readingComparison.handle(control,() => markedGroups('R','unsure'));
       else if (name.startsWith('read-')) await readingReview.handle(control,() => markedGroups('R','unclear'));
       else listeningReview.handle(name,markedGroups('L','unclear'));
       return;
@@ -900,7 +902,7 @@ const timedMock = (() => {
     else if (location.hash === '#mock') render();
   }
   function syncStorage(e) {
-    if (e.key?.startsWith(listeningReview.prefix) || e.key?.startsWith(readingReview.prefix) || e.key?.startsWith(readingComparison.prefix)) {
+    if ([listeningReview,readingReview,readingComparison,listeningComparison].some(review=>e.key?.startsWith(review.prefix))) {
       if (!dialog.open && main.querySelector('#blank-outcomes')) render();
       return;
     }

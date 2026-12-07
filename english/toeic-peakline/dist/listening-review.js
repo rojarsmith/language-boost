@@ -1,3 +1,13 @@
+function originalRecording(q,replayAction) {
+  return '<audio class="audio" controls aria-label="原題錄音" src="audio/'+q.id+'.mp3"></audio>'+
+    '<button type="button" class="text-btn" data-mock="'+replayAction+'">重播原音</button>';
+}
+
+function replayRecording(audio) {
+  audio.currentTime = 0;
+  audio.play().catch(() => {}); // Native controls remain available if autoplay is blocked.
+}
+
 // Each mark belongs to the original submission and question, independently of its retry.
 const listeningReview = (() => {
   const prefix = 'peakline-listening-review-v1:';
@@ -35,8 +45,7 @@ const listeningReview = (() => {
     const {q,number,exam,key} = row;
     const choices = q.choices.map(text => '<li>'+text+'</li>').join('');
     modal(quizHeading('精聽原題',exam.form+' 卷 · 聽力第 '+number+' 題 · Part '+q.part)+
-      '<div data-listening-key="'+key+'" data-review-return="listen-start"><audio class="audio" controls aria-label="原題錄音" src="audio/'+q.id+'.mp3"></audio>'+
-      '<button type="button" class="text-btn" data-mock="listen-replay">重播原音</button>'+
+      '<div data-listening-key="'+key+'" data-review-return="listen-start">'+originalRecording(q,'listen-replay')+
       '<details><summary>查看逐字稿與解析</summary><p class="passage" lang="en">'+q.material.replaceAll('||','\n')+'</p>'+
       '<p lang="en">'+q.prompt+'</p><ol type="A" lang="en">'+choices+'</ol><p><strong>正解：'+q.choices[q.right]+
       '</strong></p><p>'+q.why+'</p></details><div class="result-buttons">'+
@@ -58,9 +67,7 @@ const listeningReview = (() => {
     if (!dialog.open || !key) return;
     if (!rows.some(row => row.key === key && row.status !== 'understood')) { dialog.close(); return; }
     if (action === 'listen-replay') {
-      const audio = dialog.querySelector('audio');
-      audio.currentTime = 0;
-      audio.play().catch(() => {});
+      replayRecording(dialog.querySelector('audio'));
       return;
     }
     if (action !== 'listen-understood' && action !== 'listen-later') return;
