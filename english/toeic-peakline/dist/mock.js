@@ -747,6 +747,10 @@ const timedMock = (() => {
     const control = e.target.closest('[data-mock]');
     if (!control) return;
     const name = control.dataset.mock;
+    if (name.startsWith('step-check-')) {
+      await similarPractice.verification.handle(control);
+      return;
+    }
     if (name==='similar-start' || name==='similar-answer' || name==='similar-step') {
       await similarPractice.handle(control);
       return;
@@ -906,8 +910,11 @@ const timedMock = (() => {
     else if (location.hash === '#mock') render();
   }
   function syncStorage(e) {
-    if ([listeningReview.prefix,readingReview.prefix,readingComparison.prefix,listeningComparison.prefix,similarPractice.prefix,
-      similarPractice.stepPrefix].some(prefix=>e.key?.startsWith(prefix))) {
+    if (e.key?.startsWith(similarPractice.stepPrefix) || e.key?.startsWith(similarPractice.verification.prefix)) {
+      if (!dialog.open && (screen==='home' || main.querySelector('#blank-outcomes'))) render();
+      return;
+    }
+    if ([listeningReview.prefix,readingReview.prefix,readingComparison.prefix,listeningComparison.prefix,similarPractice.prefix].some(prefix=>e.key?.startsWith(prefix))) {
       if (!dialog.open && main.querySelector('#blank-outcomes')) render();
       return;
     }

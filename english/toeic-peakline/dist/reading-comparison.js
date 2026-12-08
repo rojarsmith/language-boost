@@ -21,7 +21,7 @@ const {readingComparison, listeningComparison, comparisonHistory, shortlist} = (
       for (const box of view.querySelectorAll('input[name="candidate"]')) box.disabled = !box.checked && pair.length === 2;
       const finals = view.querySelector('[data-final-choices]');
       const id = view.dataset.compareQuestion;
-      const q = byId.get(id) || similarQuestions.find(q=>q.id===id);
+      const q = byId.get(id) || similarQuestions.find(q=>q.id===id) || stepVerificationQuestions.find(q=>q.id===id);
       finals.hidden = pair.length !== 2;
       finals.querySelector('div').innerHTML = pair.length === 2 ? pair.map(i => optionLabel(q,i,'radio')).join('') : '';
     }

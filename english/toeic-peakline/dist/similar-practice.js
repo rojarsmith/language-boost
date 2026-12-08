@@ -3,6 +3,7 @@ const similarPractice = (() => {
   const stepPrefix = 'peakline-similar-step-v1:';
   const unsaved = new Map();
   const skillByPart = {2:'focus-reply',7:'focus-docs'};
+  const verification = createStepVerification({result,save,stepPrefix,stepFields,skillByPart});
 
   function result(id,namespace=prefix) {
     const key = namespace+id;
@@ -37,7 +38,8 @@ const similarPractice = (() => {
     const done = result(q.id,stepPrefix);
     const id = inHistory ? ' id="step-'+q.id+'"' : '';
     return '<button type="button" class="action light" data-mock="similar-step" data-item="'+q.id+'"'+id+'>'+
-      (done?'已完成回練 · 查看依據':'回練這一步')+'</button>';
+      (done?'已完成回練 · 查看依據':'回練這一步')+'</button>'+
+      (done && inHistory ? verification.history(q,record,done) : '');
   }
 
   function stepFields(q,record) {
@@ -91,7 +93,7 @@ const similarPractice = (() => {
     if (fields.some(({options},i)=>options[answers[i]]==null)) return;
     function finish() {
       if (!dialog.open || !form.isConnected) return;
-      if (!result(q.id,stepPrefix)) save(q.id,{answers},stepPrefix);
+      if (!result(q.id,stepPrefix)) save(q.id,{answers,completedDay:day()},stepPrefix);
       showStep(q,record);
     }
     if (navigator.locks) navigator.locks.request(stepPrefix+q.id,finish);
@@ -165,5 +167,5 @@ const similarPractice = (() => {
     submit();
   }
 
-  return {prefix,stepPrefix,panel,handle};
+  return {prefix,stepPrefix,panel,handle,verification};
 })();

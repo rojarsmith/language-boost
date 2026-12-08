@@ -155,7 +155,7 @@ function home(){
   ].map(([ic,c,n,u,l])=>'<div class="stat"><span class="stat-icon '+c+'">'+icon(ic)+'</span><div><strong>'+n+'<small>'+u+'</small></strong><p>'+l+'</p></div></div>').join('')+'</section>'+
   '<div class="grid"><section class="panel"><div class="card-title"><h2>今日訓練</h2><span class="count">'+tasks.filter(done).length+' / '+tasks.length+' 完成</span></div>'+
   timedMock.homeVerification(checks)+planNote+focusRow+taskRow(first,trainingNames[first],first==='diagnosis'?'聽讀定位 · 6 題':first==='review'?'重新練習錯題 · 最多 6 題':'聽力與閱讀 · 4 題','compass','peach',done(first))+
-  subjectRows+timedMock.homeBlankReview()+'</section>'+
+  subjectRows+timedMock.homeBlankReview()+similarPractice.verification.home()+'</section>'+
   '<section class="panel"><div class="card-title"><h2>登峰路線</h2><a class="text-btn" href="#route">查看路線</a></div><ol class="route-mini">'+
   stageInfo.map((s,i)=>'<li class="'+(i===state.stage?'current':'')+'"><span class="node"></span><strong>'+s.title+(i===state.stage?' · 目前':'')+'</strong><span>'+s.range+' 分</span></li>').join('')+'</ol></section></div>'+week();
 }
