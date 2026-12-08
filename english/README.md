@@ -28,6 +28,8 @@ In **看出卡在哪一步**, Part 2 and Part 7 each show whether the correct an
 
 For an indirect response or cross-document question in either missed category, **練一題同類新題** opens one dedicated practice item. Shortlist two choices and submit a final answer to see how the stage compares with the original, with a listening transcript or reading evidence. Each skill has three new items shared across its source questions. Submitted items appear under their source and stay out of mock trends and the original retry queue.
 
+When the original and new item missed the same step, **回練這一步** opens from the result or its history. A missed shortlist leads to a question-only recording for identifying intent (Part 2) or one constraint per document (Part 7). A missed final choice asks which of the two saved candidates to eliminate. Submit to see the evidence. The completed exercise is saved separately and can be reopened. Moving from missing the correct option to shortlisting it earns a progress message.
+
 For newly started timed papers, **作答節奏回顧** shows how many listening and reading questions were answered, opened but left blank, or never opened. Returning to a question counts it once. The result records manual submission or timeout. Papers started before visit tracking show **無作答節奏紀錄**.
 
 Choose **重做** in a pacing cell to retry its original questions without a timer. Each submission saves progress separately for each section and blank category in this browser. After closing or reloading, **繼續** returns to the current question, including its answer and explanation if already answered. **查看結果** reopens the completed group’s score. The table keeps the original blank counts alongside the review progress.

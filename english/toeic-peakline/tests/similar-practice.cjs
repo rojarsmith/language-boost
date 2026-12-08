@@ -78,6 +78,14 @@ test('new paired-choice practice snapshots the original stage and exhausts each 
       if (listening) await quiz.getByText(q.material,{exact:true}).waitFor();
       else assert.equal(await quiz.locator('blockquote').innerText(),q.evidence);
       for (const i of new Set([...pair,q.right])) await quiz.getByText(q.reasons[i],{exact:true}).waitFor();
+      const sameStep = stage===(listening?'missed':'wrong');
+      if (listening && stage==='wrong') await quiz.getByText('這次已經把正解留在最後兩項',{exact:true}).waitFor();
+      const retrain = quiz.getByRole('button',{name:'回練這一步'});
+      assert.equal(await retrain.count(),sameStep?1:0);
+      if (sameStep) {
+        await retrain.click();
+        await quiz.getByRole('form').waitFor();
+      }
       await page.keyboard.press('Escape');
       await page.locator('#comparison-'+group).getByText(summary,{exact:true}).first().waitFor();
     }
