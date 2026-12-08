@@ -21,9 +21,13 @@ function createQuestionReview({part, prefix, command, title, heading, later, und
     }
   }
 
+  function questionKey(examId,id) {
+    return prefix + encodeURIComponent(examId) + ':' + id;
+  }
+
   function items(groups) {
     return groups.flatMap(({exam,items}) => items.filter(({q}) => q.part === part).map(({q,number}) => {
-      const key = prefix + encodeURIComponent(exam.id) + ':' + q.id;
+      const key = questionKey(exam.id,q.id);
       return {key, q, number, form:exam.form, record:progress(key)};
     }));
   }
@@ -103,7 +107,7 @@ function createQuestionReview({part, prefix, command, title, heading, later, und
     update();
   }
 
-  return {prefix, panel, handle};
+  return {prefix, panel, handle, answersFor:(examId,id) => progress(questionKey(examId,id)).answers};
 }
 
 const readingReview = createQuestionReview({

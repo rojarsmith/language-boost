@@ -557,7 +557,7 @@ const timedMock = (() => {
     const adopted = record.pacingGoal ? '<div class="lesson" id="adopted-pacing-goal" tabindex="-1">'+
       goalNotice(record.pacingGoal,'已採用下一卷的節奏目標')+'</div>' : '';
     return disclosure('blank-outcomes')+'<summary>留白題後續</summary>'+adopted+legacy+
-      (known.length ? '<div class="outcome-sections">'+sections+'</div>' : '')+'</details>';
+      (known.length ? '<div class="outcome-sections">'+sections+'</div>' : '')+comparisonHistory(recent,examQuestions,disclosure)+'</details>';
   }
 
   function latestBlankGroup() {

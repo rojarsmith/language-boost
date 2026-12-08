@@ -1,4 +1,4 @@
-const {readingComparison, listeningComparison} = (() => {
+const {readingComparison, listeningComparison, comparisonHistory} = (() => {
   function optionLabel(q,index,type) {
     return '<label><input type="'+type+'" name="'+(type==='checkbox'?'candidate':'final-choice')+'" value="'+index+'"> '+
       '<span lang="en">'+String.fromCharCode(65+index)+(q.mode==='L' ? '' : '. '+q.choices[index])+'</span></label>';
@@ -29,15 +29,18 @@ const {readingComparison, listeningComparison} = (() => {
       q.choices.map((_,i) => optionLabel(q,i,'checkbox')).join('')+'</fieldset>'+
       '<fieldset class="compare-options" data-final-choices hidden><legend>從這兩個選項選定答案</legend><div></div></fieldset>'+
       '<button type="button" class="action" data-mock="'+(listening?'reply':'compare')+'-answer" disabled>送出答案</button></div>';
+    const transcript = listening ? '<h4>問句逐字稿</h4><p class="passage" lang="en">'+q.material+'</p><h4>回應逐字稿與理由</h4>' : '';
+    return '<div class="feedback"><h3 tabindex="-1">'+(answer.correct?'這次答對了':'這次答錯了')+'</h3>'+transcript+comparisonChoices(q,answer)+'</div>';
+  }
+
+  function comparisonChoices(q,answer) {
     const indices = new Set([...answer.pair,q.right]);
-    const comparisons = Array.from(indices,i => {
-      const explanation = listening ? '<p>'+(listeningReasons[q.id][i] || q.why)+'</p>' : readingExplanation(q,i);
+    return Array.from(indices,i => {
+      const explanation = q.mode === 'L' ? '<p>'+(listeningReasons[q.id][i] || q.why)+'</p>' : readingExplanation(q,i);
       const label = [i === answer.choice ? '你的選擇' : '', i === q.right ? '正解' : '可排除'].filter(Boolean).join(' · ');
       return '<div class="lesson"><h4>'+label+' · <span lang="en">'+String.fromCharCode(65+i)+'. '+q.choices[i]+'</span></h4>'+
         explanation+'</div>';
     }).join('');
-    const transcript = listening ? '<h4>問句逐字稿</h4><p class="passage" lang="en">'+q.material+'</p><h4>回應逐字稿與理由</h4>' : '';
-    return '<div class="feedback"><h3 tabindex="-1">'+(answer.correct?'這次答對了':'這次答錯了')+'</h3>'+transcript+comparisons+'</div>';
   }
 
   function readingExplanation(q,i) {
@@ -45,16 +48,58 @@ const {readingComparison, listeningComparison} = (() => {
     return '<p>原文證據</p><blockquote lang="en">'+excerpt+'</blockquote><p>'+(reason || q.why)+'</p>';
   }
 
+  function validPair(q,pair,choice) {
+    return Array.isArray(pair) && pair.length === 2 && pair[0] !== pair[1] && pair.includes(choice) &&
+      pair.every(i=>Number.isInteger(i) && q.choices[i] != null);
+  }
+
   function getAnswer(control,q) {
     const view = control.closest('[data-compare-question]');
     const selected = view.querySelector('input[name="final-choice"]:checked');
     const pair = checkedPair(view);
-    if (!selected || pair.length !== 2 || pair[0] === pair[1] || pair.some(i=>!Number.isInteger(i) || q.choices[i] == null)) return null;
+    if (!selected) return null;
     const choice = Number(selected.value);
-    return pair.includes(choice) ? {pair,choice} : null;
+    return validPair(q,pair,choice) ? {pair,choice} : null;
+  }
+
+  function comparisonHistory(recent,questionsFor,disclosure) {
+    const groups = [
+      {part:2,title:'Part 2 聽力',review:listeningComparison},
+      {part:7,title:'Part 7 閱讀',review:readingComparison}
+    ];
+    const sections = groups.map(({part,title,review}) => {
+      const buckets = {missed:[],wrong:[],right:[]};
+      for (const exam of recent) {
+        questionsFor(exam).forEach((q,index) => {
+          if (q.part !== part) return;
+          const answer = review.answersFor(exam.id,q.id).findLast(a=>a && validPair(q,a.pair,a.choice));
+          if (!answer) return;
+          const category = answer.choice === q.right ? 'right' : answer.pair.includes(q.right) ? 'wrong' : 'missed';
+          buckets[category].push({q,answer,form:exam.form,number:index+1});
+        });
+      }
+      const labels = {missed:'沒圈到正解',wrong:'圈到但選錯',right:'最後選對'};
+      const counts = Object.entries(buckets).map(([category,rows]) => {
+        const count = labels[category]+' '+rows.length+' 題';
+        if (!rows.length) return '<p class="meta">'+count+'</p>';
+        return disclosure('comparison-'+part+'-'+category)+'<summary>'+count+'</summary>'+rows.map(comparisonRecall).join('')+'</details>';
+      }).join('');
+      return '<div><h4>'+title+'</h4>'+counts+'</div>';
+    }).join('');
+    return '<section id="comparison-history"><h3>看出卡在哪一步</h3><p class="meta">每題採計最近一次送出的比較。</p>'+
+      '<div class="outcome-sections">'+sections+'</div></section>';
+  }
+
+  function comparisonRecall({q,answer,form,number}) {
+    const letter = i => String.fromCharCode(65+i);
+    const prompt = q.mode === 'L' ? '<audio class="audio" controls preload="none" aria-label="'+form+' 卷第 '+number+' 題原音" src="audio/'+q.id+'.mp3"></audio><p lang="en">'+q.material+'</p>' :
+      '<p lang="en">'+q.prompt+'</p>';
+    return '<article class="outcome-group"><h5>'+form+' 卷 · 第 '+number+' 題</h5>'+prompt+
+      '<p>當時圈選：'+answer.pair.map(letter).join('、')+'　最後答案：'+letter(answer.choice)+'</p>'+comparisonChoices(q,answer)+'</article>';
   }
   const common = {later:'下次再比', understood:'已能分辨', verb:'比較', body, getAnswer};
   return {
+    comparisonHistory,
     readingComparison:createQuestionReview({...common, part:7, prefix:'peakline-reading-comparison-v1:', command:'compare',
       title:'比較最後猶豫的兩個選項', heading:'讀懂但選不出，比較 Part 7 選項'}),
     listeningComparison:createQuestionReview({...common, part:2, prefix:'peakline-listening-comparison-v1:', command:'reply',
