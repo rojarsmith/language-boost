@@ -26,6 +26,8 @@ In the listening section, **聽懂但選不出** offers Part 2 questions from th
 
 In **看出卡在哪一步**, Part 2 and Part 7 each show whether the correct answer was missing from the pair, was shortlisted but not chosen, or was chosen. Each original question counts once using its most recent submitted comparison within the same three first submissions. Expand a count to review the pair, final answer, and recording or passage evidence. Later changes to the blank reason or self-rating do not erase a submitted comparison.
 
+For an indirect response or cross-document question in either missed category, **練一題同類新題** opens one dedicated practice item. Shortlist two choices and submit a final answer to see how the stage compares with the original, with a listening transcript or reading evidence. Each skill has three new items shared across its source questions. Submitted items appear under their source and stay out of mock trends and the original retry queue.
+
 For newly started timed papers, **作答節奏回顧** shows how many listening and reading questions were answered, opened but left blank, or never opened. Returning to a question counts it once. The result records manual submission or timeout. Papers started before visit tracking show **無作答節奏紀錄**.
 
 Choose **重做** in a pacing cell to retry its original questions without a timer. Each submission saves progress separately for each section and blank category in this browser. After closing or reloading, **繼續** returns to the current question, including its answer and explanation if already answered. **查看結果** reopens the completed group’s score. The table keeps the original blank counts alongside the review progress.
