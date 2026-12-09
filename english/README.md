@@ -34,6 +34,8 @@ From the next local calendar day, **隔天新題驗證** on the home page offers
 
 On the timed mock list, expand **隔天驗證履歷** for the last three submitted checks per skill. Each dated entry identifies its original paper and question number and opens the saved judgment, exercise and verification evidence. This history remains available after the paper leaves the three-paper trend. Unsubmitted and exhausted-pool items appear separately from the submitted counts.
 
+**回到限時模測** recommends the unseen paper covering the most distinct pending skills. Starting a new paper links the already submitted checks for its covered skills. After manual submission or timeout, each linked entry shows the first paper's correct, incorrect and blank counts. A wrong answer opens the matching three-question drill. A blank opens that exact question and shares its saved response with the original blank-review group. Uncovered skills stay pending.
+
 For newly started timed papers, **作答節奏回顧** shows how many listening and reading questions were answered, opened but left blank, or never opened. Returning to a question counts it once. The result records manual submission or timeout. Papers started before visit tracking show **無作答節奏紀錄**.
 
 Choose **重做** in a pacing cell to retry its original questions without a timer. Each submission saves progress separately for each section and blank category in this browser. After closing or reloading, **繼續** returns to the current question, including its answer and explanation if already answered. **查看結果** reopens the completed group’s score. The table keeps the original blank counts alongside the review progress.

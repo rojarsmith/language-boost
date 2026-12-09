@@ -70,12 +70,13 @@ const blankReviews = (() => {
     });
   }
 
-  function update(key, index, response) {
+  function update(key, index, id, response, targeted) {
     return change(key, progress => {
       // A stale tab can neither replace an answer nor advance the same question twice.
-      if (progress.index !== index) return false;
-      if (response && progress.responses.length === index) progress.responses.push(response);
-      else if (!response && progress.responses[index]) progress.index++;
+      if (progress.index !== index && !(targeted && response)) return false;
+      const answered = progress.responses.some(r=>r.id===id);
+      if (response && !answered) progress.responses.push(response);
+      else if (!response && answered) progress.index++;
       else return false;
       return true;
     });

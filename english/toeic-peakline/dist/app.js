@@ -250,9 +250,9 @@ function start(type,fullStage=false,blankSource){
   }
   showQuestion();
 }
-function startBlankReview(ids,title,trigger,key,progress,returnId){
+function startBlankReview(ids,title,trigger,key,progress,returnId,targetId){
   active='';
-  blankReview={ids,title,trigger,key,returnId,...progress};
+  blankReview={ids,title,trigger,key,returnId,targetId,...progress};
   showBlankReview();
   dialog.querySelector('#quiz-title').focus();
 }
@@ -269,7 +269,7 @@ function blankReasonFields(key,progress,q,context){
 }
 function showBlankReview(){
   const s=blankReview;
-  if(s.index<s.ids.length){showQuestion();return}
+  if(s.targetId || s.index<s.ids.length){showQuestion();return}
   const back=s.trigger==='resume-blank'?'回到今日訓練':s.trigger==='trend-blank'?'回到留白題後續':'回到作答節奏回顧';
   const skill=blankReviewWeakness(s.ids,s.responses);
   let followup='';
@@ -290,15 +290,18 @@ function refreshBlankResult(){
   if(dialog.open && blankReview && blankReview.index===blankReview.ids.length)showBlankReview();
 }
 function showQuestion(){
-  const s=blankReview||state.drafts[active],q=byId.get(s.ids[s.index]),r=s.responses[s.index],listen=q.mode==='L';
+  const s=blankReview||state.drafts[active],q=byId.get(s.targetId||s.ids[s.index]);
+  const r=blankReview?s.responses.find(answer=>answer.id===q.id):s.responses[s.index],listen=q.mode==='L';
   const passage=q.material.replaceAll('||','\n');
   const context=listen?'<audio class="audio" controls preload="metadata" aria-label="英文題目錄音" src="audio/'+q.id+'.mp3"></audio>':passage?'<div class="passage" lang="en">'+passage+'</div>':'';
   const audioOnly=!r&&q.part===2&&(blankReview||q.id.startsWith('focus-'));
-  const tag=(blankReview?'不限時 · ':'')+(s.index+1)+' / '+s.ids.length+' 題 · '+(listen?'聽力':'閱讀')+' Part '+q.part;
-  modal(quizHeading(blankReview?.title||trainingNames[active],tag)+'<progress class="progress" aria-label="本組進度" value="'+s.index+'" max="'+s.ids.length+'"></progress>'+context+
+  const position=s.targetId?'單題複習':(s.index+1)+' / '+s.ids.length+' 題';
+  const tag=(blankReview?'不限時 · ':'')+position+' · '+(listen?'聽力':'閱讀')+' Part '+q.part;
+  const progress=s.targetId?'':'<progress class="progress" aria-label="本組進度" value="'+s.index+'" max="'+s.ids.length+'"></progress>';
+  modal(quizHeading(blankReview?.title||trainingNames[active],tag)+progress+context+
   '<h3 class="quiz-prompt">'+q.prompt+'</h3><div class="answer-grid">'+q.choices.map((c,i)=>'<button class="choice '+(r?(i===q.right?'correct':i===r.choice?'wrong':''):'')+'" data-act="answer-'+i+'" '+(r?'disabled':'')+'><span class="letter">'+String.fromCharCode(65+i)+'</span><span lang="en">'+(audioOnly?'':c)+'</span></button>').join('')+'</div>'+
   (r?'<div class="feedback"><b>'+(r.correct?'答對了':'正解是 '+String.fromCharCode(65+q.right))+' · '+q.skill+'</b><p>'+q.why+'</p>'+(listen?'<details><summary>查看聽力原文</summary><p class="passage" lang="en">'+passage+'</p></details>':'')+
-    (blankReview?blankReasonFields(s.key,s,q,'retry'):'')+btn(s.index===s.ids.length-1?'查看練習結果':'下一題','next')+'</div>':''));
+    (blankReview?blankReasonFields(s.key,s,q,'retry'):'')+btn(s.targetId?'回到隔天驗證履歷':s.index===s.ids.length-1?'查看練習結果':'下一題','next')+'</div>':''));
   if(r)dialog.querySelector('.feedback .action').focus({preventScroll:true});
 }
 function record(s){
@@ -376,20 +379,24 @@ document.addEventListener('click',async e=>{
   }
   const s=blankReview||state.drafts[active];if(!s)return;
   if(a==='begin'){s.intro=false;save();showQuestion();return}
-  if(a.startsWith('answer-')&&!s.responses[s.index]){
-    const id=s.ids[s.index],choice=Number(a.slice(7));
+  const id=s.targetId||s.ids[s.index];
+  const answered=blankReview?s.responses.some(r=>r.id===id):!!s.responses[s.index];
+  if(a.startsWith('answer-')&&!answered){
+    const choice=Number(a.slice(7));
     const response={id,choice,correct:choice===byId.get(id).right};
     if(blankReview)await updateBlankReview(s,response);
     else {s.responses.push(response);save();showQuestion()}
-  }else if(a==='next'&&s.responses[s.index]){
+  }else if(a==='next'&&answered){
     if(blankReview)await updateBlankReview(s);
     else if(s.index<s.ids.length-1){s.index++;save();showQuestion()}
     else record(s);
   }
 });
 async function updateBlankReview(session,response){
-  const progress=await blankReviews.update(session.key,session.index,response);
+  const index=session.targetId?session.ids.indexOf(session.targetId):session.index;
+  const progress=await blankReviews.update(session.key,index,session.ids[index],response,!!session.targetId);
   if(blankReview===session && dialog.open){
+    if(session.targetId && !response){dialog.close();return}
     Object.assign(session,progress);
     showBlankReview();
   }else if(!dialog.open && (screen==='home'||main.querySelector('.pacing, #blank-outcomes')))render();

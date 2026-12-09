@@ -81,7 +81,12 @@ function createStepVerification({result,save,stepPrefix,stepFields,skillByPart})
       '<button type="button" class="text-btn" id="history-'+check.q.id+'" data-mock="step-check-review" data-check="'+check.q.id+'">回看驗證依據</button>' : '');
   }
 
-  function archive(sourceLabel) {
+  function submitted() {
+    return checks().filter(({record})=>record?.answer)
+      .map(({q})=>({id:q.id,type:skillByPart[q.part]}));
+  }
+
+  function archive(sourceLabel,trackingOffer,timedOutcome) {
     const pool = checks(); // One storage key per dedicated question, written on first submission.
     const dateLabel = date => /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : '日期未記錄';
     const sections = [2,7].map(part=>{
@@ -93,7 +98,7 @@ function createStepVerification({result,save,stepPrefix,stepFields,skillByPart})
         counts[stage]++;
         const label = dateLabel(record.finishedDay)+' · '+sourceLabel(result(record.item)?.source);
         return '<li><button type="button" class="text-btn" id="archive-'+q.id+'" data-mock="step-check-review" data-check="'+q.id+'">'+
-          label+' · '+shortlist.labels[stage]+'</button></li>';
+          label+' · '+shortlist.labels[stage]+'</button>'+timedOutcome(q.id,skillByPart[part])+'</li>';
       }).join('');
       const summary = Object.entries(counts).map(([stage,n])=>shortlist.labels[stage]+' '+n+' 題').join(' ／ ');
       return '<section><h3>Part '+part+' · '+focusSkills[skillByPart[part]].name+'</h3><p>'+summary+'</p>'+
@@ -116,7 +121,7 @@ function createStepVerification({result,save,stepPrefix,stepFields,skillByPart})
     const open = document.getElementById('step-check-archive')?.open;
     return '<details class="panel resource" id="step-check-archive"'+(open?' open':'')+'><summary>隔天驗證履歷</summary>'+
       '<p class="meta">每項技巧列出最近 3 次已送出的驗證。點選紀錄可回看判斷與依據。</p>'+
-      '<div class="outcome-sections">'+sections+'</div><h3>待驗證紀錄</h3>'+
+      trackingOffer+'<div class="outcome-sections">'+sections+'</div><h3>待驗證紀錄</h3>'+
       (pending('未送出',waiting)+pending('題庫已用完',exhausted) || '<p class="meta">目前沒有待驗證紀錄。</p>')+'</details>';
   }
 
@@ -169,5 +174,5 @@ function createStepVerification({result,save,stepPrefix,stepFields,skillByPart})
     update();
   }
 
-  return {prefix,home,history,archive,handle};
+  return {prefix,home,history,archive,handle,submitted};
 }

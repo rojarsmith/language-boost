@@ -154,6 +154,41 @@ const timedMock = (() => {
     return {checks:selectShortChecks(record.results, eligible)};
   }
 
+  function transferTracking(record) {
+    const matched = new Map();
+    for (const exam of firstAttemptsThrough(record.results,record.results[0])) {
+      if (exam.kind==='short') continue;
+      for (const id of exam.stepCheckIds || []) if (!matched.has(id)) matched.set(id,exam);
+    }
+    const pending = similarPractice.verification.submitted().filter(check=>!matched.has(check.id));
+    const types = [...new Set(pending.map(check=>check.type))].map(type=>({type}));
+    return {matched,pending,types,best:recommendFocusPaper(forms,record.results,types)};
+  }
+
+  function transferArchive(record) {
+    const {matched,types,best} = transferTracking(record);
+    let offer = '';
+    if (best) {
+      offer = '<div class="lesson"><h3>回到限時模測</h3><p>'+best.form+' 卷可追蹤：'+skillNames(best.covered)+'。</p>'+
+        action('開始 '+best.form+' 卷 · 限時追蹤 '+best.covered.length+' 項技巧','track-'+best.form)+'</div>';
+    } else if (types.length) {
+      offer = '<p class="lesson">沒有涵蓋待追蹤技巧的新卷，已保留：'+skillNames(types)+'。</p>';
+    }
+    function outcome(id,type) {
+      const exam = matched.get(id);
+      if (!exam) return '<p class="meta">限時模測：待追蹤</p>';
+      const rows = labels(exam), counts = countFocus(rows,type);
+      const blanks = rows.flatMap(({q,choice},index)=>{
+        if (choice!=null || !focusSkills[type].mockIds.includes(q.id)) return [];
+        return '<button type="button" class="action light" id="blank-'+id+'-'+q.id+'" data-mock="track-blank" data-result="'+
+          encodeURIComponent(exam.id)+'" data-question="'+q.id+'">複習第 '+(index+1)+' 題留白</button>';
+      });
+      return '<p>限時 '+examLabel(exam)+' · 答對 '+counts.right+' 題 ／ 答錯 '+counts.wrong+' 題 ／ 留白 '+counts.blank+' 題</p>'+
+        (counts.wrong ? btn('加練'+focusSkills[type].name,'start-'+type,'action light') : '')+blanks.join('');
+    }
+    return similarPractice.verification.archive(sourceQuestionLabel,offer,outcome);
+  }
+
   function includeTarget(pending, target) {
     if (!target || pending.some(c => c.drillId === target.drillId && c.retryOf === target.retryOf)) return pending;
     return [...pending.filter(c => c.type !== target.type), target];
@@ -345,7 +380,7 @@ const timedMock = (() => {
       '<section class="panel"><h2>8 分鐘聽讀短模測</h2><p class="sub">每卷 12 題，先聽力 6 題，再閱讀 6 題。兩部分共用 8 分鐘。可回頭改答或重播錄音；交卷後才顯示答案與解析。切換頁面或關閉瀏覽器時，時間繼續計算。</p>' +
       goalNotice(record.pacingGoal) + (offer || '<p>建議從 ' + next + ' 卷開始。各卷題目獨立，未作答算錯。</p>') + '<div class="result-buttons">' +
       forms.map(form => action('開始 ' + form + ' 卷', 'start-' + form, !!offer || form !== next)).join('') +
-      '</div></section>' + listeningReadingTrend(record) + similarPractice.verification.archive(sourceQuestionLabel) +
+      '</div></section>' + listeningReadingTrend(record) + transferArchive(record) +
       '<section class="panel resource"><h2>模測紀錄</h2>' +
       (history ? '<ul class="score-list">' + history + '</ul>' : '<p class="meta">交卷後，可在這裡查看兩科答對題數與逐題檢討。</p>') + '</section>';
   }
@@ -715,7 +750,8 @@ const timedMock = (() => {
       ' 題</p><div class="result-number">' + score + ' <small>/ ' + rows.length + ' 題答對</small></div>' +
       (short ? '' : '<p>聽力 ' + byMode('L') + ' / 6　 ·　閱讀 ' + byMode('R') + ' / 6</p><p class="meta">短模測只記錄原始答對題數。</p>') + '<div class="result-buttons">' +
       '<a class="action light" href="#home">查看今日訓練</a><a class="action light" href="#review">開啟錯題本</a>' +
-      action('返回模測清單', 'list', true) + '</div></section>' + pacingReview(exam, counts) + goalReview(exam, counts, record) + focusOutcome(exam, rows, firstAttempts) +
+      action('返回模測清單', 'list', true) + (exam.stepCheckIds?.length ? action('回看隔天驗證履歷','transfer-history',true) : '') +
+      '</div></section>' + pacingReview(exam, counts) + goalReview(exam, counts, record) + focusOutcome(exam, rows, firstAttempts) +
       (short ? '' : focusReview(firstAttempts.filter(r => r.kind !== 'short').slice(-3))) +
       '<section class="panel resource"><h2>逐題檢討</h2>' + details + '</section>';
   }
@@ -758,6 +794,19 @@ const timedMock = (() => {
     const control = e.target.closest('[data-mock]');
     if (!control) return;
     const name = control.dataset.mock;
+    if (name==='track-blank') {
+      const record = read();
+      const exam = record.results.find(r=>encodeURIComponent(r.id)===control.dataset.result);
+      if (!exam || record.active || dialog.open || !Array.isArray(exam.opened)) return;
+      const index = examQuestions(exam).findIndex(q=>q.id===control.dataset.question);
+      if (index<0 || exam.choices[index]!=null) return;
+      const q = examQuestions(exam)[index];
+      const group = blankGroup(exam,q.mode,pacingCategory(exam,null,index));
+      const progress = await blankReviews.start(group.key,group.ids.length);
+      if (dialog.open || screen!=='mock' || selectedResult || read().active) return;
+      startBlankReview(group.ids,examLabel(exam)+' · 第 '+(index+1)+' 題',name,group.key,progress,control.id,q.id);
+      return;
+    }
     if (name.startsWith('step-check-')) {
       await similarPractice.verification.handle(control);
       return;
@@ -844,10 +893,14 @@ const timedMock = (() => {
       await navigated;
     }
     if (resume) {render();main.querySelector('#mock-question-title')?.focus();return}
-    if (name === 'list' || name === 'result' || name.startsWith('result-')) {
+    if (name === 'transfer-history' || name === 'list' || name === 'result' || name.startsWith('result-')) {
       if (history.state?.blankReviewResult) history.replaceState({...history.state, blankReviewResult:null}, '');
-      selectedResult = name === 'list' ? null : control.dataset.result || name.slice(7);
+      selectedResult = name === 'list' || name === 'transfer-history' ? null : control.dataset.result || name.slice(7);
       render();
+      if (name==='transfer-history') {
+        const archive = document.getElementById('step-check-archive');
+        if (archive) {archive.open=true;archive.querySelector('summary').focus();return}
+      }
       main.focus();
       return;
     }
@@ -875,7 +928,8 @@ const timedMock = (() => {
         record.pacingGoal = suggestion;
         return true;
       }
-      if (verify || name.startsWith('start-')) {
+      const track = name.startsWith('track-');
+      if (verify || track || name.startsWith('start-')) {
         if (exam) return false;
         const form = name.slice(verify ? 7 : 6);
         const exact = drillId && pendingDrill(record, type, drillId);
@@ -895,9 +949,15 @@ const timedMock = (() => {
         // A different tab may already have used the suggested form.
         if (verify && plan.best?.form !== form) return false;
         const unseen = !record.results.some(r => r.form === form);
+        const transfer = unseen && transferTracking(record);
+        if (track && transfer?.best?.form!==form) return false;
         record.active = {id: crypto.randomUUID(), form, started: now, deadline: now + duration,
           focusChecks: unseen ? pending : [],
           index: 0, opened: [0], choices: Array(papers[form].length).fill(null)};
+        if (transfer) {
+          const ids = transfer.pending.filter(check=>paperTestsSkill(form,check.type)).map(check=>check.id);
+          if (ids.length) record.active.stepCheckIds = ids;
+        }
         if (unseen && record.pacingGoal) {
           record.active.pacingGoal = record.pacingGoal;
           delete record.pacingGoal;

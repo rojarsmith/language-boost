@@ -30,6 +30,114 @@ async function seededPage(browser) {
   return page;
 }
 
+async function finishChecks(page,ids) {
+  await page.evaluate(ids=>{
+    for (const id of ids) {
+      const q=stepVerificationQuestions.find(q=>q.id===id);
+      const item=id.replace('step-check','similar');
+      localStorage.setItem(similarPractice.stepPrefix+item,JSON.stringify({completedDay:day(-1),answers:[0,0]}));
+      localStorage.setItem(similarPractice.verification.prefix+id,JSON.stringify({item,finishedDay:day(),
+        answer:{pair:[q.right,(q.right+1)%q.choices.length],choice:q.right,correct:true}}));
+    }
+  },ids);
+}
+
+test('archive starts the best unseen paper and links only the first submission to its saved checks',async()=>{
+  const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE});
+  try {
+    const page=await seededPage(browser),quiz=page.getByRole('dialog'),archive=page.locator('#step-check-archive');
+    page.on('dialog',d=>d.accept());
+    const ids=['step-check-reply-1','step-check-docs-1','step-check-docs-2'];
+    await finishChecks(page,ids);
+    await page.reload();
+    await archive.locator('summary').click();
+    await archive.getByRole('button',{name:'開始 C 卷 · 限時追蹤 2 項技巧'}).click();
+    await page.locator('#mock-paper').waitFor();
+    const stored=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('peakline-timed-mock-v1')));
+    assert.deepEqual((await stored()).active.stepCheckIds.toSorted(),ids.toSorted());
+    await finishChecks(page,['step-check-reply-2']); // completed after the paper started
+    await page.reload();
+    await page.getByRole('button',{name:'下一題'}).click();
+    const wrong=await page.evaluate(()=>(byId.get('mc02').right+1)%3);
+    await page.locator('input[name="mock-choice"]').nth(wrong).check();
+    await page.getByRole('button',{name:'交卷',exact:true}).click();
+    await page.getByRole('button',{name:'回看隔天驗證履歷'}).click();
+    const first=(await stored()).results[0];
+    const entry=id=>archive.locator('li').filter({has:page.locator('#archive-'+id)});
+    const reply=entry(ids[0]),docs=entry(ids[1]);
+    await reply.getByText('限時 C 卷 · 答對 0 題 ／ 答錯 1 題 ／ 留白 0 題').waitFor();
+    await docs.getByText('限時 C 卷 · 答對 0 題 ／ 答錯 0 題 ／ 留白 1 題').waitFor();
+    await entry(ids[2]).getByText('限時 C 卷 · 答對 0 題 ／ 答錯 0 題 ／ 留白 1 題').waitFor();
+    await entry('step-check-reply-2').getByText('限時模測：待追蹤').waitFor();
+    await reply.getByRole('button',{name:'加練間接回應'}).click();
+    await quiz.getByText(/1 \/ 3 題/).waitFor();
+    await page.keyboard.press('Escape');
+    const blank=docs.getByRole('button',{name:'複習第 12 題留白'});
+    await blank.click();
+    const question=await page.evaluate(()=>byId.get('mc12'));
+    await quiz.getByRole('heading',{name:question.prompt}).waitFor();
+    await quiz.locator('.choice').nth(question.right).click();
+    await quiz.getByRole('button',{name:'回到隔天驗證履歷'}).click();
+    await page.reload();
+    await archive.locator('summary').click();
+    await blank.click();
+    await quiz.locator('.feedback').waitFor();
+    assert.equal(await quiz.locator('.choice:disabled').count(),question.choices.length);
+    await page.keyboard.press('Escape');
+    const progress=await page.evaluate(id=>blankReviews.read(blankReviews.key(id,'R','unopened')),first.id);
+    assert.equal(progress.index,0);
+    assert.deepEqual(progress.responses,[{id:'mc12',choice:question.right,correct:true}]);
+    // The group still opens on its first blank, independently of the answer at the end.
+    await page.locator('nav a[href="#home"]').click();
+    await page.getByRole('button',{name:'繼續複習',exact:true}).click();
+    const earlier=await page.evaluate(()=>byId.get('mc07'));
+    await quiz.getByRole('heading',{name:earlier.prompt}).waitFor();
+    await quiz.locator('.choice').nth(earlier.right).click();
+    await quiz.locator('.feedback').waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('nav a[href="#mock"]').click();
+    await page.getByRole('button',{name:'開始 C 卷',exact:true}).click();
+    await page.locator('#mock-paper').waitFor();
+    await page.getByRole('button',{name:'交卷',exact:true}).click();
+    await page.getByRole('button',{name:'返回模測清單'}).click();
+    await archive.locator('summary').click();
+    await reply.getByText('限時 C 卷 · 答對 0 題 ／ 答錯 1 題 ／ 留白 0 題').waitFor();
+    assert.deepEqual((await stored()).results[1],first);
+    await entry('step-check-reply-2').getByText('限時模測：待追蹤').waitFor();
+  } finally {await browser.close()}
+});
+
+test('a partial paper tracks its covered skill at timeout and keeps exhausted skills pending',async()=>{
+  const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE});
+  try {
+    const page=await seededPage(browser);
+    await finishChecks(page,['step-check-reply-1','step-check-docs-1']);
+    await page.evaluate(()=>{
+      const key='peakline-timed-mock-v1',mock=JSON.parse(localStorage.getItem(key));
+      for(const form of 'CDEFGHIJKLMNOPQRSTUVWXYZ') mock.results.unshift({...mock.results[0],id:form,form});
+      localStorage.setItem(key,JSON.stringify(mock));
+    });
+    await page.reload();
+    const archive=page.locator('#step-check-archive');
+    await archive.locator('summary').click();
+    await archive.getByRole('button',{name:'開始 B 卷 · 限時追蹤 1 項技巧'}).click();
+    for(let n=1;n<12;n++) {
+      await page.locator('#mock-paper[data-index="'+(n-1)+'"] [data-mock="next"]').click();
+    }
+    const right=await page.evaluate(()=>byId.get('mb12').right);
+    await page.locator('#mock-paper[data-index="11"] input').nth(right).check();
+    await page.waitForFunction(()=>document.querySelector('#mock-answered')?.textContent==='1');
+    await page.clock.fastForward('08:01');
+    await page.getByRole('button',{name:'回看隔天驗證履歷'}).click();
+    await archive.getByText('限時 B 卷 · 答對 1 題 ／ 答錯 0 題 ／ 留白 0 題').waitFor();
+    await archive.getByText('沒有涵蓋待追蹤技巧的新卷，已保留：間接回應。').waitFor();
+    assert.equal(await archive.locator('[data-mock^="track-"]').count(),0);
+    await page.reload();
+    await archive.locator('summary').click();
+    await archive.getByText('限時模測：待追蹤').waitFor();
+  } finally {await browser.close()}
+});
+
 test('local midnight unlocks one unseen check across skills; six checks link to immutable original records',async()=>{
   const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE});
   try {
