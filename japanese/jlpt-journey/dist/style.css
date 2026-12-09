@@ -1086,6 +1086,23 @@ progress {
 .mixed-scores small {
   display: block;
 }
+.mistake-comparison {
+  font-size: 1rem;
+}
+.mistake-comparison summary {
+  padding-block: .45rem;
+}
+.comparison-papers section {
+  padding: .8rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+}
+.mistake-comparison h3, .mistake-comparison p {
+  margin: .55rem 0;
+}
+.mistake-comparison [lang="ja"] strong {
+  color: var(--red);
+}
 @media (max-width: 720px) {
   .week-pair {
     grid-template-columns: 1fr;

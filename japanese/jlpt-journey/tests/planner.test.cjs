@@ -45,6 +45,39 @@ const { focusBank, focusProgress, nextFocusTask } = vm.runInContext(
 );
 const { mixedQuiz, mixedQuizB, gradeMixed, mixedResult, bUnlockTime } =
   vm.runInContext("({mixedQuiz, mixedQuizB, gradeMixed, mixedResult, bUnlockTime})", context);
+test("weekly comparisons use both submitted choices and keep remedial questions out of the report", () => {
+  const state = { ...fresh(), days: [], answers: 0 };
+  const ui = vm.createContext({
+    state, mockBook: { history: [] }, document: { addEventListener() {} },
+    focusProgress, nextFocusTask, mixedQuizB, mockEscape: String,
+  });
+  vm.runInContext(readFileSync(path.join(root, "weekly-ui.js"), "utf8"), ui);
+  const start = Date.parse("2026-12-04T14:30:00+08:00");
+  const wrong = (q, offset) => (q.answer + offset) % q.options.length;
+  gradeMixed(state, mixedQuiz.map((t) => wrong(t.question, 1)), "2026-12-04", start);
+  gradeMixed(state, mixedQuizB.map((t) => wrong(t.question, 2)), "2026-12-11", start + 7 * 86400000, "B");
+  const prior = ui.weeklyFocus("2026-11-30", "2026-12-06", "2026-12-07");
+  assert.ok(!prior.includes("對照兩次作答"));
+  const snapshot = JSON.stringify(state);
+  const report = ui.weeklyFocus("2026-12-07", "2026-12-13", "2026-12-14");
+  const comparisons = report.match(/<details class="mistake-comparison">[\s\S]*?<\/details>/g);
+  assert.equal(comparisons.length, 6);
+  for (const a of mixedQuiz) {
+    const b = mixedQuizB.find((t) => t.key === a.key);
+    const comparison = comparisons.find((html) => html.includes(a.question.prompt));
+    for (const [q, offset] of [[a.question, 1], [b.question, 2]]) {
+      assert.ok(comparison.includes(q.prompt) && comparison.includes(q.options[wrong(q, offset)]));
+      assert.ok(comparison.includes(q.options[q.answer]));
+    }
+    assert.equal(b.contrast.readings.length, 2);
+    for (const [form, note] of b.contrast.readings) {
+      assert.ok(comparison.includes(b.contrast.before + "<strong>" + form + "</strong>" + b.contrast.after));
+      assert.ok(comparison.includes(note));
+    }
+    for (const q of [...a.checks, b.check]) assert.ok(!report.includes(q.prompt) && !report.includes(q.why));
+  }
+  assert.equal(JSON.stringify(state), snapshot);
+});
 test("the six mixed quiz questions and their transfer items are exclusive to this paper", () => {
   const otherQuestions = [
     ...course.flatMap((level) => [...level.diagnostic, ...level.lessons.flatMap((u) => u.questions)]),

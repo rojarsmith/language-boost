@@ -18,6 +18,30 @@ function focusFollowup(topic) {
   return focusAction(row, day(), day()) + (row.due && topic.level > state.level && !topic.mixed
     ? "此考點會在學習級別達到 " + curriculum[topic.level].level + " 時排入課表。" : "");
 }
+function mixedMistakeComparison(topic, a, b) {
+  if (a?.correct !== false || b?.correct !== false) return "";
+  const paperB = mixedQuizB.find((item) => "mixed" + item.key === topic.key);
+  if (!paperB) return "";
+  // Only submitted paper questions belong here. Remedial scenarios have their
+  // own exposure tracking when the learner opens them from the daily plan.
+  const papers = [
+    { label: "A 卷", question: topic.starter, choice: a.choice },
+    { label: "B 卷", question: paperB.question, choice: b.choice },
+  ];
+  const cards = papers.map(({ label, question, choice }) =>
+    "<section><h3>" + label + "</h3><p>" + mockEscape(question.prompt) +
+    "</p><p><b>我的選項</b>　" + mockEscape(question.options[choice] ?? "未記錄") +
+    "</p><p><b>正解</b>　" + mockEscape(question.options[question.answer]) + "</p></section>"
+  );
+  const { before, after, readings } = paperB.contrast;
+  const examples = readings.map(([grammar, note]) =>
+    '<p><span lang="ja">' + mockEscape(before) + "<strong>" + mockEscape(grammar) + "</strong>" +
+    mockEscape(after) + "</span><br>" + mockEscape(note) + "</p>"
+  );
+  return '<details class="mistake-comparison"><summary aria-label="對照兩次作答：' +
+    mockEscape(topic.title) + '">對照兩次作答</summary><div class="week-pair comparison-papers">' +
+    cards.join("") + "</div><h3>同一情境的兩種說法</h3>" + examples.join("") + "</details>";
+}
 function weeklyFocus(start, end, next) {
   const rows = focusProgress(state, mockBook.history, end);
   const items = [];
@@ -41,7 +65,7 @@ function weeklyFocus(start, end, next) {
         "<div><dt>A 卷</dt><dd>" + grade(a) + "</dd></div><div><dt>三天後補強</dt><dd>" + followup +
         "</dd></div><div><dt>B 卷</dt><dd>" + grade(b) + "</dd></div></dl>" +
         (later.length ? "<div>B 卷後本週補強 " + practice(later) + "</div>" : "") +
-        "<div>" + focusAction(row, end, next) + "</div></li>");
+        "<div>" + focusAction(row, end, next) + "</div>" + mixedMistakeComparison(row.topic, a, b) + "</li>");
       continue;
     }
     const evidence = checks.length
