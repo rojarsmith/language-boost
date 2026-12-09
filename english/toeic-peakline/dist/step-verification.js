@@ -81,11 +81,52 @@ function createStepVerification({result,save,stepPrefix,stepFields,skillByPart})
       '<button type="button" class="text-btn" id="history-'+check.q.id+'" data-mock="step-check-review" data-check="'+check.q.id+'">回看驗證依據</button>' : '');
   }
 
+  function archive(sourceLabel) {
+    const pool = checks(); // One storage key per dedicated question, written on first submission.
+    const dateLabel = date => /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : '日期未記錄';
+    const sections = [2,7].map(part=>{
+      const recent = pool.filter(({q,record})=>q.part===part && record?.answer)
+        .sort((a,b)=>(b.record.finishedDay || '').localeCompare(a.record.finishedDay || '')).slice(0,3);
+      const counts = {missed:0,wrong:0,right:0};
+      const rows = recent.map(({q,record})=>{
+        const stage = shortlist.stage(q,record.answer);
+        counts[stage]++;
+        const label = dateLabel(record.finishedDay)+' · '+sourceLabel(result(record.item)?.source);
+        return '<li><button type="button" class="text-btn" id="archive-'+q.id+'" data-mock="step-check-review" data-check="'+q.id+'">'+
+          label+' · '+shortlist.labels[stage]+'</button></li>';
+      }).join('');
+      const summary = Object.entries(counts).map(([stage,n])=>shortlist.labels[stage]+' '+n+' 題').join(' ／ ');
+      return '<section><h3>Part '+part+' · '+focusSkills[skillByPart[part]].name+'</h3><p>'+summary+'</p>'+
+        (rows?'<ul>'+rows+'</ul>':'<p class="meta">尚無已送出的驗證。</p>')+'</section>';
+    }).join('');
+
+    const waiting = [], exhausted = [];
+    for (const item of similarQuestions) {
+      const done = result(item.id,stepPrefix), original = result(item.id);
+      if (!done || !original) continue;
+      const check = pool.find(({record})=>record?.item===item.id);
+      if (check?.record.answer) continue;
+      const noQuestions = !check && !pool.some(({q,record})=>q.part===item.part && !record);
+      const date = check ? '開題 '+dateLabel(check.record.startedDay) :
+        done.completedDay ? '回練 '+dateLabel(done.completedDay) : '回練日期未記錄';
+      const status = check ? ' · 已開題' : '';
+      (noQuestions?exhausted:waiting).push('<li>'+date+' · '+sourceLabel(original.source)+' · Part '+item.part+' '+skill(item)+status+'</li>');
+    }
+    const pending = (title,rows)=>rows.length?'<h4>'+title+'</h4><ul>'+rows.join('')+'</ul>':'';
+    const open = document.getElementById('step-check-archive')?.open;
+    return '<details class="panel resource" id="step-check-archive"'+(open?' open':'')+'><summary>隔天驗證履歷</summary>'+
+      '<p class="meta">每項技巧列出最近 3 次已送出的驗證。點選紀錄可回看判斷與依據。</p>'+
+      '<div class="outcome-sections">'+sections+'</div><h3>待驗證紀錄</h3>'+
+      (pending('未送出',waiting)+pending('題庫已用完',exhausted) || '<p class="meta">目前沒有待驗證紀錄。</p>')+'</details>';
+  }
+
   function show(q,record,returnId) {
     const item = similarQuestions.find(i=>i.id===record.item);
     const context = q.mode==='L' ? '<audio class="audio" controls aria-label="驗證題錄音" src="audio/'+q.id+'.mp3"></audio>' :
       '<p class="passage" lang="en">'+q.material+'</p><h3 lang="en">'+q.prompt+'</h3>';
-    const recap = record.answer ? trail(item,result(item.id),completion(item),{q,record}) : '';
+    const original = item && result(item.id), done = item && result(item.id,stepPrefix);
+    const recap = !record.answer ? '' : original && done ? trail(item,original,done,{q,record}) :
+      '<p class="meta">這筆驗證缺少首次判斷或回練紀錄。</p>';
     modal(quizHeading('隔天新題驗證','Part '+q.part+' · '+skill(q))+'<div data-review-return="'+returnId+'">'+
       context+shortlist.body(q,record.answer,'step-check-answer')+recap+'</div>');
     dialog.querySelector(record.answer?'.feedback h3':'#quiz-title').focus();
@@ -97,13 +138,14 @@ function createStepVerification({result,save,stepPrefix,stepFields,skillByPart})
     const id = control.dataset.check || control.closest('[data-compare-question]')?.dataset.compareQuestion;
     const q = stepVerificationQuestions.find(item=>item.id===id);
     if (!q) return;
+    if (command==='step-check-review') {
+      const record = result(id,prefix);
+      if (record?.answer) show(q,record,control.id);
+      return;
+    }
     function update() {
       if (!control.isConnected) return;
       let record = result(id,prefix);
-      if (command==='step-check-review') {
-        if (record?.answer) show(q,record,control.id);
-        return;
-      }
       if (command==='step-check-open') {
         if (dialog.open) return;
         const offer = plan();
@@ -127,5 +169,5 @@ function createStepVerification({result,save,stepPrefix,stepFields,skillByPart})
     update();
   }
 
-  return {prefix,home,history,handle};
+  return {prefix,home,history,archive,handle};
 }

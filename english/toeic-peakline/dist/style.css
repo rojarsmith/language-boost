@@ -19,6 +19,8 @@ dialog{width:min(600px,calc(100% - 28px));max-height:90vh;max-height:90dvh;borde
 .trend-scroll { overflow-x:auto; margin-top:.75rem; }
 #blank-outcomes { margin-top:1rem; }
 #blank-outcomes summary { font-weight:650; padding:.45rem 0; }
+#step-check-archive > summary { font-weight:650; cursor:pointer; }
+#step-check-archive .text-btn { text-align:start; }
 .outcome-sections { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap:1rem; }
 .outcome-group { padding:.65rem 0; border-bottom:1px solid var(--line); }
 .outcome-group > button { display:block; margin-top:.5rem; }

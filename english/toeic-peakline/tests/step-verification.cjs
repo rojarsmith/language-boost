@@ -134,6 +134,12 @@ test('undated steps wait a local day; an exhausted skill stays pending while the
     await daily.waitFor();
     assert.equal(await daily.getAttribute('data-item'),'similar-docs-1');
     await page.locator('nav a[href="#mock"]').click();
+    const archive=page.locator('#step-check-archive');
+    await archive.locator('summary').click();
+    const exhausted=archive.getByRole('heading',{name:'題庫已用完',exact:true});
+    await exhausted.waitFor();
+    assert.match(await exhausted.locator('+ ul').innerText(),/A 卷 · 第 2 題 · Part 2 間接回應/);
+    assert.match(await archive.getByRole('heading',{name:'未送出',exact:true}).locator('+ ul').innerText(),/A 卷 · 第 12 題 · Part 7 跨文件核對/);
     await page.locator('#blank-outcomes > summary').click();
     await page.locator('#comparison-2-missed > summary').click();
     await page.getByText('隔天新題驗證：同技巧驗證題已用完，保留待驗證紀錄。',{exact:true}).waitFor();
@@ -167,5 +173,84 @@ test('two home tabs share one daily question and keep the first submitted judgme
       await page.getByRole('button',{name:'查看今日驗證結果'}).waitFor();
     }
     assert.equal(await second.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith(similarPractice.verification.prefix)).length),1);
+    await second.locator('nav a[href="#mock"]').click();
+    await second.locator('#step-check-archive > summary').click();
+    await second.locator('#step-check-archive').getByText('沒圈到正解 0 題 ／ 圈到但選錯 0 題 ／ 最後選對 1 題',{exact:true}).waitFor();
+  } finally { await browser.close(); }
+});
+
+test('archive keeps independent three-check windows and recalls evidence after the source paper leaves the trend',async()=>{
+  const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE});
+  try {
+    const page=await seededPage(browser);
+    await page.setViewportSize({width:360,height:800});
+    await page.evaluate(()=>{
+      const key='peakline-timed-mock-v1', mock=JSON.parse(localStorage.getItem(key));
+      for (const [i,form] of ['B','C','D'].entries()) mock.results.unshift({
+        ...mock.results.at(-1),form,id:form,started:3+2*i,finished:4+2*i,choices:Array(12).fill(null)
+      });
+      localStorage.setItem(key,JSON.stringify(mock));
+      // Add a fourth check to the test pool to exercise the cap as the real bank grows.
+      stepVerificationQuestions.push({...stepVerificationQuestions[0],id:'older-reply'});
+      const outcomes=['missed','wrong','right','wrong'];
+      for (const [i,item] of similarQuestions.entries()) {
+        const q=stepVerificationQuestions[i];
+        const choices=q.choices.map((_,i)=>i).filter(i=>i!==q.right);
+        localStorage.setItem(similarPractice.stepPrefix+item.id,JSON.stringify({completedDay:'2030-02-01',answers:item.clues.map(()=>0)}));
+        if (i===5) continue;
+        const record={item:item.id,startedDay:'2030-02-02'};
+        if (i<4) {
+          const stage=outcomes[i],choice=stage==='right'?q.right:choices[0];
+          record.finishedDay=['2030-02-04','2030-02-06','2030-02-03','2030-02-05'][i];
+          record.answer={pair:stage==='missed'?choices.slice(0,2):[q.right,choices[0]],choice,correct:choice===q.right};
+        }
+        localStorage.setItem(similarPractice.verification.prefix+q.id,JSON.stringify(record));
+      }
+      localStorage.setItem(similarPractice.verification.prefix+'older-reply',JSON.stringify({
+        item:'older-item',finishedDay:'2030-02-02',answer:{pair:[0,1],choice:0,correct:true}
+      }));
+      render();
+    });
+    const archive=page.locator('#step-check-archive');
+    assert.equal(await archive.getAttribute('open'),null);
+    assert.equal(await page.locator('table.mock-trend').getByRole('button',{name:'回看 A 卷'}).count(),0);
+    const snapshot=()=>page.evaluate(()=>({...localStorage}));
+    const before=await snapshot();
+    await archive.locator('summary').press('Enter');
+    const [listening,reading]=await archive.locator('.outcome-sections > section').all();
+    await listening.getByText('沒圈到正解 1 題 ／ 圈到但選錯 1 題 ／ 最後選對 1 題',{exact:true}).waitFor();
+    await reading.getByText('沒圈到正解 0 題 ／ 圈到但選錯 1 題 ／ 最後選對 0 題',{exact:true}).waitFor();
+    assert.deepEqual(await listening.getByRole('button').allTextContents(),[
+      '2030-02-06 · A 卷 · 第 2 題 · 圈到但選錯','2030-02-04 · A 卷 · 第 2 題 · 沒圈到正解','2030-02-03 · A 卷 · 第 2 題 · 最後選對'
+    ]);
+    assert.equal(await reading.getByRole('button').count(),1);
+    const pending=archive.getByRole('heading',{name:'未送出',exact:true}).locator('+ ul');
+    assert.equal(await pending.getByRole('listitem').count(),2);
+    await pending.getByText('開題 2030-02-02 · A 卷 · 第 12 題 · Part 7 跨文件核對 · 已開題',{exact:true}).waitFor();
+    const quiz=page.getByRole('dialog');
+    for (const [subject,part] of [[listening,2],[reading,7]]) {
+      const button=subject.getByRole('button').first();
+      await button.press('Enter');
+      await quiz.getByText(/首次判斷：/).waitFor();
+      await quiz.getByText(/回練內容：/).waitFor();
+      await quiz.getByText(/隔天新題驗證：圈到但選錯/).waitFor();
+      if (part===2) {
+        const audio=quiz.getByLabel('驗證題錄音');
+        assert.equal(await audio.getAttribute('src'),'audio/step-check-reply-2.mp3');
+        assert(await audio.evaluate(async el=>{await el.play();el.pause();return el.duration>0}));
+      } else {
+        const evidence=await page.evaluate(()=>stepVerificationQuestions.find(q=>q.id==='step-check-docs-1').evidence);
+        assert.equal(await quiz.locator('blockquote').innerText(),evidence);
+      }
+      // Closing the dialog redraws the list and restores focus in its close event.
+      await quiz.evaluate(el=>{window.reviewClosed=new Promise(resolve=>el.addEventListener('close',()=>resolve(true),{once:true}))});
+      await page.keyboard.press('Escape');
+      await page.evaluate(()=>window.reviewClosed);
+      assert(await button.evaluate(el=>document.activeElement===el));
+    }
+    assert.deepEqual(await snapshot(),before);
+    await page.reload();
+    await archive.locator('summary').click();
+    await reading.getByRole('button',{name:'2030-02-05 · A 卷 · 第 12 題 · 圈到但選錯'}).waitFor();
   } finally { await browser.close(); }
 });

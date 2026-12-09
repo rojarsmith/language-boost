@@ -32,6 +32,8 @@ When the original and new item missed the same step, **回練這一步** opens f
 
 From the next local calendar day, **隔天新題驗證** on the home page offers one unseen item across both skills. There are three dedicated items per skill. Older eligible exercises go first. An opened check stays available until submitted, and a submission uses that day's slot. The original history shows the initial shortlist, the completed exercise, and the verification outcome and evidence. An exhausted pool leaves its exercise pending. For legacy completions without a date, the wait starts on the first visit after the update.
 
+On the timed mock list, expand **隔天驗證履歷** for the last three submitted checks per skill. Each dated entry identifies its original paper and question number and opens the saved judgment, exercise and verification evidence. This history remains available after the paper leaves the three-paper trend. Unsubmitted and exhausted-pool items appear separately from the submitted counts.
+
 For newly started timed papers, **作答節奏回顧** shows how many listening and reading questions were answered, opened but left blank, or never opened. Returning to a question counts it once. The result records manual submission or timeout. Papers started before visit tracking show **無作答節奏紀錄**.
 
 Choose **重做** in a pacing cell to retry its original questions without a timer. Each submission saves progress separately for each section and blank category in this browser. After closing or reloading, **繼續** returns to the current question, including its answer and explanation if already answered. **查看結果** reopens the completed group’s score. The table keeps the original blank counts alongside the review progress.

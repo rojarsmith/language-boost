@@ -85,6 +85,16 @@ const timedMock = (() => {
     return exam.kind === 'short' ? '短版驗證' : exam.form + ' 卷';
   }
 
+  // The suffix is the original question ID; the attempt ID before it is URL-encoded.
+  function sourceQuestionLabel(source) {
+    const id = source?.split(':').at(-1);
+    for (const form of forms) {
+      const index = papers[form].findIndex(q=>q.id===id);
+      if (index!==-1) return form+' 卷 · 第 '+(index+1)+' 題';
+    }
+    return '原卷題號未記錄';
+  }
+
   function labels(exam) {
     return examQuestions(exam).map((q, i) => {
       const choice = exam.choices[i];
@@ -335,7 +345,8 @@ const timedMock = (() => {
       '<section class="panel"><h2>8 分鐘聽讀短模測</h2><p class="sub">每卷 12 題，先聽力 6 題，再閱讀 6 題。兩部分共用 8 分鐘。可回頭改答或重播錄音；交卷後才顯示答案與解析。切換頁面或關閉瀏覽器時，時間繼續計算。</p>' +
       goalNotice(record.pacingGoal) + (offer || '<p>建議從 ' + next + ' 卷開始。各卷題目獨立，未作答算錯。</p>') + '<div class="result-buttons">' +
       forms.map(form => action('開始 ' + form + ' 卷', 'start-' + form, !!offer || form !== next)).join('') +
-      '</div></section>' + listeningReadingTrend(record) + '<section class="panel resource"><h2>模測紀錄</h2>' +
+      '</div></section>' + listeningReadingTrend(record) + similarPractice.verification.archive(sourceQuestionLabel) +
+      '<section class="panel resource"><h2>模測紀錄</h2>' +
       (history ? '<ul class="score-list">' + history + '</ul>' : '<p class="meta">交卷後，可在這裡查看兩科答對題數與逐題檢討。</p>') + '</section>';
   }
 
@@ -911,7 +922,7 @@ const timedMock = (() => {
   }
   function syncStorage(e) {
     if (e.key?.startsWith(similarPractice.stepPrefix) || e.key?.startsWith(similarPractice.verification.prefix)) {
-      if (!dialog.open && (screen==='home' || main.querySelector('#blank-outcomes'))) render();
+      if (!dialog.open && (screen==='home' || main.querySelector('#step-check-archive'))) render();
       return;
     }
     if ([listeningReview.prefix,readingReview.prefix,readingComparison.prefix,listeningComparison.prefix,similarPractice.prefix].some(prefix=>e.key?.startsWith(prefix))) {
