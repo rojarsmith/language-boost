@@ -60,12 +60,18 @@ test('archive starts the best unseen paper and links only the first submission t
     await page.getByRole('button',{name:'下一題'}).click();
     const wrong=await page.evaluate(()=>(byId.get('mc02').right+1)%3);
     await page.locator('input[name="mock-choice"]').nth(wrong).check();
+    await page.getByLabel('我在猶豫').check();
     await page.getByRole('button',{name:'交卷',exact:true}).click();
     await page.getByRole('button',{name:'回看隔天驗證履歷'}).click();
     const first=(await stored()).results[0];
     const entry=id=>archive.locator('li').filter({has:page.locator('#archive-'+id)});
     const reply=entry(ids[0]),docs=entry(ids[1]);
     await reply.getByText('限時 C 卷 · 答對 0 題 ／ 答錯 1 題 ／ 留白 0 題').waitFor();
+    await reply.getByText('同技巧曾猶豫 1 題（答對 0、答錯 1、留白 0）').waitFor();
+    await docs.getByText('同技巧曾猶豫 0 題').waitFor();
+    await reply.getByRole('button',{name:'第 2 題 · 間接回應'}).click();
+    await quiz.locator('[data-compare-question="mc02"]').waitFor();
+    await page.keyboard.press('Escape');
     await docs.getByText('限時 C 卷 · 答對 0 題 ／ 答錯 0 題 ／ 留白 1 題').waitFor();
     await entry(ids[2]).getByText('限時 C 卷 · 答對 0 題 ／ 答錯 0 題 ／ 留白 1 題').waitFor();
     await entry('step-check-reply-2').getByText('限時模測：待追蹤').waitFor();

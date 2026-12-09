@@ -10,6 +10,11 @@ dialog{width:min(600px,calc(100% - 28px));max-height:90vh;max-height:90dvh;borde
 .mock-options legend { font-size:1.25rem; font-weight:650; margin-bottom:12px; }
 .mock-options input { accent-color:var(--green); }
 .mock-options label { cursor:pointer; }
+.hesitation-flag { display:inline-flex; align-items:center; gap:.5rem; min-height:44px; padding-inline:.6rem; cursor:pointer; }
+.hesitation-flag input { accent-color:var(--green); }
+#hesitation-summary > div { margin-top:.8rem; }
+#hesitation-summary ul { display:flex; align-items:center; gap:.65rem 1rem; flex-wrap:wrap; padding:0; list-style:none; }
+#hesitation-summary small { display:block; }
 .mock-options label:has(:checked) { border-color:var(--green); background:#edf4e8; }
 #mock-clock { font-variant-numeric:tabular-nums; }
 .pacing { width:100%; max-width:36rem; border-collapse:collapse; font-variant-numeric:tabular-nums; }

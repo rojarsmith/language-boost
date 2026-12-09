@@ -1,5 +1,4 @@
-function createQuestionReview({part, prefix, command, title, heading, later, understood, verb, body, getAnswer}) {
-  const start = command+'-start';
+function questionReviewStore(prefix, title, defaults = {}) {
   const unsaved = new Map();
 
   function progress(key) {
@@ -8,7 +7,7 @@ function createQuestionReview({part, prefix, command, title, heading, later, und
       const saved = JSON.parse(localStorage.getItem(key));
       if (Array.isArray(saved?.answers)) return saved;
     } catch {}
-    return {answers:[], rated:0, understanding:null};
+    return {answers:[], ...defaults};
   }
 
   function save(key, record) {
@@ -24,6 +23,13 @@ function createQuestionReview({part, prefix, command, title, heading, later, und
   function questionKey(examId,id) {
     return prefix + encodeURIComponent(examId) + ':' + id;
   }
+
+  return {questionKey,progress,save};
+}
+
+function createQuestionReview({part, prefix, command, title, heading, later, understood, verb, body, getAnswer}) {
+  const start = command+'-start';
+  const {questionKey,progress,save} = questionReviewStore(prefix,title,{rated:0,understanding:null});
 
   function items(groups) {
     return groups.flatMap(({exam,items}) => items.filter(({q}) => q.part === part).map(({q,number}) => {

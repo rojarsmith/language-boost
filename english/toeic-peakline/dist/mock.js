@@ -184,6 +184,7 @@ const timedMock = (() => {
           encodeURIComponent(exam.id)+'" data-question="'+q.id+'">複習第 '+(index+1)+' 題留白</button>';
       });
       return '<p>限時 '+examLabel(exam)+' · 答對 '+counts.right+' 題 ／ 答錯 '+counts.wrong+' 題 ／ 留白 '+counts.blank+' 題</p>'+
+        hesitationReview.tracked(exam,rows,type,id)+
         (counts.wrong ? btn('加練'+focusSkills[type].name,'start-'+type,'action light') : '')+blanks.join('');
     }
     return similarPractice.verification.archive(sourceQuestionLabel,offer,outcome);
@@ -407,6 +408,8 @@ const timedMock = (() => {
       '<progress class="mock-progress" aria-label="已答題數" value="' + count + '" max="' + paper.length + '"></progress>' +
       context + (q.part === 2 ? '<p class="meta">聽完問題與三個回應後，選出最適合的一項。</p>' : '') +
       '<fieldset class="mock-options"><legend lang="en">' + q.prompt + '</legend><div class="answer-grid">' + options + '</div></fieldset>' +
+      (exam.kind === 'short' ? '' : '<label class="hesitation-flag" for="mock-hesitant"><input id="mock-hesitant" name="mock-hesitant" type="checkbox"'+
+        (exam.hesitant?.includes(index) ? ' checked' : '')+'>我在猶豫</label>') +
       '<div class="result-buttons">' + (index ? action('上一題', 'prev', true) : '') +
       (index < paper.length - 1 ? action('下一題', 'next') : '') + action('交卷', 'finish', index < paper.length - 1) + '</div></section>';
   }
@@ -741,7 +744,7 @@ const timedMock = (() => {
     const byMode = mode => rows.filter(row => row.q.mode === mode && row.correct).length;
     const details = rows.map(({q, choice, correct}, i) => {
       const status = choice === null ? '未作答' : correct ? '答對' : '答錯';
-      return '<details><summary>第 ' + (i + 1) + ' 題 · ' + q.skill + ' · ' + status + '</summary>' +
+      return '<details id="detail-'+q.id+'"><summary>第 ' + (i + 1) + ' 題 · ' + q.skill + ' · ' + status + '</summary>' +
         answerExplanation(q,choice,i+1)+'</details>';
     }).join('');
     const short = exam.kind === 'short';
@@ -751,7 +754,7 @@ const timedMock = (() => {
       (short ? '' : '<p>聽力 ' + byMode('L') + ' / 6　 ·　閱讀 ' + byMode('R') + ' / 6</p><p class="meta">短模測只記錄原始答對題數。</p>') + '<div class="result-buttons">' +
       '<a class="action light" href="#home">查看今日訓練</a><a class="action light" href="#review">開啟錯題本</a>' +
       action('返回模測清單', 'list', true) + (exam.stepCheckIds?.length ? action('回看隔天驗證履歷','transfer-history',true) : '') +
-      '</div></section>' + pacingReview(exam, counts) + goalReview(exam, counts, record) + focusOutcome(exam, rows, firstAttempts) +
+      '</div></section>' + hesitationReview.summary(exam,rows) + pacingReview(exam, counts) + goalReview(exam, counts, record) + focusOutcome(exam, rows, firstAttempts) +
       (short ? '' : focusReview(firstAttempts.filter(r => r.kind !== 'short').slice(-3))) +
       '<section class="panel resource"><h2>逐題檢討</h2>' + details + '</section>';
   }
@@ -777,12 +780,20 @@ const timedMock = (() => {
   }
 
   document.addEventListener('change', e => {
-    const radio = e.target;
-    if (radio.name !== 'mock-choice') return;
+    const input = e.target;
+    if (input.name !== 'mock-choice' && input.name !== 'mock-hesitant') return;
+    const checked = input.checked;
     change(record => {
       const exam = record.active;
-      if (!matches(exam, radio)) return false;
-      exam.choices[exam.index] = Number(radio.value);
+      if (!matches(exam, input)) return false;
+      if (input.name === 'mock-hesitant') {
+        if (exam.kind === 'short') return false;
+        const marked = new Set(exam.hesitant);
+        if (checked) marked.add(exam.index); else marked.delete(exam.index);
+        exam.hesitant = [...marked];
+        return true;
+      }
+      exam.choices[exam.index] = Number(input.value);
       const count = exam.choices.filter(Number.isInteger).length;
       document.querySelector('#mock-answered').textContent = count;
       document.querySelector('.mock-progress').value = count;
@@ -794,6 +805,17 @@ const timedMock = (() => {
     const control = e.target.closest('[data-mock]');
     if (!control) return;
     const name = control.dataset.mock;
+    if (name.startsWith('hesitation-')) {
+      if (name === 'hesitation-detail') {
+        const detail = document.getElementById(control.getAttribute('aria-controls'));
+        if (detail) {detail.open = true; detail.querySelector('summary').focus()}
+      } else if (name === 'hesitation-open' && !dialog.open) {
+        const record = read();
+        const exam = record.results.find(r=>encodeURIComponent(r.id) === control.dataset.result);
+        if (exam && !record.active) hesitationReview.open(exam,examQuestions(exam),control);
+      }
+      return;
+    }
     if (name==='track-blank') {
       const record = read();
       const exam = record.results.find(r=>encodeURIComponent(r.id)===control.dataset.result);
@@ -953,7 +975,7 @@ const timedMock = (() => {
         if (track && transfer?.best?.form!==form) return false;
         record.active = {id: crypto.randomUUID(), form, started: now, deadline: now + duration,
           focusChecks: unseen ? pending : [],
-          index: 0, opened: [0], choices: Array(papers[form].length).fill(null)};
+          index: 0, opened: [0], hesitant: [], choices: Array(papers[form].length).fill(null)};
         if (transfer) {
           const ids = transfer.pending.filter(check=>paperTestsSkill(form,check.type)).map(check=>check.id);
           if (ids.length) record.active.stepCheckIds = ids;
