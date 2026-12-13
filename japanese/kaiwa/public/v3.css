@@ -1,0 +1,36 @@
+[hidden]{display:none!important}
+nav{display:flex;gap:6px;margin:0 0 16px;flex-wrap:wrap}
+nav button{border:none;background:none}
+nav [aria-pressed=true]{background:#18594e;color:white}
+h2{margin:0 0 16px;font-size:21px}
+details{padding:10px 0;border-top:1px solid #e1e4dc;margin-top:8px}
+summary{cursor:pointer;font-weight:600}
+textarea{display:block;width:100%;padding:9px;border-radius:8px;font:inherit;resize:vertical}
+aside{display:flex;flex-direction:column;min-width:0}
+select,input,textarea,audio{max-width:100%}
+.tip,#draft,#timing,#session{font-size:14px;color:#526963;background:none;padding:5px 0;margin:0}
+#notice,#labState{color:#954129;white-space:pre-line}
+#goals,.plot,#summary{background:#eff5ee;border-radius:14px;padding:14px;margin:10px 0;overflow-wrap:anywhere}
+#goals label{display:block}
+#goals small{color:#8e472b}
+#phrase{flex:1;font-size:20px;min-width:200px}
+#lab{gap:12px}
+canvas,meter{width:100%}
+#refInfo{color:#17665e}
+#ownInfo{color:#b44124}
+#summary{display:flex;gap:25px;flex-wrap:wrap}
+#summary b{font-size:23px}
+#deck,#suggest,#diagnosis,#samples{overflow-wrap:anywhere;white-space:pre-wrap}
+#deck button,#samples button,#suggest button{margin:8px 8px 0 0}
+#trend div{display:grid;grid-template-columns:95px 1fr 60px;align-items:center;gap:12px}
+#trend i{background:#75a797;border-radius:5px;height:10px}
+#gpu,#speed{margin:8px 0}
+@media(max-width:760px){
+ aside{display:grid}
+ aside label:nth-child(5){grid-column:auto}
+ .wide,#start,#credit,aside label:has(#voice){grid-column:1/-1}
+ nav{display:grid;grid-template-columns:1fr 1fr}
+ .page,.row,article,section{min-width:0}
+ #log{max-height:48vh}
+ #talk section{grid-template-columns:minmax(0,1fr)}
+}

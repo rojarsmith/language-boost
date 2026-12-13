@@ -8,6 +8,10 @@ import urllib.request
 import urllib.parse
 from practice import router, ROLES
 import wave
+import learning
+import audio_tools
+import emotion
+from fastapi import WebSocket
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -24,6 +28,7 @@ sys.path.extend(str(CACHE / name) for name in ("ja-deps", "jp-tts-engine"))
 os.environ.update(HF_HUB_OFFLINE="1", USE_TF="0")
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(router)
+app.include_router(learning.router)
 lock = threading.Lock()
 ENGINE = "http://127.0.0.1:50021"
 
@@ -75,7 +80,8 @@ async def local(request: Request, call_next):
 
 class Speech(BaseModel):
     role: str = "teacher"
-    voice: Literal["voicevox", "jf_alpha", "jf_tebukuro", "jf_gongitsune", "jf_nezumi",
+    mood: Literal["warm","firm","happy","concern"] = "warm"
+    voice: Literal["qwen","voicevox", "jf_alpha", "jf_tebukuro", "jf_gongitsune", "jf_nezumi",
                    "af_heart", "af_bella", "bf_emma"]
     text: str = Field(min_length=1, max_length=400)
 
@@ -91,6 +97,15 @@ def pipeline(code):
 
 @app.post("/speak")
 def speak(data: Speech):
+    if data.role not in ROLES:
+        raise HTTPException(400)
+    if data.voice == "qwen":
+        role = ROLES[data.role]
+        try:
+            audio,rate,device = emotion.design(data.text,role[3],data.mood,role[4])
+        except (OSError,RuntimeError,ImportError,ValueError) as exc:
+            raise HTTPException(503,"情感模型無法載入，請改選角色原聲或檢查顯存") from exc
+        return wav_response(audio,rate,device)
     if data.voice == "voicevox":
         if data.role not in ROLES:
             raise HTTPException(400)
@@ -104,11 +119,15 @@ def speak(data: Speech):
         audio = [part.audio.numpy() for part in pipeline(code)(data.text, voice=voice)]
     if not audio:
         raise HTTPException(422, "無法朗讀這句話")
+    return wav_response(np.concatenate(audio),24000,"cpu")
+
+
+def wav_response(audio,rate,device):
     buf = io.BytesIO()
     with wave.open(buf, "wb") as wav:
-        wav.setparams((1, 2, 24000, 0, "NONE", ""))
-        wav.writeframes((np.clip(np.concatenate(audio), -1, 1) * 32767).astype("<i2").tobytes())
-    return Response(buf.getvalue(), media_type="audio/wav")
+        wav.setparams((1, 2, rate, 0, "NONE", ""))
+        wav.writeframes((np.clip(audio, -1, 1) * 32767).astype("<i2").tobytes())
+    return Response(buf.getvalue(), media_type="audio/wav",headers={"X-Device":device})
 
 
 @lru_cache
@@ -131,6 +150,23 @@ def listen(lang: Literal["ja", "en"], data: bytes = Body(media_type="application
     if not text:
         raise HTTPException(422, "沒有辨識到語句，請再說一次")
     return {"text": text}
+
+
+@app.websocket("/vad")
+async def vad(ws: WebSocket):
+    await audio_tools.detect(ws,host)
+
+
+@app.post("/pitch")
+def pitch(data: bytes = Body(media_type="application/octet-stream")):
+    if len(data)%4:
+        raise HTTPException(400)
+    return audio_tools.pitch(np.frombuffer(data,dtype="<f4"))
+
+
+@app.get("/gpu")
+def gpu():
+    return audio_tools.telemetry()
 
 
 app.mount("/", StaticFiles(directory=ROOT / "public", html=True))

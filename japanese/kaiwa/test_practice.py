@@ -7,6 +7,10 @@ from unittest.mock import patch
 from fastapi import HTTPException
 
 import practice as api
+import learning
+import audio_tools
+import numpy as np
+from datetime import date, timedelta
 
 
 class PracticeTests(unittest.TestCase):
@@ -53,6 +57,70 @@ class PracticeTests(unittest.TestCase):
             self.assertEqual(row['text'], role[2])
             api.reply(row['id'], api.Answer(text='こんにちは', count=1))
             self.assertIn(role[3], self.model.call_args.args[0])
+
+    def test_profile_isolation_and_recall(self):
+        profile=learning.Profile(note="大阪が好き",style="丁寧に")
+        learning.save_profile("teacher","ja",profile)
+        self.assertEqual(learning.profile("teacher","ja"),profile.model_dump())
+        self.assertEqual(learning.profile("teacher","en")["note"],"")
+        self.assertEqual(learning.profile("partner","ja")["note"],"")
+        for i in range(7):
+            sid=api.begin(self.setup)["id"]
+            api.reply(sid,api.Answer(text="空港の切符" if i==0 else "お茶",count=1))
+            api.finish(sid)
+        self.assertIn("空港の切符","".join(api.memories("teacher","ja","空港")))
+        self.assertEqual(len(api.memories("teacher","ja","空港")),4)
+
+    def test_tasks(self):
+        for name,(role,title,twist,goals) in learning.MISSIONS.items():
+            setup=self.setup.model_copy(update=dict(mission=name,role=role))
+            sid=api.begin(setup)["id"]
+            for i,(_,example,_) in enumerate(goals):
+                result=api.reply(sid,api.Answer(text=example,count=i*2+1))
+                if not i:
+                    self.assertEqual(self.model.call_args.args[1]["complication"],twist)
+            self.assertTrue(result["task"]["complete"],name)
+            self.assertFalse(learning.goal(sid,learning.Check(index=0,done=False))["complete"])
+            learning.goal(sid,learning.Check(index=0,done=True))
+            api.finish(sid)
+        self.assertEqual(learning.dashboard()["missions"],8)
+
+    def test_cards_and_deletion(self):
+        correction=learning.rewrite(self.sid,learning.Rewrite(text="昨日、会社に行くました。"))
+        self.assertIn("昨日、会社に行きました。",correction["text"])
+        api.reply(self.sid,api.Answer(text="行くました",count=1))
+        suggestion=api.finish(self.sid)["suggestions"][0]
+        self.assertIn("行きました",suggestion["back"])
+        for _ in range(2):
+            learning.add_card(self.sid,learning.Card(**suggestion))
+        cards=learning.dashboard()["cards"]
+        self.assertEqual(len(cards),1)
+        cid=cards[0]["id"]
+        self.assertEqual(learning.rate(cid,"again")["due"],str(date.today()))
+        for interval in [1,3,7,14,30,30]:
+            with api.database() as db:
+                db.execute("UPDATE cards SET due=?",(str(date.today()),))
+            self.assertEqual(learning.rate(cid,"pass")["due"],str(date.today()+timedelta(days=interval)))
+            with self.assertRaises(HTTPException):
+                learning.rate(cid,"pass")
+        api.forget(self.sid)
+        self.assertFalse(learning.dashboard()["cards"])
+
+    def test_pitch_and_silence(self):
+        for hz in (100,220,350):
+            wave=np.sin(np.arange(16000)*2*np.pi*hz/16000)
+            self.assertLess(abs(audio_tools.pitch(wave)["median"]-hz),5)
+        with self.assertRaises(HTTPException):
+            audio_tools.pitch(np.zeros(16000))
+
+    def test_stream_failure_does_not_save_half_a_turn(self):
+        import io
+        r=api.record(self.sid)
+        with patch.object(api.urllib.request,"urlopen",return_value=io.BytesIO(
+                b'data: {"type":"message.delta","content":"ok"}\\n')):
+            chunks=list(api.events(r,["hi","test"]))
+        self.assertIn("error",json.loads(chunks[-1]))
+        self.assertEqual(api.record(self.sid)["lines"],r["lines"])
 
     def test_empty_and_stale(self):
         with self.assertRaises(HTTPException):

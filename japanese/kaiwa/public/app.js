@@ -9,7 +9,7 @@ let mic, speaking=false, audioKey, url, error='', progress='';
 function controls(){
   const active=sid&&!finished;
   const manual=mic&&!mic.auto;
-  for(const id of ['role','lang','scene','level','start']) ui[id].disabled=busy||!!active;
+  for(const id of ['role','lang','scene','level','start','mission']) ui[id].disabled=busy||!!active;
   for(const id of ['auto','end','mic','send','help','answer']) ui[id].disabled=busy||!active||!!manual;
   ui.mic.disabled=busy||!active||!!mic?.auto;
   if(mic?.auto) ui.auto.disabled=false;
@@ -24,8 +24,20 @@ function controls(){
   ui.voice.disabled=busy||!!manual||speaking;
   ui.show.disabled=!sid;
   ui.stop.disabled=player.paused;
+  ui.mood.disabled=ui.voice.disabled;
+  ui.role.disabled ||= !!ui.mission.value;
+  ui.scene.disabled ||= !!ui.mission.value;
+  ui.mission.disabled ||= ui.lang.value!=='ja';
+  ui.save.disabled=busy||profileLoading;
+  for(const key of ['note','style']) ui[key].disabled=busy||profileLoading;
+  ui.addPanel.hidden=!sid;
+  for(const b of document.querySelectorAll('nav button')) b.disabled=busy||!!mic;
+  for(const id of ['sample','echo','compare','example','phrase']) ui[id].disabled=busy||!!mic;
+  if(mic?.lab) ui.echo.disabled=false;
+  ui.echo.textContent=mic?.lab?'停止跟讀':'錄製跟讀';
+  if(error&&ui.talk.hidden) ui.notice.textContent=error;
   for(const b of ui.log.querySelectorAll('button')) b.disabled=busy||!!mic;
-  ui.status.textContent=error||progress||(speaking?'正在收音…':mic?.auto?'免按鍵已開啟 · 說完停頓一秒會自動送出':manual?'正在錄音，最長 30 秒':active?'戴上耳機後可開啟免按鍵，也可打字或錄音':'');
+  ui.status.textContent=error||progress||(speaking?'正在收音…':mic?.auto?'免按鍵已開啟 · Silero 偵測停頓後自動送出':manual?'正在錄音，最長 30 秒':active?'戴上耳機後可開啟免按鍵，也可打字或錄音':'');
 }
 function draw(){
   ui.log.replaceChildren();
@@ -44,6 +56,7 @@ function draw(){
         if(!text||text===line) return;
         const result=await api('correct/'+sid+'/'+i,{text,count:lines.length});
         lines[i]=result.text;
+        showTask(result.task);
         draw();
       });
       ui.log.append(edit);
@@ -59,15 +72,20 @@ function configure(){
   ui.scene.value=list[0];
   const options=Object.entries(voices[ui.lang.value]);
   if(ui.lang.value==='ja'&&role.speaker) options.unshift(['voicevox','角色原聲 · '+role.speaker]);
+  if(ui.lang.value==='ja') options.push(['qwen','Qwen3-TTS · 情感']);
   ui.voice.replaceChildren(...options.map(([k,v])=>new Option(v,k)));
   credit();
+  loadProfile();
 }
 function credit(){
-  ui.credit.textContent=ui.voice.value==='voicevox'?'VOICEVOX:'+roles[ui.role.value].speaker:'Kokoro · 本機語音';
+  ui.moodLabel.hidden=ui.voice.value!=='qwen';
+  ui.credit.textContent=ui.voice.value==='qwen'?'情感模式 · 首次合成較慢':ui.voice.value==='voicevox'?'VOICEVOX:'+roles[ui.role.value].speaker:'Kokoro · 本機語音';
 }
 function clearSession(){
-  player.pause();
+  interrupt();
   sid=null;
+  showTask(null);
+  ui.timing.textContent=ui.front.value=ui.back.value=ui.added.textContent="";
   lines=[];
   finished=false;
   revealed=-1;
@@ -77,6 +95,7 @@ function clearSession(){
 }
 async function run(fn){
   if(busy) return;
+  ui.notice.textContent='';
   busy=true;
   error='';
   controls();
@@ -105,12 +124,14 @@ function renderReport(row){
   finished=!!row.report;
   ui.report.hidden=!finished;
   ui.review.textContent=row.report||'';
+  showTask(row.task);
+  suggest(row);
   ui.memo.textContent=row.memory||'沒有可保存的摘要。';
   draw();
 }
 async function play(){
-  player.pause();
-  const data={role:ui.role.value,voice:ui.voice.value,text:lines.at(-1)};
+  interrupt();
+  const data=speechData(lines.at(-1));
   if(audioKey!==JSON.stringify(data)){
     status('正在合成語音…');
     const blob=await api('speak',data);
@@ -122,75 +143,20 @@ async function play(){
   player.playbackRate=parseFloat(ui.rate.value);
   try{await player.play();}catch{throw Error('請點「重播」播放聲音');}
 }
-async function send(){
-  const text=ui.answer.value.trim();
-  if(!text) throw Error('請錄音或輸入回答');
-  player.pause();
-  status('正在思考…');
-  const reply=await api('reply/'+sid,{text,count:lines.length});
-  lines.push(text,reply.text);
-  ui.answer.value=ui.hint.textContent='';
-  draw();
-  await play();
-}
 function closeMic(){
   if(!mic) return;
   mic.stream.getTracks().forEach(t=>t.stop());
+  mic.ws?.close();
   mic.node.disconnect();
   mic.context.close();
   mic=null;
+  ui.draft.textContent='';
   speaking=false;
   controls();
 }
-async function capture(auto){
-  if(!auto) player.pause();
-  let stream,context;
-  try{
-    stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true}});
-    context=new AudioContext({sampleRate:16000});
-    await context.resume();
-    await context.audioWorklet.addModule('/capture.js');
-    const node=new AudioWorkletNode(context,'capture');
-    const source=context.createMediaStreamSource(stream);
-    mic={stream,context,node,auto};
-    stream.getAudioTracks()[0].onended=()=>{if(mic?.node===node) closeMic();};
-    if(!auto) node.port.postMessage('manual');
-    node.port.onmessage=({data})=>{
-      if(mic?.node!==node) return;
-      if(data==='speech'){
-        if(busy) return;
-        error='';
-        speaking=true;
-        player.pause();
-        controls();
-        return;
-      }
-      if(auto&&!speaking) return;
-      speaking=false;
-      if(!auto) closeMic();
-      run(async()=>{
-        node.port.postMessage('hold');
-        try{
-          status('正在辨識…');
-          ui.answer.value=(await api('listen/'+ui.lang.value,data)).text;
-          if(auto&&mic?.node===node) await send();
-        }catch(e){
-          if(ui.answer.value) closeMic();
-          throw e;
-        }finally{if(mic?.node===node) node.port.postMessage('resume');}
-      });
-    };
-    source.connect(node).connect(context.destination);
-  }catch{
-    stream?.getTracks().forEach(t=>t.stop());
-    context?.close();
-    mic=null;
-    throw Error('無法錄音，請允許麥克風權限或改用打字');
-  }
-}
 window.addEventListener('pagehide',closeMic);
 player.onpause=player.onplay=controls;
-ui.stop.onclick=()=>player.pause();
+ui.stop.onclick=interrupt;
 ui.auto.onclick=()=>mic?closeMic():run(()=>capture(true));
 ui.mic.onclick=()=>mic?mic.node.port.postMessage('stop'):run(()=>capture(false));
 ui.start.onclick=()=>run(async()=>{
@@ -198,9 +164,10 @@ ui.start.onclick=()=>run(async()=>{
   if(!scene) throw Error('請輸入練習情境');
   clearSession();
   status('準備對話…');
-  const row=await api('begin',{role:ui.role.value,lang:ui.lang.value,level:ui.level.value,scene});
+  const row=await api('begin',{role:ui.role.value,lang:ui.lang.value,level:ui.level.value,mission:ui.mission.value,scene});
   sid=row.id;
   lines=[row.text];
+  showTask(row.task);
   ui.session.textContent='已讀取 '+row.recalled+' 則角色記憶';
   draw();
   await refresh();
@@ -208,7 +175,7 @@ ui.start.onclick=()=>run(async()=>{
 });
 ui.end.onclick=()=>run(async()=>{
   closeMic();
-  player.pause();
+  interrupt();
   status('正在整理學習報告…');
   renderReport(await api('finish/'+sid,{}));
   await refresh();
@@ -218,6 +185,7 @@ ui.open.onclick=()=>run(async()=>{
   const row=await api('records/'+ui.records.value);
   clearSession();
   sid=row.id;
+  ui.mission.value=row.task?.id||'';
   ui.role.value=row.role;
   ui.lang.value=row.lang;
   configure();
@@ -237,15 +205,16 @@ ui.forget.onclick=()=>run(async()=>{
 ui.send.onclick=()=>run(send);
 ui.answer.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing) ui.send.click();};
 ui.rate.onchange=()=>player.playbackRate=parseFloat(ui.rate.value);
-ui.lang.onchange=ui.role.onchange=()=>{clearSession();configure();};
+ui.lang.onchange=ui.role.onchange=()=>{ui.mission.value='';clearSession();configure();};
 ui.scene.oninput=ui.level.onchange=clearSession;
-ui.voice.onchange=()=>{credit();if(sid) run(play);};
+ui.mood.onchange=ui.voice.onchange=()=>{credit();if(sid) run(play);};
 ui.hide.onchange=()=>{revealed=-1;draw();};
 ui.play.onclick=()=>run(play);
 ui.show.onclick=()=>{revealed=lines.length-1;draw();};
 ui.help.onclick=()=>run(async()=>{status('正在準備提示…');ui.hint.textContent=(await api('hint/'+sid,{})).text;});
 run(async()=>{
   roles=await api('roles');
+  await initTools();
   ui.role.replaceChildren(...Object.entries(roles).map(([k,r])=>new Option(r.name,k)));
   configure();
   draw();

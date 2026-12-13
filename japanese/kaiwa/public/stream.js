@@ -1,0 +1,186 @@
+// Queue short utterances as soon as LM Studio produces punctuation.
+let generation=0;
+const metrics=[];
+function interrupt(){
+  generation++;
+  player.pause();
+  player.dispatchEvent(new Event('cancelqueue'));
+}
+function speechData(text){
+  return {role:ui.role.value,voice:ui.voice.value,mood:ui.mood.value,text};
+}
+function timing(){
+  const m=metrics.at(-1);
+  if(!m) return;
+  ui.timing.textContent=[['辨識',m.asr],['首字',m.token],['首段播放',m.audio]]
+    .filter(([,t])=>t!=null).map(([k,t])=>k+' '+Math.round(t)+' ms').join(' · ');
+}
+function playBlob(blob,rate){
+  if(url) URL.revokeObjectURL(url);
+  player.src=url=URL.createObjectURL(blob);
+  audioKey=null;
+  player.playbackRate=rate;
+  return player.play();
+}
+function waitEnded(){
+  return new Promise(resolve=>{
+    const done=()=>{
+      for(const ev of ['ended','cancelqueue','error']) player.removeEventListener(ev,done);
+      resolve();
+    };
+    for(const ev of ['ended','cancelqueue','error']) player.addEventListener(ev,done);
+  });
+}
+async function send(asr){
+  const text=ui.answer.value.trim();
+  if(!text) throw Error('請錄音或輸入回答');
+  interrupt();
+  const ticket=generation;
+  status('正在思考…');
+  const mark=performance.now(), sample={asr};
+  metrics.push(sample);
+  if(metrics.length>30) metrics.shift();
+  timing();
+  const res=await fetch('/stream/'+sid,{method:'POST',headers:{'X-Kaiwa':'1','Content-Type':'application/json'},
+    body:JSON.stringify({text,count:lines.length})});
+  if(!res.ok) throw Error('無法接續對話，請從練習紀錄重新開啟');
+  let buffer='',sentence='',draft='',final,first,tail=Promise.resolve(),synthesis=Promise.resolve();
+  function speak(part){
+    if(!part.trim()||ticket!==generation) return;
+    // Synthesize one part ahead while the previous part plays.
+    const data=speechData(part.trim());
+    const ready=synthesis=synthesis.then(async()=>{
+      if(ticket!==generation) return;
+      try{return await api('speak',data);}catch(e){return e;}
+    });
+    const started=tail.then(async()=>{
+      const blob=await ready;
+      if(ticket!==generation||!blob) return;
+      if(blob instanceof Error) throw blob;
+      await playBlob(blob,parseFloat(ui.rate.value));
+      if(sample.audio==null){
+        sample.audio=performance.now()-mark;
+        timing();
+        if(mic?.auto) mic.node.port.postMessage('resume');
+      }
+    });
+    first??=started;
+    tail=started.then(()=>ticket===generation&&!player.paused?waitEnded():null).catch(e=>{
+      if(ticket===generation){error=e.message;controls();}
+    });
+  }
+  try{
+    const reader=res.body.pipeThrough(new TextDecoderStream()).getReader();
+    while(true){
+      const {value,done}=await reader.read();
+      if(done) break;
+      const records=(buffer+value).split('\n');
+      buffer=records.pop();
+      for(const line of records){
+        const event=JSON.parse(line);
+        if(event.error) throw Error(event.error);
+        if(event.text){final=event;continue;}
+        sample.token??=performance.now()-mark;
+        draft+=event.delta;
+        if(!ui.hide.checked) ui.draft.textContent=draft;
+        sentence+=event.delta;
+        let match;
+        while((match=sentence.match(/^(.+?[。！？!?\n]|.{5,}?[、，]|.{8,}?\.\s)/u))){
+          speak(match[0]);
+          sentence=sentence.slice(match[0].length);
+        }
+      }
+    }
+    if(!final) throw Error('回覆不完整，請重新開啟練習紀錄');
+    speak(sentence);
+    lines.push(text,final.text);
+    ui.answer.value=ui.hint.textContent='';
+    draw();
+    showTask(final.task);
+    if(sample.audio==null) status('正在合成第一段語音…');
+    await first;
+  }catch(e){
+    interrupt();
+    throw e;
+  }finally{ui.draft.textContent='';}
+}
+
+async function capture(auto,callback){
+  if(!auto) interrupt();
+  let stream,context,ws;
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true}});
+    context=new AudioContext({sampleRate:16000});
+    await context.resume();
+    await context.audioWorklet.addModule('/capture.js');
+    const node=new AudioWorkletNode(context,'capture',{processorOptions:{manual:!auto}});
+    const source=context.createMediaStreamSource(stream);
+    if(auto){
+      status('載入 Silero VAD…');
+      ws=new WebSocket('ws://'+location.host+'/vad');
+      ws.binaryType='arraybuffer';
+      await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
+      ws.onclose=()=>{if(mic?.node===node){error='收音連線中斷，請重新開啟';closeMic();}};
+    }
+    mic={stream,context,node,auto,ws,lab:!!callback};
+    stream.getAudioTracks()[0].onended=()=>{if(mic?.node===node) closeMic();};
+    let partial=false,previewing=false,utterance=0;
+    function process(data){
+      if(mic?.node!==node) return;
+      if(data==='preview'){partial=true;return;}
+      if(partial){
+        partial=false;
+        if(!previewing&&!busy){
+          previewing=true;
+          const turn=utterance;
+          api('listen/'+ui.lang.value,data).then(result=>{
+            if(mic?.node===node&&turn===utterance) ui.draft.textContent='辨識中 · '+result.text;
+          }).catch(()=>{}).finally(()=>previewing=false);
+        }
+        return;
+      }
+      if(data==='speech'){
+        speaking=true;
+        error='';
+        interrupt();
+        controls();
+        return;
+      }
+      utterance++;
+      ui.draft.textContent='';
+      node.port.postMessage('hold');
+      speaking=false;
+      if(busy){
+        setTimeout(()=>process(data),60);
+        return;
+      }
+      if(!auto) closeMic();
+      run(async()=>{
+        try{
+          if(callback) return await callback(data);
+          status('正在辨識…');
+          const start=performance.now();
+          ui.answer.value=(await api('listen/'+ui.lang.value,data)).text;
+          if(auto&&mic?.node===node) await send(performance.now()-start);
+        }catch(e){
+          if(ui.answer.value) closeMic();
+          if(callback) ui.labState.textContent=e.message;
+          throw e;
+        }finally{if(mic?.node===node) node.port.postMessage('resume');}
+      });
+    }
+    if(auto) ws.onmessage=({data})=>process(typeof data==='string'?data:new Float32Array(data));
+    node.port.onmessage=({data})=>{
+      if(mic?.node!==node) return;
+      if(auto){if(ws.readyState===1) ws.send(data);}
+      else process(data);
+    };
+    source.connect(node).connect(context.destination);
+  }catch{
+    ws?.close();
+    stream?.getTracks().forEach(t=>t.stop());
+    context?.close();
+    mic=null;
+    throw Error('無法收音，請確認麥克風權限與本機服務');
+  }
+}
