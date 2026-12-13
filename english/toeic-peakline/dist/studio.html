@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="studio.css">
   <script defer src="studio.js"></script>
+  <script defer src="live.js"></script>
 </head>
 <body>
 <header class="site-head"><div class="wrap nav-inner">
@@ -22,12 +23,49 @@
       <select id="scene"></select>
       <label for="speed">播放速度</label>
       <select id="speed"><option value=".8">慢速 0.8×</option><option value="1" selected>正常 1×</option><option value="1.15">快速 1.15×</option></select>
-      <p class="hint">聲音和對話在本機處理。切換情境或離開頁面會清除對話。</p>
+      <fieldset>
+        <legend>聲音設定</legend>
+        <label for="engine">語音引擎</label>
+        <select id="engine">
+          <option value="fixed">固定音色 · Qwen3-TTS</option>
+          <option value="kokoro">快速 · Kokoro</option>
+          <option value="qwen">口音練習 · VoiceDesign</option>
+        </select>
+        <div id="design" hidden>
+          <div id="accent-options">
+          <label for="dialect">英語口音</label>
+          <select id="dialect">
+            <option value="role">依角色</option><option value="us">美式</option>
+            <option value="uk">英式</option><option value="au">澳洲</option><option value="in">印度</option>
+          </select>
+          </div>
+          <label for="mood">說話語氣</label>
+          <select id="mood">
+            <option value="auto">自動 · 依對話內容</option>
+            <option value="role">依角色</option><option value="warm">溫柔安慰</option>
+            <option value="happy">開心雀躍</option><option value="concern">擔心關切</option>
+            <option value="firm">嚴肅堅定</option>
+          </select>
+          <p class="hint" id="voice-help"></p>
+        </div>
+      </fieldset>
+      <details id="memory">
+        <summary id="memory-title">角色記憶</summary>
+        <label><input type="checkbox" id="remember"> 使用並保存我的發言</label>
+        <p class="hint">僅在此瀏覽器保留這位夥伴最近 100 則不同的發言文字，不保存錄音。重新開始不會清除記憶。</p>
+        <ul id="notes"></ul>
+        <button type="button" id="forget">清除這位夥伴的記憶</button>
+      </details>
+      <p class="hint" id="memory-status" role="status"></p>
     </aside>
     <section class="panel conversation">
       <div class="banner"><div><small id="accent"></small><h2 id="topic"></h2></div>
         <button id="reset">重新開始</button></div>
       <div id="dialogue" role="log" aria-label="英文對話" tabindex="0"></div>
+      <div class="call-bar">
+        <button class="action" id="call" aria-pressed="false" aria-describedby="call-help">開始免按鍵對話</button>
+        <span id="call-help">使用固定音色。說完停頓約一秒就會送出，可直接插話。建議戴耳機。</span>
+      </div>
       <audio id="player" controls aria-label="夥伴語音"></audio>
       <p id="status" role="status"></p>
       <form>

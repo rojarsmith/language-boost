@@ -15,16 +15,97 @@ const scene = byId('scene'), player = byId('player'), answer = byId('answer');
 const log = byId('dialogue'), mic = byId('mic'), send = byId('send'), statusLine = byId('status');
 let person, historyLines, recorder, timer, busy = false;
 const voices = new Map();
+const engine = byId('engine'), dialect = byId('dialect'), mood = byId('mood');
+const tones = {role:'角色原聲',warm:'溫柔安慰',happy:'開心雀躍',concern:'擔心關切',firm:'嚴肅堅定'};
+const remember = byId('remember');
+const memoryKey = () => 'peakline:memory:v1:'+person.name;
+function readMemory() {
+  try {
+    const data = JSON.parse(localStorage.getItem(memoryKey()) || '{}');
+    return {enabled:data.enabled !== false, lines:(data.lines || []).filter(x=>typeof x==='string').slice(-100)};
+  } catch {return {enabled:false,lines:[]}}
+}
+function showMemory() {
+  const {enabled,lines} = readMemory();
+  remember.checked = enabled;
+  byId('memory-title').textContent = person.name+' 的記憶 · '+lines.length;
+  byId('memory-status').textContent = enabled ? '本機記憶已開啟，只保存你的發言文字。' : '記憶已暫停，不讀取或新增舊對話。';
+  byId('notes').replaceChildren(...lines.reverse().map(text=>{
+    const li = document.createElement('li'), remove = document.createElement('button');
+    remove.textContent = '刪除';
+    remove.onclick = () => {
+      const data = readMemory();
+      data.lines = data.lines.filter(line=>line!==text);
+      saveMemory(data);
+    };
+    li.append(text,remove);
+    return li;
+  }));
+}
+function saveMemory(data) {
+  try {
+    localStorage.setItem(memoryKey(),JSON.stringify(data));
+    showMemory();
+  } catch {byId('memory-status').textContent = '無法儲存記憶，請確認瀏覽器允許本機儲存。'}
+}
+remember.onchange = () => saveMemory({...readMemory(),enabled:remember.checked});
+byId('forget').onclick = () => {
+  if (confirm('清除 '+person.name+' 的所有長期記憶？目前對話仍會保留到重新開始。'))
+    saveMemory({enabled:remember.checked,lines:[]});
+};
+window.addEventListener('storage',e=>{if(e.key===memoryKey()) showMemory()});
+
+function turnRequest(text) {
+  const {enabled,lines} = readMemory();
+  const words = line => line.toLowerCase().match(/[a-z]{3,}/g) || [];
+  const query = new Set(words(text));
+  const score = line => [...new Set(words(line))].filter(w=>query.has(w)).length;
+  const history = [...historyLines.slice(-9),text];
+  const candidates = lines.filter(line=>!history.includes(line)).reverse();
+  const best = candidates.slice().sort((a,b)=>score(b)-score(a)).slice(0,4);
+  const memories = enabled ? [...new Set([...candidates.slice(0,2),...best])].reverse() : [];
+  return {role:person.name,history,memories};
+}
+function acceptTurn(text,reply) {
+  append(text,true);
+  append(reply.text,false,reply.mood);
+  const data = readMemory();
+  if (data.enabled) {
+    const note = text.slice(0,300);
+    data.lines = [...data.lines.filter(x=>x!==note),note].slice(-100);
+    saveMemory(data);
+    if (busy) byId('notes').querySelectorAll('button').forEach(b=>b.disabled=true);
+  }
+}
+
+function updateVoice() {
+  const advanced = engine.value !== 'kokoro';
+  const fixed = engine.value === 'fixed';
+  byId('design').hidden = !advanced;
+  byId('accent-options').hidden = fixed;
+  byId('voice-help').textContent = fixed
+    ? '沿用角色的參考聲音。自動模式會依對話選擇語氣，也可以手動指定後重播。'
+    : '口音與情緒為生成提示，效果會因句子而異。按同一句的「朗讀」可比較不同設定。';
+  const base = person.voice.startsWith('a') ? '美式' : '英式';
+  const accent = advanced && dialect.value !== 'role' ? dialect.selectedOptions[0].text : base;
+  byId('accent').textContent = person.name + (fixed ? ' · 固定音色' : ' · ' + accent + '英語');
+  player.pause();
+  player.removeAttribute('src');
+  player.load();
+  statusLine.textContent = '聲音已更新。按「朗讀」試聽，對話會保留。';
+}
+engine.onchange = dialect.onchange = mood.onchange = updateVoice;
 
 function lock(value, message) {
   busy = value;
   statusLine.textContent = message;
-  document.querySelectorAll('button,#scene,#answer').forEach(el => el.disabled = value);
+  document.querySelectorAll('button,#scene,#answer,fieldset,#remember').forEach(el => el.disabled = value);
   send.disabled = value || !answer.value.trim();
 }
 answer.oninput = () => send.disabled = busy || !answer.value.trim() || answer.value.length > 500;
-function append(line, mine=false) {
+function append(line, mine=false, tone='role') {
   const row = document.createElement('article');
+  if (!mine) row.dataset.tone = tone;
   const speaker = document.createElement('strong');
   speaker.textContent = mine ? '你' : person.name;
   row.append(speaker);
@@ -32,8 +113,11 @@ function append(line, mine=false) {
   else {
     const replay = document.createElement('button');
     replay.textContent = '▶ 朗讀';
-    replay.onclick = () => speak(line);
+    replay.onclick = () => speak(line,tone);
     row.append(replay);
+    const cue = document.createElement('small');
+    cue.textContent = '建議語氣 · ' + tones[tone];
+    row.append(cue);
   }
   const p = document.createElement('p');
   p.lang = 'en';
@@ -44,22 +128,20 @@ function append(line, mine=false) {
   historyLines.push(line);
 }
 function reset() {
-  player.pause();
-  player.removeAttribute('src');
-  player.load();
-  voices.forEach(url => URL.revokeObjectURL(url));
+  updateVoice();
+  voices.forEach(item => URL.revokeObjectURL(item.url));
   voices.clear();
   historyLines = [];
   log.replaceChildren();
   answer.value = '';
   const [title, greeting] = person.scenes[scene.selectedIndex];
   byId('topic').textContent = title;
-  byId('accent').textContent = person.name + (person.voice.startsWith('a') ? ' · 美式英語' : ' · 英式英語');
-  append(greeting);
+  append(greeting,false,{Emily:['warm','role'],Jessica:['concern','happy'],Victoria:['firm','role']}[person.name][scene.selectedIndex]);
   lock(false, '按「朗讀」聽開場白，再錄音或打字回答。首次載入模型需要一些時間。');
 }
 function choose(next) {
   person = next;
+  showMemory();
   Array.from(byId('partners').children).forEach((btn,i) => btn.setAttribute('aria-pressed', people[i] === next));
   scene.replaceChildren(...next.scenes.map(([label]) => new Option(label)));
   reset();
@@ -76,29 +158,48 @@ for (const item of people) {
 scene.onchange = byId('reset').onclick = reset;
 choose(people[0]);
 
-async function post(path, payload) {
+async function post(path, payload, signal) {
   const raw = path === 'listen';
+  const timeout = AbortSignal.timeout(path==='speak'||path==='stream'?300000:100000);
   const response = await fetch('/studio/'+path, {
     method:'POST', headers:{'X-Peakline':'studio','Content-Type':raw?'application/octet-stream':'application/json'},
-    body:raw ? payload : JSON.stringify(payload), signal:AbortSignal.timeout(100000)
+    body:raw ? payload : JSON.stringify(payload), signal:signal ? AbortSignal.any([signal,timeout]) : timeout
   }).catch(() => {throw Error('本機服務未回應，請確認已執行 start-studio.cmd。')});
   if (!response.ok) {
     const detail = (await response.json().catch(()=>({}))).detail;
-    throw Error(typeof detail === 'string' ? detail : '處理失敗，請查看本機服務視窗後再試。');
+    const error = Error(typeof detail === 'string' ? detail : '處理失敗，請查看本機服務視窗後再試。');
+    error.status = response.status;
+    throw error;
   }
-  return path === 'speak' ? response.blob() : response.json();
+  if (path==='stream') return response.body;
+  return path === 'speak' ? {url:URL.createObjectURL(await response.blob()),
+    device:response.headers.get('X-Voice-Device')} : response.json();
 }
 const speed = byId('speed');
 speed.onchange = () => player.playbackRate = Number(speed.value);
-async function speak(line) {
-  lock(true,'正在合成語音…');
+async function speak(line,tone) {
+  const advanced = engine.value !== 'kokoro';
+  const delivery = mood.value === 'auto' ? tone : mood.value;
+  const request = {voice:person.voice,text:line,engine:engine.value,
+    accent:engine.value==='qwen' ? dialect.value : 'role',mood:advanced ? delivery : 'role'};
+  const key = JSON.stringify(request);
+  lock(true,advanced ? 'Qwen3-TTS 正在合成，首次載入或使用 CPU 時可能需等候一分鐘以上。' : '正在合成語音…');
   player.pause();
   try {
-    if (!voices.has(line)) voices.set(line,URL.createObjectURL(await post('speak',{voice:person.voice,text:line})));
-    player.src = voices.get(line);
+    if (!voices.has(key)) {
+      voices.set(key,await post('speak',request));
+      if (voices.size > 24) {
+        const first = voices.keys().next().value;
+        URL.revokeObjectURL(voices.get(first).url);
+        voices.delete(first);
+      }
+    }
+    const {url,device} = voices.get(key);
+    player.src = url;
     speed.onchange();
     await player.play().catch(()=>{throw Error('請按播放器的播放鍵聆聽。')});
-    lock(false,'輪到你了。可錄音或直接輸入英文。');
+    const source = advanced ? 'Qwen3-TTS · ' + (device?.startsWith('cuda')?'GPU':'CPU') + ' · ' + tones[delivery] + '。' : '';
+    lock(false,source+'輪到你了。可錄音或直接輸入英文。');
   } catch (e) {lock(false,e.message)}
 }
 send.form.onsubmit = async event => {
@@ -108,11 +209,10 @@ send.form.onsubmit = async event => {
   player.pause();
   lock(true,person.name+' 正在回答…');
   try {
-    const reply = await post('chat',{role:person.name,history:[...historyLines.slice(-9),text]});
-    append(text,true);
+    const reply = await post('chat',turnRequest(text));
+    acceptTurn(text,reply);
     answer.value = '';
-    append(reply.text);
-    await speak(reply.text);
+    await speak(reply.text,reply.mood);
   } catch (e) {lock(false,e.message)}
 };
 

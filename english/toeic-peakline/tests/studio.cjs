@@ -6,6 +6,39 @@ const os = require('node:os');
 const path = require('node:path');
 const base = 'http://127.0.0.1:8765';
 
+test('VoiceDesign replays the selected style without losing the conversation', {skip:!process.env.PEAKLINE_QWEN}, async t => {
+  const browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE});
+  t.after(()=>browser.close());
+  const page = await browser.newPage({viewport:{width:360,height:800}});
+  page.setDefaultTimeout(310000);
+  const requests = [];
+  page.on('request',r=>{if(r.url().endsWith('/studio/speak')) requests.push(r.postDataJSON())});
+  await page.goto(base+'/studio.html');
+  await page.selectOption('#engine','qwen');
+  await page.selectOption('#dialect','au');
+  await page.selectOption('#mood','happy');
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  const play = async () => {
+    await page.click('article button');
+    await page.waitForSelector('#mic:enabled');
+    const status = await page.textContent('#status');
+    assert.match(status,/Qwen3-TTS · (GPU|CPU)/);
+    await page.waitForFunction(()=>document.querySelector('audio').currentTime>0);
+  };
+  await play();
+  await play();
+  assert.equal(requests.length,1);
+  assert.equal(requests[0].accent,'au');
+  await page.selectOption('#mood','firm');
+  await play();
+  assert.equal(requests.length,2);
+  assert.equal(requests[1].mood,'firm');
+  assert.equal(requests[0].text,requests[1].text);
+  await page.selectOption('#engine','kokoro');
+  assert(await page.locator('#design').isHidden());
+  assert.equal(await page.locator('article').count(),1);
+});
+
 test('local speech round trip with synthetic microphone', {skip:!process.env.PEAKLINE_STUDIO}, async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(),'peakline-'));
   const wav = path.join(dir,'prompt.wav');
@@ -22,6 +55,8 @@ test('local speech round trip with synthetic microphone', {skip:!process.env.PEA
   t.after(()=>browser.close());
   const page = await browser.newPage({viewport:{width:360,height:800}});
   const errors = [];
+  const speech = [];
+  page.on('request',r=>{if(r.url().endsWith('/studio/speak')) speech.push(r.postDataJSON())});
   page.on('pageerror',e=>errors.push(e.message));
   page.setDefaultTimeout(90000);
   await page.goto(base);
@@ -35,10 +70,26 @@ test('local speech round trip with synthetic microphone', {skip:!process.env.PEA
   await page.waitForSelector('#answer:enabled');
   assert.match(await page.inputValue('#answer'),/office/i,await page.textContent('#status'));
   await page.fill('#answer','I go to the office yesterday.');
+  const turn = page.waitForResponse(r=>r.url().endsWith('/studio/chat'));
   await page.click('#send');
+  const reply = await (await turn).json();
   await page.waitForSelector('#answer:enabled');
   assert.equal(await page.locator('article').count(),3,await page.textContent('#status'));
+  assert.match(reply.mood,/^(role|warm|happy|concern|firm)$/);
+  assert(!reply.text.startsWith('['));
+  assert.equal(speech[0].mood,reply.mood);
+  assert.equal(speech[0].engine,'fixed');
+  assert.equal(speech[0].voice,'af_heart');
+  assert(await page.locator('#dialect').isHidden());
   await page.waitForFunction(()=>document.querySelector('audio').currentTime>0);
+  await page.selectOption('#mood',reply.mood==='happy'?'firm':'happy');
+  await page.locator('article button').last().click();
+  await page.waitForSelector('#mic:enabled');
+  assert.notEqual(speech[1].mood,reply.mood);
+  await page.selectOption('#mood','auto');
+  await page.locator('article button').last().click();
+  await page.waitForSelector('#mic:enabled');
+  assert.equal(speech.length,2);
   await page.setViewportSize({width:1200,height:850});
   for(const name of ['Jessica','Victoria']){
     await page.getByRole('button',{name:new RegExp(name)}).click();
@@ -49,4 +100,5 @@ test('local speech round trip with synthetic microphone', {skip:!process.env.PEA
     await page.waitForSelector('#mic:enabled');
   }
   assert.deepEqual(errors,[]);
+  assert.deepEqual(speech.slice(-2).map(x=>x.voice),['af_bella','bf_emma']);
 });

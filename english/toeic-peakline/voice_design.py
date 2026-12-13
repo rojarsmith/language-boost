@@ -1,0 +1,111 @@
+"""Role and delivery presets for local Qwen3-TTS VoiceDesign inference."""
+import os
+import sys
+from functools import lru_cache
+from pathlib import Path
+
+CACHE = Path(__file__).resolve().parents[2] / ".tmp"
+MODEL = Path(os.environ.get("PEAKLINE_QWEN_MODEL", CACHE / "peakline-voice-design"))
+EXTRA = CACHE / "peakline-qwen/Lib/site-packages"
+BASE = Path(os.environ.get("PEAKLINE_BASE_MODEL", CACHE / "peakline-voice-base"))
+REFERENCES = {
+    "af_heart": ("Emily", "Try saying it again. I went to work yesterday."),
+    "af_bella": ("Jessica", "Hey, you made it! How was your day?"),
+    "bf_emma": ("Victoria", "Before we start, are we still on schedule?"),
+}
+
+# Keep the same initial sampling seed and vocal description across each role's turns.
+PROFILES = {
+    "af_heart": (147, "us", "An adult female English tutor in her thirties, clear mid-register voice with a warm resonance. Articulate the key words and leave a short pause before questions.",
+                 "Encouraging and patient, as if helping a student find the right words."),
+    "af_bella": (381, "us", "A young adult woman with a soft, bright, lilting voice. Speak conversationally to a loved one, with relaxed contractions and natural connected speech.",
+                 "Affectionate, curious, and genuinely interested, with a little smile."),
+    "bf_emma": (692, "uk", "A mature female project manager with a lower pitch and a rich, composed voice. Use crisp consonants, measured pauses and decisive sentence endings.",
+                "Businesslike and assertive, calmly expecting a specific answer."),
+}
+ACCENTS = {
+    "us": "General American English with natural rhotic vowels",
+    "uk": "Contemporary standard Southern British English, non-rhotic",
+    "au": "General Australian English, relaxed non-rhotic pronunciation",
+    "in": "Contemporary Indian English with clear syllable timing",
+}
+MOODS = {
+    "warm": "Gentle reassurance, a soft onset, slow down slightly on words of support.",
+    "happy": "Delighted and upbeat, lively pitch changes and a smile in the voice.",
+    "concern": "Genuinely worried yet caring, with quieter, hesitant pauses.",
+    "firm": "Firm and serious, controlled volume with emphatic stress, never shouting.",
+}
+
+
+def direction(voice, accent, mood):
+    seed, default, profile, delivery = PROFILES[voice]
+    accent = ACCENTS[default if accent == "role" else accent]
+    if mood != "role":
+        delivery = MOODS[mood]
+    return seed, f"{profile} Speak in {accent}. {delivery}"
+
+
+@lru_cache(maxsize=1)
+def load_model():
+    if not (MODEL / "model.safetensors").is_file():
+        raise FileNotFoundError(MODEL)
+    if EXTRA.is_dir() and str(EXTRA) not in sys.path:
+        sys.path.append(str(EXTRA))
+    import torch
+    from qwen_tts import Qwen3TTSModel
+    torch.set_num_threads(6)
+    device = os.environ.get("PEAKLINE_QWEN_DEVICE", "auto")
+    if device == "auto":
+        # Leave headroom for the browser and LM Studio on a shared GPU.
+        device = "cuda:0" if torch.cuda.is_available() and torch.cuda.mem_get_info()[0] > 6 * 2**30 else "cpu"
+    print(f"Qwen3-TTS VoiceDesign: {device}", flush=True)
+    return Qwen3TTSModel.from_pretrained(str(MODEL), device_map=device,
+                                         dtype=torch.bfloat16, attn_implementation="sdpa")
+
+
+def design(text, voice, accent, mood):
+    import torch
+    seed, prompt = direction(voice, accent, mood)
+    model = load_model()
+    with torch.random.fork_rng(devices=[0] if torch.cuda.is_available() else []):
+        torch.manual_seed(seed)
+        audio, rate = model.generate_voice_design(
+            text=text, language="English", instruct=prompt, temperature=0.75,
+            max_new_tokens=min(600, max(100, len(text.split()) * 12 + 48)))
+    return audio[0], rate, str(model.device)
+
+
+@lru_cache(maxsize=1)
+def fixed_model():
+    """Load once under the studio speech lock. Graphs and reference prompts are reused."""
+    if not (BASE / "model.safetensors").is_file():
+        raise FileNotFoundError(BASE)
+    if EXTRA.is_dir() and str(EXTRA) not in sys.path:
+        sys.path.append(str(EXTRA))
+    import torch
+    from faster_qwen3_tts import FasterQwen3TTS
+    torch.set_num_threads(6)
+    return FasterQwen3TTS.from_pretrained(str(BASE), device="cuda", max_seq_len=1024)
+
+
+def voice_options(text, voice, mood):
+    name, transcript = REFERENCES[voice]
+    reference = Path(__file__).with_name("voices") / (name + ".wav")
+    delivery = MOODS.get(mood, PROFILES[voice][3])
+    return dict(
+        text=text, language="English", ref_audio=str(reference), ref_text=transcript,
+        instruct=delivery, xvec_only=False, temperature=0.75,
+        max_new_tokens=min(600, max(100, len(text.split()) * 12 + 48)))
+
+
+def fixed_voice(text, voice, mood):
+    waves, rate = fixed_model().generate_voice_clone(**voice_options(text, voice, mood))
+    return waves[0], rate, "cuda:0"
+
+
+def stream_voice(text, voice, mood):
+    for samples, rate, _ in fixed_model().generate_voice_clone_streaming(
+            **voice_options(text, voice, mood), chunk_size=8):
+        if rate != 24000:
+            raise ValueError("Unexpected speech sample rate")
+        yield samples
