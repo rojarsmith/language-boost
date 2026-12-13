@@ -90,7 +90,11 @@ test('streaming, speech interruption, second automatic turn and microphone relea
   await page.evaluate(()=>say());
   await page.waitForFunction(()=>document.querySelectorAll('article').length===5 && session.playing.size>0);
   assert.equal(streams,3);
+  const report = page.waitForRequest(r=>r.url().endsWith('/studio/coach'));
   await page.click('#call');
   assert(await page.evaluate(()=>track.readyState==='ended' && !session));
   assert(await page.isEnabled('#mic'));
+  assert.equal((await report).postDataJSON().samples.length,2);
+  await page.waitForSelector('.coach-entry h3');
+  assert.match(await page.innerText('#results'),/2 次發言/);
 });

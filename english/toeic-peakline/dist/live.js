@@ -21,8 +21,10 @@ function hangup(message='對話已結束，麥克風已關閉。') {
   call.setAttribute('aria-pressed','false');
   document.body.classList.remove('live');
   send.form.hidden = player.hidden = false;
-  lock(false,message);
   updateHelp();
+  coach.end(true);
+  if (historyLines.length>1) reset();
+  lock(false,message);
 }
 
 function updateHelp() {

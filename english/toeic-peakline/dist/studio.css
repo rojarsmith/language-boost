@@ -42,6 +42,27 @@ button:disabled{opacity:.55}
 #notes button{flex:none}
 audio[hidden],form[hidden]{display:none}
 .live #status{color:var(--green);font-weight:650}
+.coach-summary,.skill-row,.finish-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.coach-summary{justify-content:space-between;margin-bottom:18px;border-left:5px solid var(--green)}
+.coach-summary p,.coach-report p{margin:6px 0;line-height:1.6}
+#bank{width:100%}
+#bank summary{cursor:pointer;color:var(--green);font-weight:650}
+.skill-row{padding:12px 0;border-top:1px solid var(--line)}
+.skill-row div{flex:1 1 210px}
+.skill-row p,.finish-bar small{font-size:.9rem;color:var(--muted)}
+.finish-bar{margin:12px 22px 20px;padding-top:12px;border-top:1px solid var(--line)}
+.finish-bar small{flex:1 1 150px}
+.live .finish-bar,#due[hidden]{display:none}
+.coach-report{margin-top:18px;overflow-wrap:anywhere}
+.coach-entry{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+.coach-entry h3,.coach-entry h4{margin:8px 0}
+.coach-count{color:var(--green);font-weight:700}
+.fix,#review-goal{padding:16px;background:#eff5ef;border-radius:12px;margin-top:12px}
+.fix p:not(.hint){display:grid;grid-template-columns:4em 1fr}
+.fix small{color:var(--muted)}
+.fix span{font-size:1.08rem}
+.fix p:nth-child(2) span{color:#854731}
+#review-goal{margin:10px 20px;background:#fff1db}
 @media(max-width:760px){
   .call-bar{flex-direction:column;align-items:stretch;gap:6px;margin-inline:12px}
   #call{justify-content:center}

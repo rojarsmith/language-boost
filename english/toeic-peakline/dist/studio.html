@@ -6,6 +6,8 @@
   <title>AI 情境會話｜Peakline</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="studio.css">
+  <script defer src="coach-plan.js"></script>
+  <script defer src="coach.js"></script>
   <script defer src="studio.js"></script>
   <script defer src="live.js"></script>
 </head>
@@ -15,6 +17,14 @@
 </div></header>
 <main class="wrap">
   <h1>AI 情境會話</h1>
+  <section class="panel coach-summary" aria-labelledby="coach-title">
+    <div><h2 id="coach-title">個人弱點庫</h2><p id="schedule"></p></div>
+    <button id="due" class="action" hidden>開始今日複習</button>
+    <details id="bank"><summary>查看複習安排</summary>
+      <p class="hint">每次通過後換一位夥伴，依序間隔 1、3、7、14 天。未通過就從隔天重新練習。不同夥伴只會收到練習題目。</p>
+      <div id="skills"></div>
+    </details>
+  </section>
   <div class="layout">
     <aside class="panel">
       <h2>選擇對話夥伴</h2>
@@ -68,14 +78,25 @@
       </div>
       <audio id="player" controls aria-label="夥伴語音"></audio>
       <p id="status" role="status"></p>
+      <p id="review-goal" hidden></p>
       <form>
         <label for="answer">你的回答</label>
         <textarea id="answer" lang="en" maxlength="500" rows="2" placeholder="Speak or type your answer here…"></textarea>
         <div class="controls"><button type="button" id="mic" class="action light">開始錄音</button>
           <button class="action" id="send">送出回答 →</button></div>
       </form>
+      <div class="finish-bar">
+        <button id="finish" class="action light" disabled>結束並分析</button>
+        <small>掛斷、重設或切換角色與情境時自動分析已完成的發言。</small>
+      </div>
     </section>
   </div>
+  <section class="panel coach-report" id="reports" aria-labelledby="report-title">
+    <h2 id="report-title" tabindex="-1">口說學習報告</h2>
+    <p id="coach-status" role="status">完成對話後，這裡會列出文法修正和自然說法。</p>
+    <div id="results"></div>
+    <p class="hint">AI 依文字分析，請先核對辨識結果。報告只在此頁顯示，弱點和複習進度保存在此瀏覽器。角色記憶另依上方設定保存發言。</p>
+  </section>
 </main>
 </body>
 </html>

@@ -67,6 +67,7 @@ function turnRequest(text) {
   return {role:person.name,history,memories};
 }
 function acceptTurn(text,reply) {
+  coach.record(person.name,historyLines.at(-1),text);
   append(text,true);
   append(reply.text,false,reply.mood);
   const data = readMemory();
@@ -100,6 +101,7 @@ function lock(value, message) {
   busy = value;
   statusLine.textContent = message;
   document.querySelectorAll('button,#scene,#answer,fieldset,#remember').forEach(el => el.disabled = value);
+  coach.controls(value);
   send.disabled = value || !answer.value.trim();
 }
 answer.oninput = () => send.disabled = busy || !answer.value.trim() || answer.value.length > 500;
@@ -127,24 +129,34 @@ function append(line, mine=false, tone='role') {
   log.scrollTop = log.scrollHeight;
   historyLines.push(line);
 }
-function reset() {
+function reset(review=null) {
+  coach.end();
   updateVoice();
   voices.forEach(item => URL.revokeObjectURL(item.url));
   voices.clear();
   historyLines = [];
   log.replaceChildren();
   answer.value = '';
+  scene.querySelector('[data-review]')?.remove();
+  if (scene.selectedIndex<0) scene.selectedIndex=0;
   const [title, greeting] = person.scenes[scene.selectedIndex];
-  byId('topic').textContent = title;
-  append(greeting,false,{Emily:['warm','role'],Jessica:['concern','happy'],Victoria:['firm','role']}[person.name][scene.selectedIndex]);
+  if (review) {
+    const option=new Option('間隔複習 · '+coachPlan.skills[review.id][0],'review');
+    option.dataset.review='';
+    scene.add(option);
+    option.selected=true;
+  }
+  byId('topic').textContent = review ? '間隔複習 · '+coachPlan.skills[review.id][0] : title;
+  coach.begin(review);
+  append(review ? review.prompt : greeting,false,review ? 'role' : {Emily:['warm','role'],Jessica:['concern','happy'],Victoria:['firm','role']}[person.name][scene.selectedIndex]);
   lock(false, '按「朗讀」聽開場白，再錄音或打字回答。首次載入模型需要一些時間。');
 }
-function choose(next) {
+function choose(next,review=null) {
   person = next;
   showMemory();
   Array.from(byId('partners').children).forEach((btn,i) => btn.setAttribute('aria-pressed', people[i] === next));
   scene.replaceChildren(...next.scenes.map(([label]) => new Option(label)));
-  reset();
+  reset(review);
 }
 for (const item of people) {
   const b = document.createElement('button');
@@ -155,12 +167,16 @@ for (const item of people) {
   b.onclick = () => { if (item !== person) choose(item) };
   byId('partners').append(b);
 }
-scene.onchange = byId('reset').onclick = reset;
+scene.onchange = byId('reset').onclick = () => reset();
+byId('finish').onclick = () => {
+  coach.end(true);
+  reset();
+};
 choose(people[0]);
 
 async function post(path, payload, signal) {
   const raw = path === 'listen';
-  const timeout = AbortSignal.timeout(path==='speak'||path==='stream'?300000:100000);
+  const timeout = AbortSignal.timeout(path==='speak'||path==='stream'||path==='coach'?310000:100000);
   const response = await fetch('/studio/'+path, {
     method:'POST', headers:{'X-Peakline':'studio','Content-Type':raw?'application/octet-stream':'application/json'},
     body:raw ? payload : JSON.stringify(payload), signal:signal ? AbortSignal.any([signal,timeout]) : timeout

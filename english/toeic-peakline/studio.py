@@ -19,11 +19,13 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from voice_design import design, fixed_voice, stream_voice
+from coach import analyze
 
 os.environ.update(HF_HUB_OFFLINE="1", USE_TF="0")
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 host = "127.0.0.1:8765"
 speech_lock = threading.Lock()
+app.post("/studio/coach")(analyze)
 
 
 @app.middleware("http")

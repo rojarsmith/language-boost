@@ -125,6 +125,16 @@ function week(){
     return '<div class="weekday '+(i===6?'today':'')+'">'+(i===6?'今天':when.slice(5).replace('-','/'))+'<b>'+n+' 題</b></div>';
   }).join('')+'</div></section>';
 }
+const coachStorageKey='peakline:coach:v1';
+function speakingLink(){
+  if(location.origin!=='http://127.0.0.1:8765') return '';
+  let due=0;
+  try {
+    const items=JSON.parse(localStorage.getItem(coachStorageKey)||'{}');
+    due=Object.values(items).filter(item=>item?.due && item.due<=day()).length;
+  } catch { /* Speaking practice is available without saved progress. */ }
+  return '<a class="action light" href="studio.html">AI 情境會話 · '+(due?'今日複習 '+due+' 項':'練習聽說')+' →</a>';
+}
 function home(){
   const stage=stageInfo[state.stage],done=completedToday;
   const first=(!diagnosed()||done('diagnosis'))?'diagnosis':reviewIds().length||done('review')?'review':'mix';
@@ -156,7 +166,7 @@ function home(){
   '<div class="grid"><section class="panel"><div class="card-title"><h2>今日訓練</h2><span class="count">'+tasks.filter(done).length+' / '+tasks.length+' 完成</span></div>'+
   timedMock.homeVerification(checks)+planNote+focusRow+taskRow(first,trainingNames[first],first==='diagnosis'?'聽讀定位 · 6 題':first==='review'?'重新練習錯題 · 最多 6 題':'聽力與閱讀 · 4 題','compass','peach',done(first))+
   subjectRows+timedMock.homeBlankReview()+similarPractice.verification.home()+
-  (location.origin==='http://127.0.0.1:8765'?'<a class="action light" href="studio.html">AI 情境會話 · 練習聽說 →</a>':'')+'</section>'+
+  speakingLink()+'</section>'+
   '<section class="panel"><div class="card-title"><h2>登峰路線</h2><a class="text-btn" href="#route">查看路線</a></div><ol class="route-mini">'+
   stageInfo.map((s,i)=>'<li class="'+(i===state.stage?'current':'')+'"><span class="node"></span><strong>'+s.title+(i===state.stage?' · 目前':'')+'</strong><span>'+s.range+' 分</span></li>').join('')+'</ol></section></div>'+week();
 }
@@ -195,7 +205,7 @@ function render(){
 }
 function go(routeName){if(location.hash==='#'+routeName)render();else location.hash=routeName}
 window.addEventListener('storage',e=>{
-  if(e.key===dailyFocusKey&&screen==='home'){render();return}
+  if((e.key===dailyFocusKey||e.key===coachStorageKey)&&screen==='home'){render();return}
   if(e.key!==key)return;
   const previousDraft=state.drafts[active];
   state=readState();
