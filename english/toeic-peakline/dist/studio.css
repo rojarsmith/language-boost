@@ -1,0 +1,38 @@
+.wrap{max-width:1050px}
+main{padding-bottom:36px}
+.layout{display:grid;grid-template-columns:290px 1fr;gap:20px;align-items:start}
+.conversation{min-width:0;padding:0;overflow:hidden}
+.banner,.controls{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.banner{padding:22px;color:white;background:linear-gradient(95deg,#103e36 10%,#1646399c),url(summit.webp) center 50%/cover}
+.banner small{letter-spacing:1px;color:#ffdda4}
+.banner h2{margin:6px 0 0;color:white}
+#reset{background:#133c34ad;border:1px solid #ffffff85;border-radius:12px;padding:10px;flex:none}
+#partners{display:grid;gap:8px;margin:16px 0}
+#partners button,select,textarea{color:inherit;font:inherit;text-align:left;background:white;border:1px solid var(--line);border-radius:12px;padding:12px;width:100%}
+#partners button[aria-pressed=true]{background:#e7f3ea;border-color:var(--green);box-shadow:inset 4px 0 var(--green)}
+#partners small{display:block;margin-top:4px}
+label{display:block;font-weight:650;margin:16px 0 6px}
+.hint,#status{font-size:.9rem;line-height:1.6;color:var(--muted)}
+#dialogue{height:clamp(218px,33vh,440px);overflow:auto;padding:18px 22px}
+article{width:fit-content;max-width:90%;margin-bottom:15px;border-radius:2px 15px 15px;background:#eff3ed;padding:12px 16px}
+article.mine{margin-left:auto;background:#fff1db;border-radius:15px 2px 15px 15px}
+article p{margin:6px 0 0;line-height:1.5;font-size:1.12rem;overflow-wrap:anywhere}
+article button{background:none;border:0;text-decoration:underline;padding:5px 10px}
+form,#status{margin:12px 22px 20px}
+audio{display:block;width:calc(100% - 44px);margin:auto}
+textarea{resize:vertical}
+.controls{margin-top:12px}
+button:disabled{opacity:.55}
+#mic.recording{background:#953821;color:white}
+@media(max-width:760px){
+  .layout{grid-template-columns:1fr;gap:12px}
+  #partners{grid-template-columns:repeat(3,1fr);gap:4px;margin:8px 0}
+  #partners button{padding:8px;font-size:.9rem}
+  aside.panel{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  aside h2,#partners,.hint{grid-column:1/-1}
+  aside label{grid-row:3;margin:0}
+  .hint{margin:4px 0 0}
+  .banner,#dialogue{padding:14px}
+  form,#status{margin:12px}
+  .controls button{padding:10px}
+}

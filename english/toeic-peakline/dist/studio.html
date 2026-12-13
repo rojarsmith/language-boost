@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>AI 情境會話｜Peakline</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="studio.css">
+  <script defer src="studio.js"></script>
+</head>
+<body>
+<header class="site-head"><div class="wrap nav-inner">
+  <a class="brand" href="./#home">Peakline</a><a href="./#home">← 學習總覽</a>
+</div></header>
+<main class="wrap">
+  <h1>AI 情境會話</h1>
+  <div class="layout">
+    <aside class="panel">
+      <h2>選擇對話夥伴</h2>
+      <div id="partners"></div>
+      <label for="scene">情境</label>
+      <select id="scene"></select>
+      <label for="speed">播放速度</label>
+      <select id="speed"><option value=".8">慢速 0.8×</option><option value="1" selected>正常 1×</option><option value="1.15">快速 1.15×</option></select>
+      <p class="hint">聲音和對話在本機處理。切換情境或離開頁面會清除對話。</p>
+    </aside>
+    <section class="panel conversation">
+      <div class="banner"><div><small id="accent"></small><h2 id="topic"></h2></div>
+        <button id="reset">重新開始</button></div>
+      <div id="dialogue" role="log" aria-label="英文對話" tabindex="0"></div>
+      <audio id="player" controls aria-label="夥伴語音"></audio>
+      <p id="status" role="status"></p>
+      <form>
+        <label for="answer">你的回答</label>
+        <textarea id="answer" lang="en" maxlength="500" rows="2" placeholder="Speak or type your answer here…"></textarea>
+        <div class="controls"><button type="button" id="mic" class="action light">開始錄音</button>
+          <button class="action" id="send">送出回答 →</button></div>
+      </form>
+    </section>
+  </div>
+</main>
+</body>
+</html>

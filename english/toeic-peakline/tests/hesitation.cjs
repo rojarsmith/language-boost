@@ -11,9 +11,14 @@ test('flags survive navigation and resume; grouped reviews keep their evidence a
   try {
     const page = await browser.newPage({viewport:{width:360,height:800}});
     await page.goto(url+'#mock');
-    const act = name=>page.locator('[data-mock="'+name+'"]').click();
+    const act = async name=>{
+      await page.locator('[data-mock="'+name+'"]').click();
+      // Wait behind the app's pending write before reading the next question.
+      await page.evaluate(()=>navigator.locks?.request('peakline-timed-mock-v1',()=>{}));
+    };
     const flag = page.getByRole('checkbox',{name:'我在猶豫'});
     await act('start-A');
+    await flag.waitFor();
     const {deadline,id} = (await stored(page)).active;
     const questions = await page.evaluate(()=>mockQuestions.filter(q=>q.id.startsWith('ma')));
     await flag.check();
@@ -34,6 +39,7 @@ test('flags survive navigation and resume; grouped reviews keep their evidence a
     await flag.check();
     await flag.uncheck();
     for(let n=2;n<11;n++) await page.locator('#mock-paper[data-index="'+n+'"] [data-mock="next"]').click();
+    await page.locator('#mock-paper[data-index="11"]').waitFor();
     await flag.check();
     page.once('dialog',d=>d.accept());
     await act('finish');
@@ -92,6 +98,7 @@ test('timeout freezes flags, and an older submission has unknown flag history',a
     await page.clock.install();
     await page.goto(url+'#mock');
     await page.locator('[data-mock="start-B"]').click();
+    await page.getByRole('checkbox',{name:'我在猶豫'}).waitFor();
     const flag = page.getByLabel('我在猶豫');
     await flag.check();
     await page.locator('[data-mock="next"]').click();
