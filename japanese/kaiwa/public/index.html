@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>聲日和 · 口說練習</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f4ee;color:#183c38;font:16px/1.6 "Microsoft JhengHei",sans-serif}
+main{width:min(1050px,94%);margin:3vh auto}
+header,.row,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between;margin-bottom:20px}
+h1{margin:0;font:700 27px Georgia,serif;letter-spacing:2px}
+small,label{font-size:14px;color:#536962}
+section{display:grid;grid-template-columns:285px 1fr;gap:18px}
+aside,article{border:1px solid #dddcd1;border-radius:22px;background:#fffefa;padding:22px}
+aside{display:grid;gap:12px}
+button,select,input{font:inherit;color:inherit;border:1px solid #ced8cf;border-radius:11px;background:white;padding:9px 12px;min-width:0}
+label select,label input{display:block;width:100%;font-size:16px;margin-top:4px}
+button{cursor:pointer;font-weight:bold}
+button:hover{border-color:#347469}
+button:disabled{opacity:.5;cursor:default}
+.primary{background:#18594e;color:white;border-color:transparent}
+article{display:flex;flex-direction:column;min-width:0}
+#log{flex:1 1 300px;overflow:auto;padding:10px 4px;scrollbar-width:thin}
+p{white-space:pre-wrap;overflow-wrap:anywhere;padding:15px 20px;background:#e8f1ed;border-radius:4px 19px 19px;margin:4px 0 18px;width:fit-content;max-width:90%;font-size:20px}
+.mine{margin-left:auto;background:#f6e7d7;border-radius:19px 4px 19px 19px}
+#empty{text-align:center;margin:65px auto;color:#526963}
+#empty b{display:block;font-size:25px;color:#174f46;margin:10px}
+#status{min-height:35px;color:#965335;font-size:14px;padding:6px 0}
+#hint{white-space:pre-wrap;max-height:110px;overflow:auto;background:#fff5d9;border-radius:10px;padding:10px}
+#hint:empty{display:none}
+footer{border-top:1px solid #e2e4db;padding-top:15px}
+#answer{flex:1;width:100px}
+#mic{background:#a44332;color:white}
+#rate{margin-left:auto}
+@media(max-width:760px){section{grid-template-columns:1fr}aside{grid-template-columns:repeat(2,minmax(0,1fr))}aside,article{padding:14px}aside label:nth-child(5),#start{grid-column:1/-1}#answer{flex-basis:100%;order:-1}#log{flex-basis:240px}#rate{margin:0}header{margin-bottom:10px}}
+</style>
+<main>
+<header><h1>聲日和 <small>KAIWA</small></h1><small>● 本機練習　錄音只用於本次辨識</small></header>
+<section>
+<aside>
+<label>練習語言<select id="lang"><option value="ja">日語</option><option value="en">英語</option></select></label>
+<label>對話角色<select id="role"><option value="teacher">女老師</option><option value="partner">女朋友</option><option value="manager">女主管</option></select></label>
+<label>女聲與口音<select id="voice"></select></label>
+<label>難度<select id="level"><option value="beginner">初級</option><option value="intermediate">中級</option><option value="advanced">進階</option></select></label>
+<label>情境（可改寫）<input id="scene" maxlength="120" list="ideas"><datalist id="ideas"></datalist></label>
+<button id="start" class="primary">開始新對話</button>
+</aside>
+<article>
+<div class="row"><label><input type="checkbox" id="hide" checked> 先聽，隱藏原文</label>
+<select id="rate" aria-label="播放速度"><option>0.75×</option><option>0.9×</option><option selected>1×</option><option>1.2×</option></select></div>
+<div id="log"></div>
+<div id="hint"></div>
+<div class="row"><button id="play">▷ 重播</button><button id="show">看原文</button><button id="help">中文提示</button></div>
+<div id="status" role="status"></div>
+<footer><button id="mic">● 錄音</button><input id="answer" maxlength="400" placeholder="辨識後可修改，也能直接打字" aria-label="你的回答"><button id="send" class="primary">送出</button></footer>
+</article>
+</section>
+</main>
+<script src="app.js"></script>
+</html>
