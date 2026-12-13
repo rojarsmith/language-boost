@@ -5,6 +5,8 @@ import os
 import sys
 import threading
 import urllib.request
+import urllib.parse
+from practice import router, ROLES
 import wave
 from functools import lru_cache
 from pathlib import Path
@@ -21,8 +23,38 @@ CACHE = ROOT.parents[1] / ".tmp"
 sys.path.extend(str(CACHE / name) for name in ("ja-deps", "jp-tts-engine"))
 os.environ.update(HF_HUB_OFFLINE="1", USE_TF="0")
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+app.include_router(router)
 lock = threading.Lock()
-host = "127.0.0.1:8766"
+ENGINE = "http://127.0.0.1:50021"
+
+
+@lru_cache
+def speakers():
+    with urllib.request.urlopen(ENGINE + "/speakers", timeout=3) as res:
+        return {style["id"]: person["name"] for person in json.load(res) for style in person["styles"]}
+
+
+@app.get("/roles")
+def roles():
+    try:
+        names = speakers()
+    except (OSError, ValueError):
+        names = {}
+    return {key: dict(name=r[0], scenes=r[1], speaker=names.get(r[4])) for key, r in ROLES.items()}
+
+
+def voicevox(role, text):
+    _, _, _, _, style, speed, intonation = ROLES[role]
+    query = urllib.parse.urlencode(dict(text=text, speaker=style))
+    with urllib.request.urlopen(ENGINE + "/audio_query?" + query, data=b"", timeout=15) as res:
+        params = json.load(res)
+    params.update(speedScale=speed, intonationScale=intonation)
+    req = urllib.request.Request(f"{ENGINE}/synthesis?speaker={style}", json.dumps(params).encode(),
+                                 {"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=45) as res:
+        return res.read()
+
+host = "127.0.0.1:" + os.getenv("KAIWA_PORT", "8766")
 
 
 @app.middleware("http")
@@ -42,7 +74,8 @@ async def local(request: Request, call_next):
 
 
 class Speech(BaseModel):
-    voice: Literal["jf_alpha", "jf_tebukuro", "jf_gongitsune", "jf_nezumi",
+    role: str = "teacher"
+    voice: Literal["voicevox", "jf_alpha", "jf_tebukuro", "jf_gongitsune", "jf_nezumi",
                    "af_heart", "af_bella", "bf_emma"]
     text: str = Field(min_length=1, max_length=400)
 
@@ -58,6 +91,13 @@ def pipeline(code):
 
 @app.post("/speak")
 def speak(data: Speech):
+    if data.voice == "voicevox":
+        if data.role not in ROLES:
+            raise HTTPException(400)
+        try:
+            return Response(voicevox(data.role, data.text), media_type="audio/wav")
+        except (OSError, ValueError) as exc:
+            raise HTTPException(502, "VOICEVOX 未就緒，請改選 Kokoro 或重新啟動引擎") from exc
     code = data.voice[0]
     voice = str(CACHE / "ja-voices" / (data.voice + ".pt")) if code == "j" else data.voice
     with lock:
@@ -86,55 +126,13 @@ def listen(lang: Literal["ja", "en"], data: bytes = Body(media_type="application
         raise HTTPException(422, "沒有聽見聲音，請檢查麥克風")
     with lock:
         segments, _ = whisper().transcribe(samples.copy(), language=lang, vad_filter=True,
-                                            beam_size=1, temperature=0)
+                                            beam_size=3, temperature=0)
         text = (" " if lang == "en" else "").join(s.text.strip() for s in segments)
     if not text:
         raise HTTPException(422, "沒有辨識到語句，請再說一次")
     return {"text": text}
 
 
-class Turn(BaseModel):
-    lang: Literal["ja", "en"]
-    role: Literal["teacher", "partner", "manager"]
-    level: Literal["beginner", "intermediate", "advanced"]
-    scene: str = Field(min_length=1, max_length=120)
-    history: list[str] = Field(max_length=10)
-    hint: bool = False
-
-
-@app.post("/chat")
-def chat(turn: Turn):
-    if len(turn.history) % 2 != int(turn.hint) or any(not s.strip() or len(s) > 400 for s in turn.history):
-        raise HTTPException(400, "對話格式錯誤")
-    role = {
-        "teacher": "a supportive female language teacher. Briefly model one correction when needed",
-        "partner": "the adult learner's girlfriend. Be warm, casual and playful",
-        "manager": "the learner's female manager. Be professional, ask for concrete details",
-    }[turn.role]
-    language = "standard Japanese" if turn.lang == "ja" else "English"
-    prompt = f"You are {role}. Roleplay with a {turn.level} learner in {language}. "
-    if turn.hint:
-        prompt += f"Explain the last line in Traditional Chinese, then give one possible learner reply in {language}. Under 120 characters."
-    else:
-        prompt += f"Speak ONLY {language}. Start or continue the scene naturally. Give only your next spoken line, 1-2 short sentences including one question. No labels, narration, translation or markdown."
-    lines = [{"speaker": "learner" if i % 2 else turn.role, "text": s}
-             for i, s in enumerate(turn.history)]
-    payload = dict(model="qwen/qwen3.5-9b", system_prompt=prompt, store=False, reasoning="off",
-                   max_output_tokens=180, temperature=.6,
-                   input=json.dumps(dict(scene=turn.scene, conversation=lines), ensure_ascii=False))
-    req = urllib.request.Request("http://127.0.0.1:1234/api/v1/chat", json.dumps(payload).encode(),
-                                 {"Content-Type": "application/json"})
-    try:
-        with urllib.request.urlopen(req, timeout=100) as response:
-            items = json.load(response)["output"]
-        reply = next(i["content"] for i in items if i["type"] == "message").strip()
-        if not 0 < len(reply) <= 400:
-            raise ValueError()
-        return {"text": reply}
-    except (OSError, ValueError, KeyError, StopIteration) as exc:
-        raise HTTPException(502, "請確認 LM Studio 可載入 Qwen3.5-9B，然後再試一次") from exc
-
-
 app.mount("/", StaticFiles(directory=ROOT / "public", html=True))
 if __name__ == "__main__":
-    uvicorn.run(app, host="127.0.0.1", port=8766)
+    uvicorn.run(app, host="127.0.0.1", port=int(host.split(":")[1]))
