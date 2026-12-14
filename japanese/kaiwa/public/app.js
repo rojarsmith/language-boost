@@ -37,12 +37,14 @@ function controls(){
   ui.echo.textContent=mic?.lab?'停止跟讀':'錄製跟讀';
   if(error&&ui.talk.hidden) ui.notice.textContent=error;
   for(const b of ui.log.querySelectorAll('button')) b.disabled=busy||!!mic;
+  roomControls(active);
   ui.status.textContent=error||progress||(speaking?'正在收音…':mic?.auto?'免按鍵已開啟 · Silero 偵測停頓後自動送出':manual?'正在錄音，最長 30 秒':active?'戴上耳機後可開啟免按鍵，也可打字或錄音':'');
 }
 function draw(){
   ui.log.replaceChildren();
   if(!lines.length) ui.log.innerHTML='<div id="empty"><b>今日も、話そう。</b>選好角色和情境，開始新對話。<br>先聽一句，再用自己的話回答。</div>';
   lines.forEach((line,i)=>{
+    if(grouped()&&i%2===0&&turns[i/2]) return drawParts(i);
     const p=document.createElement('p');
     if(i%2) p.className='mine';
     p.textContent=finished||i%2||!ui.hide.checked||i===revealed?line:'♫　聽一聽，再回答';
@@ -67,11 +69,12 @@ function draw(){
 }
 function configure(){
   const role=roles[ui.role.value];
+  if(ui.lang.value==='ja') prepareVoices([ui.role.value]);
   const list=role.scenes;
   ui.ideas.replaceChildren(...list.map(s=>new Option(s,s)));
   ui.scene.value=list[0];
   const options=Object.entries(voices[ui.lang.value]);
-  if(ui.lang.value==='ja'&&role.speaker) options.unshift(['voicevox','角色原聲 · '+role.speaker]);
+  if(ui.lang.value==='ja'&&role.speaker) options.unshift(['voicevox','固定聲線 · '+role.speaker]);
   if(ui.lang.value==='ja') options.push(['qwen','Qwen3-TTS · 情感']);
   ui.voice.replaceChildren(...options.map(([k,v])=>new Option(v,k)));
   credit();
@@ -87,6 +90,7 @@ function clearSession(){
   showTask(null);
   ui.timing.textContent=ui.front.value=ui.back.value=ui.added.textContent="";
   lines=[];
+  turns=[];
   finished=false;
   revealed=-1;
   ui.hint.textContent=ui.session.textContent=ui.answer.value='';
@@ -117,7 +121,7 @@ function status(message){progress=message;controls();}
 async function refresh(){
   const rows=await api('records');
   ui.records.replaceChildren(...rows.map(r=>new Option(
-    [r.created.replace('T',' '),roles[r.role].name,r.lang,r.scene,r.done?'已完成':'可續練'].join(' · '),r.id)));
+    [r.created.replace('T',' '),(r.grouped?"多人 · ":"")+roles[r.role].name,r.lang,r.scene,r.done?'已完成':'可續練'].join(' · '),r.id)));
   if(sid) ui.records.value=sid;
 }
 function renderReport(row){
@@ -130,6 +134,7 @@ function renderReport(row){
   draw();
 }
 async function play(){
+  if(grouped()) return replayParts(turns.at(-1));
   interrupt();
   const data=speechData(lines.at(-1));
   if(audioKey!==JSON.stringify(data)){
@@ -156,6 +161,7 @@ function closeMic(){
 }
 window.addEventListener('pagehide',closeMic);
 player.onpause=player.onplay=controls;
+player.onended=()=>{highlight(null);controls();};
 ui.stop.onclick=interrupt;
 ui.auto.onclick=()=>mic?closeMic():run(()=>capture(true));
 ui.mic.onclick=()=>mic?mic.node.port.postMessage('stop'):run(()=>capture(false));
@@ -164,11 +170,13 @@ ui.start.onclick=()=>run(async()=>{
   if(!scene) throw Error('請輸入練習情境');
   clearSession();
   status('準備對話…');
-  const row=await api('begin',{role:ui.role.value,lang:ui.lang.value,level:ui.level.value,mission:ui.mission.value,scene});
+  const group=grouped();
+  const row=await api('begin',{role:group?members[0]:ui.role.value,members:group?members:[],lang:ui.lang.value,level:ui.level.value,mission:ui.mission.value,scene});
   sid=row.id;
   lines=[row.text];
+  turns=row.turns||[];
   showTask(row.task);
-  ui.session.textContent='已讀取 '+row.recalled+' 則角色記憶';
+  ui.session.textContent=group?'多人對話 · '+members.length+' 位 AI': '已讀取 '+row.recalled+' 則角色記憶';
   draw();
   await refresh();
   await play();
@@ -189,6 +197,7 @@ ui.open.onclick=()=>run(async()=>{
   ui.role.value=row.role;
   ui.lang.value=row.lang;
   configure();
+  restoreRoom(row);
   ui.scene.value=row.scene;
   ui.level.value=row.level;
   lines=JSON.parse(row.lines);
@@ -214,6 +223,8 @@ ui.show.onclick=()=>{revealed=lines.length-1;draw();};
 ui.help.onclick=()=>run(async()=>{status('正在準備提示…');ui.hint.textContent=(await api('hint/'+sid,{})).text;});
 run(async()=>{
   roles=await api('roles');
+  setupRooms();
+  api("warm",{}).catch(()=>{});
   await initTools();
   ui.role.replaceChildren(...Object.entries(roles).map(([k,r])=>new Option(r.name,k)));
   configure();

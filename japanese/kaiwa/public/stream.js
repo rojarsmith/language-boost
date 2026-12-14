@@ -3,6 +3,7 @@ let generation=0;
 const metrics=[];
 function interrupt(){
   generation++;
+  highlight(null);
   player.pause();
   player.dispatchEvent(new Event('cancelqueue'));
 }
@@ -42,13 +43,15 @@ async function send(asr){
   if(metrics.length>30) metrics.shift();
   timing();
   const res=await fetch('/stream/'+sid,{method:'POST',headers:{'X-Kaiwa':'1','Content-Type':'application/json'},
-    body:JSON.stringify({text,count:lines.length})});
+    body:JSON.stringify({text,count:lines.length,target:grouped()?ui.target.value:'',voices:grouped()?Number(ui.voices.value):1})});
   if(!res.ok) throw Error('無法接續對話，請從練習紀錄重新開啟');
   let buffer='',sentence='',draft='',final,first,tail=Promise.resolve(),synthesis=Promise.resolve();
+  let speaker=null;
   function speak(part){
     if(!part.trim()||ticket!==generation) return;
     // Synthesize one part ahead while the previous part plays.
-    const data=speechData(part.trim());
+    const key=speaker;
+    const data=key?{role:key,voice:'voicevox',text:part.trim()}:speechData(part.trim());
     const ready=synthesis=synthesis.then(async()=>{
       if(ticket!==generation) return;
       try{return await api('speak',data);}catch(e){return e;}
@@ -57,6 +60,7 @@ async function send(asr){
       const blob=await ready;
       if(ticket!==generation||!blob) return;
       if(blob instanceof Error) throw blob;
+      if(key) highlight(key);
       await playBlob(blob,parseFloat(ui.rate.value));
       if(sample.audio==null){
         sample.audio=performance.now()-mark;
@@ -79,6 +83,13 @@ async function send(asr){
       for(const line of records){
         const event=JSON.parse(line);
         if(event.error) throw Error(event.error);
+        if(event.speaker){
+          speak(sentence);
+          sentence='';
+          speaker=event.speaker;
+          draft+=(draft?'\n':'')+nickname(speaker)+'：';
+          continue;
+        }
         if(event.text){final=event;continue;}
         sample.token??=performance.now()-mark;
         draft+=event.delta;
@@ -93,6 +104,10 @@ async function send(asr){
     }
     if(!final) throw Error('回覆不完整，請重新開啟練習紀錄');
     speak(sentence);
+    if(final.parts){
+      turns.push(final.parts);
+      ui.target.value='';
+    }
     lines.push(text,final.text);
     ui.answer.value=ui.hint.textContent='';
     draw();

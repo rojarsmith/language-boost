@@ -40,6 +40,34 @@ class PracticeTests(unittest.TestCase):
         api.forget(self.sid)
         self.assertFalse(api.memories('teacher', 'ja'))
 
+    def test_room(self):
+        group=["hr","engineer","manager"]
+        setup=self.setup.model_copy(update=dict(members=group,role="hr",scene="面試"))
+        sid=api.begin(setup)["id"]
+        row,lines=api.prepare(sid,api.Answer(text="こんにちは",count=1))
+        self.assertEqual(row["order"],["engineer","manager"])
+        with patch.object(api,"tokens",side_effect=[iter(["設計です。"]),iter(["いつですか？"])]) as model:
+            result=json.loads(list(api.events(row,lines))[-1])
+            second=json.loads(model.call_args.args[0].data)
+            self.assertIn("設計です。", second["input"])
+        self.assertEqual([r["role"] for r in result["parts"]],row["order"])
+        self.assertEqual(api.read(sid)["turns"][1],result["parts"])
+        row,_=api.prepare(sid,api.Answer(text="高橋さん",count=3,voices=1))
+        self.assertEqual(row["order"],["engineer"])
+        api.finish(sid)
+        self.assertFalse(api.memories("hr","ja"))
+        api.forget(sid)
+        with api.database() as db:
+            self.assertFalse(db.execute("SELECT * FROM rooms").fetchall())
+
+    def test_invalid_group(self):
+        for sample,expected in [(["莉","子","：","納期は？"],"納期は？"),
+                                (["莉子","さん、","どうですか？"],"莉子さん、どうですか？")]:
+            self.assertEqual("".join(api.spoken_tokens(iter(sample),["sales","hr"])),expected)
+        for members in [["teacher"],["teacher","teacher"],["teacher","bad"]]:
+            with self.assertRaises(HTTPException):
+                api.begin(self.setup.model_copy(update={"members":members}))
+
     def test_long_session(self):
         for i in range(100):
             api.reply(self.sid, api.Answer(text=f'回答 {i}', count=i*2+1))
@@ -50,7 +78,7 @@ class PracticeTests(unittest.TestCase):
         self.assertEqual((len(sample), sample[0], sample[-1]), (10, '回答 0', '回答 99'))
 
     def test_each_role(self):
-        self.assertEqual(len(set(r[4] for r in api.ROLES.values())), 8)
+        self.assertEqual(len(set(r[4] for r in api.ROLES.values())), 16)
         for key, role in api.ROLES.items():
             setup = self.setup.model_copy(update={'role': key, 'scene': role[1][0]})
             row = api.begin(setup)

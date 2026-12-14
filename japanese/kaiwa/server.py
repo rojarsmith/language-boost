@@ -48,6 +48,7 @@ def roles():
     return {key: dict(name=r[0], scenes=r[1], speaker=names.get(r[4])) for key, r in ROLES.items()}
 
 
+@lru_cache(maxsize=96)
 def voicevox(role, text):
     _, _, _, _, style, speed, intonation = ROLES[role]
     query = urllib.parse.urlencode(dict(text=text, speaker=style))
@@ -145,11 +146,51 @@ def listen(lang: Literal["ja", "en"], data: bytes = Body(media_type="application
         raise HTTPException(422, "沒有聽見聲音，請檢查麥克風")
     with lock:
         segments, _ = whisper().transcribe(samples.copy(), language=lang, vad_filter=True,
-                                            beam_size=3, temperature=0)
+                                            beam_size=1, temperature=0)
         text = (" " if lang == "en" else "").join(s.text.strip() for s in segments)
     if not text:
         raise HTTPException(422, "沒有辨識到語句，請再說一次")
     return {"text": text}
+
+
+_warming = threading.Lock()
+_ready = False
+
+
+def warm_audio():
+    global _ready
+    if not _warming.acquire(blocking=False):
+        return
+    try:
+        if not _ready:
+            with lock:
+                from faster_whisper.vad import get_vad_model
+                get_vad_model()
+                segments, _ = whisper().transcribe(np.zeros(8000,np.float32),language="ja",beam_size=1)
+                list(segments)
+                _ready = True
+    finally:
+        _warming.release()
+
+
+@app.post("/warm")
+def warm():
+    if not _ready and not _warming.locked():
+        threading.Thread(target=warm_audio,daemon=True).start()
+    return {"ready":_ready}
+
+
+@app.post("/prepare-voice/{key}")
+def prepare_voice(key: str):
+    if key not in ROLES:
+        raise HTTPException(400)
+    style = ROLES[key][4]
+    try:
+        with urllib.request.urlopen(
+                f"{ENGINE}/initialize_speaker?speaker={style}&skip_reinit=true", data=b"",timeout=15):
+            return {"ready":True}
+    except OSError:
+        return {"ready":False}
 
 
 @app.websocket("/vad")

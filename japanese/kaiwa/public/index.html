@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>聲日和 V3 · 口說練習</title>
+<title>聲日和 V4.0 · 口說練習</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f6f4ee;color:#183c38;font:16px/1.6 "Microsoft JhengHei",sans-serif}
@@ -50,7 +50,7 @@ footer{border-top:1px solid #e2e4db;padding-top:15px}
 </style>
 <link rel="stylesheet" href="v3.css">
 <main>
-<header><h1>聲日和 <small>KAIWA / 03</small></h1><small>● 本機練習　保存文字與報告，不保存錄音</small></header>
+<header><h1>聲日和 <small>KAIWA / 04</small></h1><small>● 本機練習　保存文字與報告，不保存錄音</small></header>
 <nav aria-label="練習工具">
 <button data-page="talk" aria-pressed="true">對話練習</button>
 <button data-page="lab">發音實驗室</button>
@@ -60,6 +60,14 @@ footer{border-top:1px solid #e2e4db;padding-top:15px}
 <div id="talk" class="page">
 <section>
 <aside>
+<label class="wide">對話模式<select id="mode"><option value="solo">一對一</option><option value="group">多人日語 · 2～5 位 AI</option></select></label>
+<div class="wide" id="groupSetup" hidden>
+<label>聚會情境<select id="preset"><option value="office">專案會議</option><option value="dinner">居酒屋聚餐</option><option value="panel">多人面試</option><option value="custom">自選組合</option></select></label>
+<small id="rosterInfo"></small>
+<div id="roster"></div>
+<small>首位為主持人。移除再選可調整順序。</small>
+<label>每輪發言人數<select id="voices"><option value="1">1 位</option><option value="2" selected>2 位</option><option value="3">3 位</option><option value="4">4 位</option><option value="5">5 位</option></select></label>
+</div>
 <label>練習語言<select id="lang"><option value="ja">日語</option><option value="en">英語</option></select></label>
 <label>練習任務<select id="mission"><option value="">自由對話</option></select></label>
 <label>對話角色<select id="role"></select></label>
@@ -68,7 +76,7 @@ footer{border-top:1px solid #e2e4db;padding-top:15px}
 <label>難度<select id="level"><option value="beginner">初級</option><option value="intermediate">中級</option><option value="advanced">進階</option></select></label>
 <label class="wide">情境（可改寫）<input id="scene" maxlength="120" list="ideas"><datalist id="ideas"></datalist></label>
 <button id="start" class="primary">開始新對話</button>
-<small id="credit"></small>
+<small id="credit"></small><button id="preview">▷ 試聽固定聲線</button>
 <details class="wide"><summary>角色記憶與互動方式</summary>
 <label>長期記憶<textarea id="note" placeholder="我在學日語，平常寫程式…" maxlength="240"></textarea></label>
 <label>說話風格<textarea id="style" placeholder="先肯定，再糾正一個錯誤" maxlength="120"></textarea></label>
@@ -78,10 +86,15 @@ footer{border-top:1px solid #e2e4db;padding-top:15px}
 <article>
 <div class="row"><label><input type="checkbox" id="hide" checked> 先聽，隱藏原文</label>
 <select id="rate" aria-label="播放速度"><option>0.75×</option><option>0.9×</option><option selected>1×</option><option>1.2×</option></select></div>
+<div id="roomBar" hidden>
+<div id="cast"></div>
+<label>下一位發言者<select id="target"></select></label>
+</div>
 <div id="goals" hidden></div><div id="session"></div><div id="log"></div>
 <div id="hint"></div>
 <div class="row"><button id="play">▷ 重播</button><button id="show">看原文</button><button id="help">中文提示</button></div>
 <div class="row tools"><button id="auto">開啟免按鍵</button><button id="stop">停止播放</button><button id="end">結束練習</button></div>
+<div id="now" aria-live="polite"></div>
 <div id="draft" aria-live="polite"></div>
 <div id="timing"></div>
 <div id="status" role="status"></div>
@@ -125,6 +138,7 @@ footer{border-top:1px solid #e2e4db;padding-top:15px}
 <div id="speed"></div><small>顯存為整張顯卡的用量，每五秒更新。延遲取自本分頁近期的實際對話。</small></article>
 <div id="notice" role="alert"></div>
 </main>
+<script src="room.js"></script>
 <script src="stream.js"></script>
 <script src="lab.js"></script>
 <script src="tools.js"></script>

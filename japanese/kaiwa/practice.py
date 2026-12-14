@@ -1,5 +1,6 @@
 """Conversation state. SQLite contains text only, outside the web root."""
 import json
+import re
 import learning
 from fastapi.responses import StreamingResponse
 import os
@@ -41,7 +42,31 @@ ROLES = {
            "Tanaka, a formal female HR interviewer. Follow up on concrete achievements and motivation.", 29, .99, .94),
     "emily": ("Emily・美籍語伴", ["交換語言學習心得", "比較台美日文化", "旅行途中交朋友"],
               "日本語の勉強を始めたきっかけは何ですか？",
-              "Emily, an American woman studying Japanese. Exchange experiences with curiosity, as a fellow learner.", 46, .98, 1.09)
+              "Emily, an American woman studying Japanese. Exchange experiences with curiosity, as a fellow learner.", 46, .98, 1.09),
+    "rin": ("凜・京都女友", ["京都散步", "約好賞楓時間", "拜訪家人"],
+            "今度のお休み、どこを歩きたい？",
+            "Rin, the adult learner's thoughtful girlfriend in Kyoto. Speak gently and casually about everyday plans.", 74, .94, .98),
+    "hina": ("陽菜・大學生朋友", ["校園祭邀約", "準備期末報告", "分享最近流行的歌"],
+             "今度の学園祭、一緒に行かない？",
+             "Hina, an outgoing adult university friend. Use lively casual Japanese and explain slang when asked.", 69, 1.09, 1.14),
+    "mayu": ("真由・女同事", ["午餐聊天", "辦公室交接", "下班聚餐"],
+             "今日のお昼、何を食べに行きましょうか？",
+             "Mayu, a friendly female coworker. Include quieter participants and ask practical questions.", 107, 1.04, 1.08),
+    "ayaka": ("彩香・咖啡店員", ["挑選甜點", "修改訂單", "確認過敏原"],
+              "いらっしゃいませ。今日はどんなデザートをお探しですか？",
+              "Ayaka, a polite cafe attendant. Confirm details and offer specific choices.", 68, 1, 1.06),
+    "sales": ("莉子・業務主管", ["談判交貨條件", "產品試用", "報價說明"],
+              "ご希望の納期をお聞かせいただけますか？",
+              "Riko, a persuasive female sales lead. Negotiate tradeoffs and propose a concrete next step.", 94, 1.06, 1.01),
+    "director": ("智子・企業高階主管", ["經營決策簡報", "預算審查", "年度計畫"],
+                 "今回の提案で、何を決める必要がありますか？",
+                 "Tomoko, a senior female executive. Use formal concise language and focus on outcomes, cost and risk.", 118, .95, .93),
+    "sophia": ("Sophia・國際專案經理", ["跨國團隊協調", "時差與排程", "專案風險管理"],
+               "各チームの担当を確認してもいいですか？",
+               "Sophia, an international female project manager. Clarify owners and dates in plain language.", 100, 1.01, .97),
+    "meiling": ("美玲・台灣旅日工程師", ["台日工作文化", "團隊開發流程", "新人報到"],
+                "日本で働いてみて、何か驚いたことはありますか？",
+                "Meiling, a Taiwanese female engineer based in Japan. Share concrete experiences and invite comparison.", 109, 1.03, 1.03)
 }
 
 
@@ -56,6 +81,7 @@ def database():
                 id TEXT PRIMARY KEY, created TEXT, role TEXT, lang TEXT, level TEXT,
                 scene TEXT, lines TEXT, report TEXT, memory TEXT)""")
             con.executescript("""
+        CREATE TABLE IF NOT EXISTS rooms(sid TEXT PRIMARY KEY, members TEXT, turns TEXT);
         CREATE TABLE IF NOT EXISTS profiles(role TEXT,lang TEXT,note TEXT,style TEXT,PRIMARY KEY(role,lang));
         CREATE TABLE IF NOT EXISTS tasks(sid TEXT PRIMARY KEY, name TEXT, overrides TEXT);
         CREATE TABLE IF NOT EXISTS cards(id INTEGER PRIMARY KEY,sid TEXT,front TEXT,back TEXT,
@@ -92,13 +118,18 @@ def record(sid):
         row = con.execute("SELECT * FROM sessions WHERE id=?", (sid,)).fetchone()
     if not row:
         raise HTTPException(404, "找不到這次練習")
-    return dict(row)
+    result = dict(row)
+    with database() as con:
+        room = con.execute("SELECT * FROM rooms WHERE sid=?", (sid,)).fetchone()
+    if room:
+        result.update(members=json.loads(room["members"]), turns=json.loads(room["turns"]))
+    return result
 
 
 def memories(role, lang, topic=""):
     with database() as con:
         rows = con.execute("""SELECT memory FROM sessions WHERE role=? AND lang=?
-            AND memory IS NOT NULL ORDER BY rowid DESC""", (role, lang))
+            AND memory IS NOT NULL AND NOT EXISTS (SELECT 1 FROM rooms WHERE sid=sessions.id) ORDER BY rowid DESC""", (role, lang))
         entries = [r[0] for r in rows]
     if not topic or len(entries) <= 4:
         return entries[:4]
@@ -152,6 +183,7 @@ def respond(row, lines, hint=False):
 
 
 class Setup(BaseModel):
+    members: list[str] = Field(default_factory=list, max_length=5)
     mission: str = ""
     role: str
     lang: Literal["ja", "en"]
@@ -163,6 +195,12 @@ class Setup(BaseModel):
 def begin(data: Setup):
     if data.role not in ROLES or not data.scene.strip():
         raise HTTPException(400, "請選擇角色和情境")
+    if data.members:
+        if (len(set(data.members)) != len(data.members) or len(data.members)<2
+                or data.members[0]!=data.role or any(k not in ROLES for k in data.members)
+                or data.lang!="ja" or data.mission):
+            raise HTTPException(400,"多人日語練習需選擇 2～5 位不同角色，第一位為主持人")
+        return begin_room(data)
     if data.mission:
         spec = learning.MISSIONS.get(data.mission)
         if not spec or data.lang!="ja" or data.role!=spec[0]:
@@ -182,7 +220,67 @@ def begin(data: Setup):
     return dict(id=sid, text=line, recalled=len(past), task=learning.task(sid,[line]))
 
 
+def alias(key):
+    return ROLES[key][0].split("・")[0]
+
+
+def spoken_tokens(source, members):
+    """Hold only a possible speaker prefix; never read a generated name tag aloud."""
+    names = [alias(k) for k in members]
+    prefix = ""
+    for token in source:
+        prefix += token
+        candidate = prefix.lstrip()
+        if any(n.startswith(candidate) or candidate.strip()==n for n in names):
+            continue
+        prefix = re.sub(r"^(?:"+"|".join(map(re.escape,names))+r")\s*[：:]\s*", "", candidate)
+        yield prefix
+        yield from source
+        return
+    if prefix:
+        yield prefix
+
+
+def room_prompt(row, lines, speaker, previous, ask):
+    members = row["members"]
+    style = learning.profile(speaker,"ja")["style"]
+    direction = ("他の参加者を名指しせず、学習者本人に短い質問を一つだけしてください。" if ask else
+                 "質問や依頼は禁止。自分の立場から具体的な意見を一つ、言い切りで述べてください。")
+    prompt = (f"あなたは{alias(speaker)}。{ROLES[speaker][3]} "
+              f"会話レベルは{row['level']}。直前の発言を受け、自分の担当分野から別の視点を加えます。"
+              "他人の質問の繰り返しや言い換えは避けてください。名前、説明、かぎ括弧なし。"
+              "日本語の話し言葉で一文だけ、目安は25字以内。" + direction)
+    history = []
+    for i in range(max(0,len(lines)-8),len(lines)):
+        if i%2:
+            history.append(["learner",lines[i][:180]])
+        else:
+            history.extend([alias(t["role"]),t["text"][:120]] for t in row["turns"][i//2])
+    history.extend([alias(t["role"]),t["text"]] for t in previous)
+    return prompt, dict(scene=row["scene"], speakers=[ROLES[k][0] for k in members],
+                        style=style, conversation=history[-10:])
+
+
+def begin_room(data):
+    sid = uuid4().hex
+    row = data.model_dump()
+    opening = generate(*room_prompt(row,[],data.role,[],True),100)
+    first = "".join(spoken_tokens(iter([opening]),data.members)).strip()
+    if not first:
+        raise HTTPException(502,"角色沒有產生開場白，請重新開始")
+    turns = [[dict(role=data.role,text=first)]]
+    with database() as con:
+        con.execute("INSERT INTO sessions VALUES (?,?,?,?,?,?,?,NULL,NULL)",
+                    (sid,datetime.now().isoformat(timespec="seconds"),data.role,data.lang,
+                     data.level,data.scene,json.dumps([first],ensure_ascii=False)))
+        con.execute("INSERT INTO rooms VALUES (?,?,?)",
+                    (sid,json.dumps(data.members),json.dumps(turns,ensure_ascii=False)))
+    return dict(id=sid,text=first,turns=turns,members=data.members,recalled=0)
+
+
 class Answer(BaseModel):
+    target: str = ""
+    voices: int = Field(default=2,ge=1,le=5)
     text: str = Field(min_length=1, max_length=400)
     count: int
 
@@ -192,45 +290,79 @@ def prepare(sid: str, data: Answer):
     lines = json.loads(row["lines"])
     if row["report"] or len(lines) != data.count or not data.text.strip():
         raise HTTPException(409, "對話已有變更，請從紀錄重新開啟")
+    if row.get("members"):
+        keys = row["members"]
+        if data.target and data.target not in keys:
+            raise HTTPException(400,"請選擇在場角色")
+        last = row["turns"][-1][-1]["role"]
+        named = next((k for k in keys if alias(k).casefold() in data.text.casefold()), "")
+        start = keys.index(data.target or named) if data.target or named else (keys.index(last)+1)%len(keys)
+        row["order"] = (keys[start:]+keys[:start])[:min(data.voices,len(keys))]
     lines.append(data.text.strip())
     return row, lines
 
 
-def save_reply(row, lines, line):
+def save_reply(row, lines, line, parts=None):
     sid = row["id"]
     with database() as con:
         change = con.execute("UPDATE sessions SET lines=? WHERE id=? AND lines=? AND report IS NULL",
                              (json.dumps(lines + [line], ensure_ascii=False), sid, row["lines"]))
         if not change.rowcount:
             raise HTTPException(409, "請重新讀取對話")
-    return {"text":line, "task":learning.task(sid,lines+[line])}
+        if parts:
+            con.execute("UPDATE rooms SET turns=? WHERE sid=?",
+                        (json.dumps(row["turns"]+[parts],ensure_ascii=False),sid))
+    return {"text":line, "parts":parts, "task":learning.task(sid,lines+[line])}
 
 
 @router.post("/reply/{sid}")
 def reply(sid: str, data: Answer):
     row, lines = prepare(sid,data)
+    if row.get("members"):
+        raise HTTPException(400,"多人對話請使用串流")
     return save_reply(row,lines,respond(row,lines))
 
 
+def tokens(req):
+    with urllib.request.urlopen(req,timeout=100) as response:
+        for raw in response:
+            if not raw.startswith(b"data:"):
+                continue
+            chunk = json.loads(raw[5:])
+            if chunk["type"]=="message.delta":
+                yield chunk["content"]
+            elif chunk["type"]=="chat.end":
+                return
+    raise ValueError("Incomplete reply")
+
+
 def events(row,lines):
-    req = request(*instructions(row,lines), stream=True)
-    text = ""
-    ended = False
+    parts = []
     try:
-        with urllib.request.urlopen(req,timeout=100) as response:
-            for raw in response:
-                if not raw.startswith(b"data:"):
-                    continue
-                chunk = json.loads(raw[5:])
-                if chunk["type"]=="message.delta":
-                    text += chunk["content"]
-                    yield json.dumps({"delta":chunk["content"]})+"\n"
-                if chunk["type"]=="chat.end":
-                    ended = True
-                    break
-        if not ended or not 0 < len(text.strip()) <= 400:
-            raise ValueError("Incomplete reply")
-        yield json.dumps(save_reply(row,lines,text.strip()))+"\n"
+        order = row.get("order",[row["role"]])
+        for i,key in enumerate(order):
+            if "members" in row:
+                prompt = room_prompt(row,lines,key,parts,i==len(order)-1)
+                req = request(*prompt,limit=100,stream=True)
+                yield json.dumps({"speaker":key})+"\n"
+            else:
+                req = request(*instructions(row,lines),stream=True)
+            text = ""
+            source = tokens(req)
+            if "members" in row:
+                source = spoken_tokens(source, row["members"])
+            for token in source:
+                text += token
+                yield json.dumps({"delta":token})+"\n"
+            if not 0<len(text.strip())<=400:
+                raise ValueError("Empty or oversized reply")
+            parts.append(dict(role=key,text=text.strip()))
+        if "members" in row:
+            combined = "\n".join(alias(t["role"])+"："+t["text"] for t in parts)
+            saved = save_reply(row,lines,combined,parts)
+        else:
+            saved = save_reply(row,lines,parts[0]["text"])
+        yield json.dumps(saved)+"\n"
     except (OSError,ValueError,KeyError,HTTPException):
         yield json.dumps({"error":"串流未完成，請檢查 LM Studio 或重新開啟紀錄。"})+"\n"
 
@@ -258,6 +390,9 @@ def correct(sid: str, index: int, data: Answer):
 @router.post("/hint/{sid}")
 def hint(sid: str):
     row = record(sid)
+    if row.get("members"):
+        remarks = [[alias(t["role"]), t["text"]] for t in row["turns"][-1]]
+        return {"text":generate("Explain each speaker's last remark briefly in Traditional Chinese, then give a short Japanese answer for the learner.", remarks)}
     return {"text": respond(row, json.loads(row["lines"]), True)}
 
 
@@ -294,7 +429,8 @@ def finish(sid: str):
 @router.get("/records")
 def records():
     with database() as con:
-        return [dict(r) for r in con.execute("""SELECT id,created,role,lang,scene,report IS NOT NULL AS done
+        return [dict(r) for r in con.execute("""SELECT id,created,role,lang,scene,report IS NOT NULL AS done,
+            EXISTS(SELECT 1 FROM rooms WHERE sid=sessions.id) AS grouped
             FROM sessions ORDER BY rowid DESC""")]
 
 
@@ -312,6 +448,7 @@ def read(sid: str):
 @router.post("/forget/{sid}")
 def forget(sid: str):
     with database() as con:
+        con.execute("DELETE FROM rooms WHERE sid=?",(sid,))
         con.execute("DELETE FROM tasks WHERE sid=?",(sid,))
         con.execute("DELETE FROM cards WHERE sid=?",(sid,))
         con.execute("DELETE FROM sessions WHERE id=?", (sid,))

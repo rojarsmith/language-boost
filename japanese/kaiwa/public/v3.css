@@ -34,3 +34,24 @@ canvas,meter{width:100%}
  #log{max-height:48vh}
  #talk section{grid-template-columns:minmax(0,1fr)}
 }
+
+
+#roster{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:8px 0}
+#roster button{font-size:14px;padding:5px 3px;overflow-wrap:anywhere}
+#roster [aria-pressed=true]{background:#dceddf;border-color:#699b86}
+#cast{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+#cast button,.who{font-size:14px;padding:4px 9px;border-radius:14px}
+#cast button.active{background:#18594e;color:white}
+#cast button small{display:block;font-weight:400;font-size:12px;color:inherit}
+#roomBar select{display:inline;width:auto;margin-left:10px;font-size:14px;padding:6px}
+#now{font-size:14px;color:#18594e;font-weight:bold}
+#roomBar{border-bottom:1px solid #dddcd1;padding-bottom:12px}
+#groupSetup label{margin:6px 0}
+#credit{overflow-wrap:anywhere}
+#talk:has(#groupSetup:not([hidden])) #log{max-height:46vh}
+#talk:has(#groupSetup:not([hidden])) aside{gap:7px}
+#talk:has(#groupSetup:not([hidden])) #roster button{font-size:13px}
+input[type=checkbox]{display:inline;width:auto;vertical-align:middle;margin-right:6px}
+#log p{margin-top:5px}
+.who{border:none;color:#18594e;background:#f2f5ed}
+@media(max-width:760px){#roster{grid-template-columns:repeat(4,minmax(0,1fr))}#roster button{font-size:12px}#preview{grid-column:1/-1}}

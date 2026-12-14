@@ -1,8 +1,16 @@
-# 聲日和 V3
+# 聲日和 V4.0
 
 在這台 Windows 電腦雙擊 [start.cmd](start.cmd)，開啟 [練習頁](http://127.0.0.1:8766/)。如果網頁仍停在舊版，請重新整理。保留啟動服務的視窗，結束服務可按 Ctrl+C。VOICEVOX 是獨立的本機程序。
 
-## V3 快速入口
+## 多人日語
+
+1. 先選「多人日語」，再選專案會議、居酒屋聚餐、多人面試或自選組合。可改寫情境、難度，按姓名加入或移除角色，排第一位的角色主持。支援 2～5 位 AI 加上你。
+2. 在對話區點角色姓名可試聽。選每輪 1 位至全員發言，預設 2 位。開始後可在「下一位發言者」點名，或在回答中說出角色名。系統優先採用下拉選單，其次比對姓名，否則接著上一位輪替。
+3. 送出後，各角色共用 LM Studio 的同一個模型，順序讀取前面的發言。播放時會標示發言人。停止播放或插話可取消待播音訊，該輪文字仍可繼續產生並保存。按個別姓名只重播該句，按「重播」可重聽最近一輪。
+4. 可查提示、修正辨識文字、重新開啟紀錄續練，或結束後查看報告。每次回答算一輪，與 AI 接話人數無關。多人只使用角色的說話風格與本場近期對話，不會讀入一對一私人記憶，也不會把群聊寫入一對一記憶。
+5. 固定日語聲線使用 16 個不同的 VOICEVOX 說話者 ID，各自指定語速和語調。多人需要本機 VOICEVOX。英語、任務及 Qwen 情感試驗保留在一對一模式。
+
+## 練習工具
 
 - **對話練習**：選「自由對話」或八項日語任務。每個任務指定角色，包含三個目標與一個突發狀況。進度以關鍵詞估計，結束前可以勾選修正。可在「角色記憶與互動方式」保存背景與說話風格。這些設定依角色與語言分開，清空後再儲存即可移除。
 - **聲音選擇**：日語預設 VOICEVOX，可選 Qwen3-TTS VoiceDesign 的溫柔、開心、關心或嚴肅。模型依提示生成，音色可能變動。一般回答經 LM Studio 串流，收到標點就排入合成與播放。開場、提示和報告仍整段產生。
@@ -34,10 +42,21 @@
 | 小林 | 客戶、需求與報價 | VOICEVOX:春日部つむぎ |
 | 田中 | 人資、求職面試 | VOICEVOX:No.7 |
 | Emily | 美籍語伴、文化交流 | VOICEVOX:小夜/SAYO |
+| 凜 | 京都散步、約會 | VOICEVOX:琴詠ニア |
+| 陽菜 | 校園生活 | VOICEVOX:満別花丸 |
+| 真由 | 同事、午餐聊天 | VOICEVOX:東北ずん子 |
+| 彩香 | 咖啡店點餐 | VOICEVOX:あいえるたん |
+| 莉子 | 業務談判 | VOICEVOX:中部つるぎ |
+| 智子 | 經營決策 | VOICEVOX:夜語トバリ |
+| Sophia | 跨國專案協調 | VOICEVOX:黒沢冴白 |
+| 美玲 | 台日工作文化 | VOICEVOX:東北イタコ |
 
 角色背景和用語由模型控制，不保證特定地方或國籍口音。可另選四種 Kokoro 日語聲音或切換英語使用美式與英式聲音。若要對外發表音訊，請先查看 [VOICEVOX 及各音源的條款](https://voicevox.hiroshiba.jp/term/)。
 
 ## 本機環境
+
+- 開啟頁面時背景預載 Whisper 和 Silero，選角時初始化所選的 VOICEVOX 音源。服務在記憶體保留最近 96 個不同的合成片段供重播，重新啟動服務即清除。這些片段不含麥克風錄音。
+- 啟動檔只在 Qwen 尚未載入時設定 GPU 卸載比例。GPU 0 剩餘至少 8000 MiB 時使用 0.85，否則使用 0.45。可用 KAIWA_GPU 覆寫。若希望留更多顯存給 Qwen3-TTS，可在載入語言模型前調低比例。
 
 - 額外需要 websockets、onnxruntime 和支援 WebSocket 的 uvicorn。GPU 指標取自 nvidia-smi。
 - 選用 Qwen3-TTS 時，模型預設讀取 .tmp/peakline-voice-design，額外套件讀取 .tmp/peakline-qwen/Lib/site-packages。KAIWA_TTS 可改指定模型資料夾。預設由 PyTorch 檢查剩餘顯存，大於 6 GiB 才選 CUDA，否則用 CPU。KAIWA_TTS_DEVICE 可指定 cpu 或 cuda:0。閒置 180 秒後釋放情感模型。
@@ -53,7 +72,7 @@
 
 使用同一個 Python 環境執行 `python -B test_practice.py` 可在暫存資料庫驗證角色、跨次記憶、逐字稿修正及 100 輪模擬對話。此測試使用固定模型回覆。
 
-需 Chrome、Node 的 playwright 套件、FFmpeg、已啟動的 LM Studio 和 VOICEVOX。在本目錄另開 PowerShell 執行以下命令，另用終端依序執行 `node test.cjs` 與 `node test_v3.cjs`。設置 `$env:TEST_EMOTION="1"` 可在 V3 測試中額外執行三種聲音比較。測試使用合成音檔模擬麥克風。
+需 Chrome、Node 的 playwright 套件、FFmpeg、已啟動的 LM Studio 和 VOICEVOX。在本目錄另開 PowerShell 執行以下命令，另用終端依序執行 `node test.cjs`、`node test_v3.cjs` 和 `node test_v4.cjs`。設置 `$env:TEST_EMOTION="1"` 可在 V3 測試中額外執行三種聲音比較。測試使用合成音檔模擬麥克風。
 
 ```powershell
 $env:KAIWA_PORT='8767'

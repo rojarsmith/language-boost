@@ -24,7 +24,7 @@ async function post(route,body={}){
   try{
     await p.goto(base);
     await p.waitForSelector('#start:enabled');
-    assert.equal(await p.locator('#role option').count(),8);
+    assert.equal(await p.locator('#role option').count(),16);
     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await p.click('#start');
     await p.waitForSelector('#stop:enabled');
