@@ -9,6 +9,7 @@
   <script defer src="coach-plan.js"></script>
   <script defer src="coach.js"></script>
   <script defer src="studio.js"></script>
+  <script defer src="turn-policy.js"></script>
   <script defer src="live.js"></script>
 </head>
 <body>
@@ -72,12 +73,23 @@
       <div class="banner"><div><small id="accent"></small><h2 id="topic"></h2></div>
         <button id="reset">重新開始</button></div>
       <div id="dialogue" role="log" aria-label="英文對話" tabindex="0"></div>
+      <div class="turn-controls">
+        <label for="pace">接話節奏</label>
+        <select id="pace">
+          <option value="adaptive">智慧等待</option>
+          <option value="patient">多等我一下</option>
+          <option value="quick">快速接話</option>
+        </select>
+        <button type="button" id="hold" aria-pressed="false" hidden>我還在想</button>
+        <button type="button" id="done-speaking" hidden>我說完了</button>
+      </div>
       <div class="call-bar">
         <button class="action" id="call" aria-pressed="false" aria-describedby="call-help">開始免按鍵對話</button>
-        <span id="call-help">使用固定音色。說完停頓約一秒就會送出，可直接插話。建議戴耳機。</span>
+        <span id="call-help">可說「Let me think」讓 AI 等你繼續。使用固定音色，建議戴耳機。</span>
       </div>
       <audio id="player" controls aria-label="夥伴語音"></audio>
       <p id="status" role="status"></p>
+      <p id="draft-speech" lang="en" hidden></p>
       <p id="review-goal" hidden></p>
       <form>
         <label for="answer">你的回答</label>

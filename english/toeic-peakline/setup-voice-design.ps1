@@ -15,4 +15,6 @@ if ($LASTEXITCODE) { throw 'Cannot install speech dependencies.' }
 if ($LASTEXITCODE) { throw 'Cannot download the VoiceDesign model.' }
 & $python -c "from huggingface_hub import snapshot_download; import sys; snapshot_download('Qwen/Qwen3-TTS-12Hz-0.6B-Base', revision='5d83992436eae1d760afd27aff78a71d676296fc', local_dir=sys.argv[1], allow_patterns=['*.json','*.safetensors','*.txt'])" (Join-Path $cache 'peakline-voice-base')
 if ($LASTEXITCODE) { throw 'Cannot download the fixed voice model.' }
-Write-Output 'VoiceDesign and fixed voices are ready. Restart start-studio.cmd.'
+& $python -c "from huggingface_hub import snapshot_download; import sys; snapshot_download('Systran/faster-whisper-base.en', revision='3d3d5dee26484f91867d81cb899cfcf72b96be6c', local_dir=sys.argv[1], allow_patterns=['*.json','model.bin','*.txt'])" (Join-Path $cache 'peakline-asr-en')
+if ($LASTEXITCODE) { throw 'Cannot download the English speech recognition model.' }
+Write-Output 'VoiceDesign, fixed voices and live English recognition are ready. Restart start-studio.cmd.'

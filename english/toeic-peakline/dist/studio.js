@@ -174,11 +174,11 @@ byId('finish').onclick = () => {
 };
 choose(people[0]);
 
-async function post(path, payload, signal) {
+async function post(path, payload, signal, mode='manual') {
   const raw = path === 'listen';
   const timeout = AbortSignal.timeout(path==='speak'||path==='stream'||path==='coach'?310000:100000);
   const response = await fetch('/studio/'+path, {
-    method:'POST', headers:{'X-Peakline':'studio','Content-Type':raw?'application/octet-stream':'application/json'},
+    method:'POST', headers:{'X-Peakline':'studio','X-Peakline-Mode':mode,'Content-Type':raw?'application/octet-stream':'application/json'},
     body:raw ? payload : JSON.stringify(payload), signal:signal ? AbortSignal.any([signal,timeout]) : timeout
   }).catch(() => {throw Error('本機服務未回應，請確認已執行 start-studio.cmd。')});
   if (!response.ok) {

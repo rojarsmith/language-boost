@@ -30,6 +30,12 @@ textarea{resize:vertical}
 button:disabled{opacity:.55}
 #mic.recording{background:#953821;color:white}
 .call-bar{display:flex;gap:14px;align-items:center;margin:0 20px 16px}
+.turn-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 20px 14px}
+.turn-controls label{margin:0;font-size:.9rem}
+.turn-controls select,.turn-controls button{width:auto;min-height:44px;padding:8px 12px}
+.turn-controls button{border:1px solid var(--green);border-radius:12px;background:white;color:var(--green)}
+.turn-controls button[aria-pressed=true]{background:#fff1db;color:#854731;border-color:#bd8548}
+#draft-speech{margin:0 20px 16px;border-left:3px solid #ca9157;padding:10px 14px;background:#fff7ea;overflow-wrap:anywhere}
 #call{flex:none}
 #call[aria-pressed=true]{background:#903925;color:white}
 #call-help,#memory-status{font-size:.86rem;line-height:1.55;color:var(--muted)}
