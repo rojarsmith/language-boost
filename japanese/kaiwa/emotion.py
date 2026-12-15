@@ -29,7 +29,7 @@ def release():
             torch.cuda.empty_cache()
 
 
-def design(text, persona, mood, seed):
+def design(text, persona, mood, seed, *, direction=None, language="Japanese"):
     global _model, _timer
     if not (MODEL / "model.safetensors").exists():
         raise FileNotFoundError(MODEL)
@@ -50,8 +50,8 @@ def design(text, persona, mood, seed):
             with torch.random.fork_rng(devices=[0] if torch.cuda.is_available() else []):
                 torch.manual_seed(seed)
                 waves, rate = _model.generate_voice_design(
-                    text=text, language="Japanese", temperature=.65,
-                    instruct="Natural Japanese, an adult female voice. " + persona.split(".")[0] + ". " + MOODS[mood],
+                    text=text, language=language, temperature=.65,
+                    instruct=direction or ("Natural Japanese, an adult female voice. " + persona.split(".")[0] + ". " + MOODS[mood]),
                     max_new_tokens=min(650, max(95, len(text)*5+40)))
                 return waves[0], rate, str(_model.device)
         finally:

@@ -9,6 +9,8 @@ from fastapi import HTTPException
 import practice as api
 import learning
 import audio_tools
+import journey
+import accents
 import numpy as np
 from datetime import date, timedelta
 
@@ -149,6 +151,44 @@ class PracticeTests(unittest.TestCase):
             chunks=list(api.events(r,["hi","test"]))
         self.assertIn("error",json.loads(chunks[-1]))
         self.assertEqual(api.record(self.sid)["lines"],r["lines"])
+
+    def test_journey(self):
+        self.assertEqual(len(journey.DAYS),30)
+        last=""
+        for key,d in journey.DAYS.items():
+            self.assertIn(d["actor"],api.ROLES)
+            self.assertEqual(len(d["goals"]),3)
+            data=self.setup.model_copy(update=dict(role=d["actor"],mission=key))
+            start=api.begin(data)
+            self.assertEqual(start["text"],d["opening"])
+            sid=start["id"]
+            for i,(_,line,_) in enumerate(d["goals"]):
+                result=api.reply(sid,api.Answer(text=line,count=1+i*2))
+                self.assertEqual(self.model.call_args.args[1]["previous_day"],last)
+            self.assertTrue(result["task"]["complete"],key)
+            api.finish(sid)
+            last=line
+        itinerary=learning.itinerary()
+        self.assertEqual(sum(bool(d.get("won")) for d in itinerary),30)
+        api.forget(sid)
+        self.assertNotIn("won",learning.itinerary()[-1])
+
+    def test_story_partial_and_retry(self):
+        data=self.setup.model_copy(update=dict(role="hr",mission="day1"))
+        sid=api.begin(data)["id"]
+        api.reply(sid,api.Answer(text="仕事です。",count=1))
+        self.assertTrue(learning.itinerary()[0]["active"])
+        api.finish(sid)
+        self.assertFalse(learning.itinerary()[0]["won"])
+        sid=api.begin(data)["id"]
+        api.reply(sid,api.Answer(text="一年の仕事です。ホテルに泊まります。",count=1))
+        api.finish(sid)
+        api.begin(data)
+        self.assertTrue(learning.itinerary()[0]["won"])
+
+    def test_accent_keys(self):
+        paths={accents.path_for(k,t,s) for k in accents.PROFILES for t in accents.SAMPLES for s in ("strong","light")}
+        self.assertEqual(len(paths),36)
 
     def test_empty_and_stale(self):
         with self.assertRaises(HTTPException):

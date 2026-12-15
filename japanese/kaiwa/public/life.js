@@ -1,0 +1,73 @@
+let itinerary=[],chapter=0;
+const environments={talk:'quiet',ear:'quiet'};
+const chapters=['初到東京','安頓生活','入職第一週','工作實戰','朋友與約會','臨時狀況','專業挑戰','月末回顧'];
+const breaks=[1,4,8,13,18,22,26,30,31];
+async function visit(id){
+  for(const page of ['talk','ear']) if(!ui[page].hidden) environments[page]=ui.environment.value;
+  interrupt();
+  clearLab();
+  stopBed();
+  leaveEar();
+  clearInterval(gpuTimer);
+  for(const b of document.querySelectorAll('nav button')) b.setAttribute('aria-pressed',String(b.dataset.page===id));
+  for(const page of document.querySelectorAll('.page')) page.hidden=page.id!==id;
+  ui.mix.hidden=!['ear','talk'].includes(id);
+  sceneSound(environments[id]||'quiet');
+  if(id==='life'){
+    itinerary=await api('journey');
+    const next=itinerary.findIndex(d=>!d.won);
+    chapter=next<0?7:breaks.findIndex(day=>day>next+1)-1;
+    showDays();
+  }
+  if(id==='ear') newQuestion();
+  if(id==='cards'||id==='stats') await dashboard();
+  if(id==='stats'){
+    await gpu();
+    gpuTimer=setInterval(()=>gpu().catch(()=>ui.gpu.textContent='無法取得顯卡資訊'),5000);
+  }
+}
+function showDays(){
+  const completed=itinerary.filter(d=>d.won).length;
+  ui.xp.textContent=completed+' / 30 天　'+completed*100+' XP';
+  ui.road.value=completed;
+  ui.chapters.replaceChildren();
+  chapters.forEach((label,i)=>{
+    const button=tag('button',label,ui.chapters);
+    button.setAttribute('aria-pressed',String(i===chapter));
+    button.onclick=()=>{chapter=i;showDays();};
+  });
+  ui.days.replaceChildren();
+  for(let i=breaks[chapter]-1;i<breaks[chapter+1]-1;i++){
+    const d=itinerary[i],box=tag('div','',ui.days);
+    tag('small','DAY '+String(i+1).padStart(2,'0')+'　'+spaces[d.env]+'　'+nickname(d.actor),box);
+    tag('h3',d.title,box);
+    tag('div',d.goals.join(' → '),box);
+    if(itinerary[i-1]?.outcome) tag('p','昨日回顧　'+itinerary[i-1].outcome,box).className='tip';
+    if(d.won) tag('b','✓ 已達成',box);
+    else if(d.sid) tag('b','已達成 '+d.points+' / 3',box);
+    const start=tag('button',d.active?'繼續練習':d.sid?'重練':'開始任務',box);
+    start.className='primary';
+    start.onclick=()=>run(async()=>{
+      await visit('talk');
+      sceneSound(d.env);
+      if(d.active) return openPractice(d.sid);
+      clearSession();
+      restoreRoom({});
+      ui.mission.value='';
+      ui.lang.value='ja';
+      ui.role.value=d.actor;
+      configure();
+      ui.level.value=i<7?'beginner':i<25?'intermediate':'advanced';
+      ui.scene.value=d.title;
+      if(i===29) ui.hide.checked=true;
+      await startPractice(d.key);
+    });
+  }
+}
+function showChapter(key){
+  if(!key?.startsWith('day')) return;
+  const i=Number(key.slice(3))-1;
+  if(itinerary[i]) sceneSound(itinerary[i].env);
+  ui.mission.value='';
+  ui.session.textContent='日本生活 · Day '+(i+1);
+}

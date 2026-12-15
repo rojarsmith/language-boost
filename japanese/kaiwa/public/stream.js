@@ -121,6 +121,7 @@ async function send(asr){
 }
 
 async function capture(auto,callback){
+  stopBed();
   if(!auto) interrupt();
   let stream,context,ws;
   try{

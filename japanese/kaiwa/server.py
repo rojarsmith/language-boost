@@ -11,6 +11,7 @@ import wave
 import learning
 import audio_tools
 import emotion
+import accents
 from fastapi import WebSocket
 from functools import lru_cache
 from pathlib import Path
@@ -81,6 +82,8 @@ async def local(request: Request, call_next):
 
 class Speech(BaseModel):
     role: str = "teacher"
+    accent: str = ""
+    strength: Literal["light","strong"] = "strong"
     mood: Literal["warm","firm","happy","concern"] = "warm"
     voice: Literal["qwen","voicevox", "jf_alpha", "jf_tebukuro", "jf_gongitsune", "jf_nezumi",
                    "af_heart", "af_bella", "bf_emma"]
@@ -96,10 +99,22 @@ def pipeline(code):
                      model=True if code == "j" else pipeline("j").model)
 
 
+@app.get("/accents")
+def accent_list():
+    return dict(options={k:v[0] for k,v in accents.PROFILES.items()},samples=accents.SAMPLES)
+
+
 @app.post("/speak")
 def speak(data: Speech):
     if data.role not in ROLES:
         raise HTTPException(400)
+    if data.accent:
+        if data.accent not in accents.PROFILES or len(data.text)>120:
+            raise HTTPException(422,"請選擇支援的口音與 120 字以內的日語句子")
+        try:
+            return Response(accents.sample(data.accent,data.text,data.strength),media_type="audio/wav")
+        except (OSError,RuntimeError,ValueError,ImportError) as exc:
+            raise HTTPException(503,"口音合成失敗，請確認 Qwen3-TTS 或改選標準日語") from exc
     if data.voice == "qwen":
         role = ROLES[data.role]
         try:

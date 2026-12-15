@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 import practice as p
+import journey
 
 router = APIRouter()
 # Each goal includes an example and lexical hints. Learners can override the estimate.
@@ -79,6 +80,15 @@ def save_profile(role: str, lang: str, data: Profile):
     return data
 
 
+@router.get("/journey")
+def itinerary():
+    with p.database() as db:
+        state=journey.progress(db)
+    return [dict(key=k, title=d["title"], actor=d["actor"], env=d["env"],
+                 goals=[g[0] for g in d["goals"]], **state.get(k,{}))
+            for k,d in journey.DAYS.items()]
+
+
 @router.get("/missions")
 def missions():
     return {k:dict(role=v[0], title=v[1], goals=[g[0] for g in v[3]]) for k,v in MISSIONS.items()}
@@ -89,13 +99,14 @@ def task(sid, lines):
         row = db.execute("SELECT * FROM tasks WHERE sid=?", (sid,)).fetchone()
     if not row:
         return None
-    _, title, twist, goals = MISSIONS[row["name"]]
+    story=row["name"] in journey.DAYS
+    _, title, twist, goals = journey.spec(row["name"]) if story else MISSIONS[row["name"]]
     overrides = json.loads(row["overrides"])
     spoken = "\n".join(lines[1::2])
     items = [dict(goal=g, example=e, done=overrides.get(str(i),bool(re.search(pattern,spoken))))
              for i,(g,e,pattern) in enumerate(goals)]
     return dict(id=row["name"], title=title, items=items, twist=twist if spoken else "",
-                complete=all(i["done"] for i in items))
+                complete=bool(spoken) and all(i["done"] for i in items))
 
 
 class Check(BaseModel):

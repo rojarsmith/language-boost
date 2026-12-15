@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>聲日和 V4.0 · 口說練習</title>
+<title>聲日和 V4.1 · 口說練習</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f6f4ee;color:#183c38;font:16px/1.6 "Microsoft JhengHei",sans-serif}
@@ -49,14 +49,49 @@ footer{border-top:1px solid #e2e4db;padding-top:15px}
 @media(max-width:760px){#records,#credit{grid-column:1/-1;flex-basis:100%}button{padding:8px}#end{margin-left:0}}
 </style>
 <link rel="stylesheet" href="v3.css">
+<link rel="stylesheet" href="life.css">
 <main>
-<header><h1>聲日和 <small>KAIWA / 04</small></h1><small>● 本機練習　保存文字與報告，不保存錄音</small></header>
+<header><h1>聲日和 <small>KAIWA / 04.1</small></h1><small>● 本機練習　保存文字與報告，不保存錄音</small></header>
 <nav aria-label="練習工具">
 <button data-page="talk" aria-pressed="true">對話練習</button>
+<button data-page="life">日本生活 RPG</button>
+<button data-page="ear">聽力訓練</button>
 <button data-page="lab">發音實驗室</button>
 <button data-page="cards">錯題複習</button>
 <button data-page="stats">學習儀表板</button>
 </nav>
+<div id="mix" class="row">
+<label>聲音環境 <select id="environment"></select></label>
+<label>背景音量 <input id="noise" type="range" min="0" max="100" value="25"> <output id="noiseValue">25%</output></label>
+<button id="audition">試聽環境</button>
+</div>
+<article id="life" class="page" hidden>
+<div class="row"><h2>在日本的 30 天</h2><strong id="xp"></strong></div>
+<progress id="road" max="30" value="0"></progress>
+<p class="tip">每天完成三個目標並結束練習，獲得 100 XP。下一天會記得你的最後一句話。可直接選關，也可沿著故事前進。</p>
+<div id="chapters"></div><div id="days"></div>
+</article>
+<article id="ear" class="page" hidden>
+<div class="row"><h2>聽力訓練中心</h2><strong id="earScore"></strong></div>
+<div id="drills"></div>
+<div id="settings">
+<label>語音來源<select id="origin"><option value="">標準日語 · VOICEVOX</option></select></label>
+<label id="degreeLabel" hidden>口音指示<select id="degree"><option value="light">輕微</option><option value="strong">明顯</option></select></label>
+<label>播放速度<select id="tempo"><option value=".8">0.8×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></label>
+</div>
+<small id="sourceNote"></small>
+<div id="exercise">
+<small id="earIndex"></small>
+<h3 id="question"></h3>
+<div class="row"><button id="hear" class="primary">▷ 播放</button><button id="halt">停止</button><button id="compareJa" hidden>對照標準日語</button><button id="follow" hidden>錄製跟讀</button><button id="relisten" hidden>聽我的跟讀</button></div>
+<div id="timer" role="status"></div>
+<div id="choices"></div>
+<div id="writeIn" class="row"><input id="dictation" maxlength="180" placeholder="輸入聽見的日文" aria-label="聽寫答案"><button id="checkEar">核對</button></div>
+<div id="feedback" role="status"></div>
+<div class="row"><button id="revealEar">顯示原文</button><button id="nextEar">下一題 →</button></div>
+</div>
+<div class="row"><small id="earHistory"></small><button id="resetEar">清除聽力成績</button></div>
+</article>
 <div id="talk" class="page">
 <section>
 <aside>
@@ -138,6 +173,9 @@ footer{border-top:1px solid #e2e4db;padding-top:15px}
 <div id="speed"></div><small>顯存為整張顯卡的用量，每五秒更新。延遲取自本分頁近期的實際對話。</small></article>
 <div id="notice" role="alert"></div>
 </main>
+<script src="soundscape.js"></script>
+<script src="life.js"></script>
+<script src="ear.js"></script>
 <script src="room.js"></script>
 <script src="stream.js"></script>
 <script src="lab.js"></script>

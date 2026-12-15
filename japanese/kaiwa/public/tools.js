@@ -40,18 +40,7 @@ async function initTools(){
     ui.added.textContent='請核對內容，確認後再加入複習';
   });
   for(const button of document.querySelectorAll('nav button')){
-    button.onclick=()=>run(async()=>{
-      interrupt();
-      clearLab();
-      clearInterval(gpuTimer);
-      for(const b of document.querySelectorAll('nav button')) b.setAttribute('aria-pressed',String(b===button));
-      for(const page of document.querySelectorAll('.page')) page.hidden=page.id!==button.dataset.page;
-      if(!ui.cards.hidden||!ui.stats.hidden) await dashboard();
-      if(!ui.stats.hidden){
-        await gpu();
-        gpuTimer=setInterval(()=>gpu().catch(()=>ui.gpu.textContent='無法取得顯卡資訊'),5000);
-      }
-    });
+    button.onclick=()=>run(()=>visit(button.dataset.page));
   }
   setupLab();
 }
