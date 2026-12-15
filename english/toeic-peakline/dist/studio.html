@@ -7,6 +7,8 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="studio.css">
   <script defer src="coach-plan.js"></script>
+  <script defer src="growth.js"></script>
+  <script defer src="journal.js"></script>
   <script defer src="coach.js"></script>
   <script defer src="studio.js"></script>
   <script defer src="turn-policy.js"></script>
@@ -18,6 +20,7 @@
 </div></header>
 <main class="wrap">
   <h1>AI 情境會話</h1>
+  <div class="studio-links"><a href="#growth">能力成長儀表板 ↓</a><a href="#reports">歷次報告 ↓</a></div>
   <section class="panel coach-summary" aria-labelledby="coach-title">
     <div><h2 id="coach-title">個人弱點庫</h2><p id="schedule"></p></div>
     <button id="due" class="action" hidden>開始今日複習</button>
@@ -33,7 +36,14 @@
       <label for="scene">情境</label>
       <select id="scene"></select>
       <label for="speed">播放速度</label>
-      <select id="speed"><option value=".8">慢速 0.8×</option><option value="1" selected>正常 1×</option><option value="1.15">快速 1.15×</option></select>
+      <select id="speed"><option value="auto">配合難度</option><option value=".8">慢速 0.8×</option><option value="1">正常 1×</option><option value="1.15">快速 1.15×</option></select>
+      <div class="adaptive">
+        <label for="difficulty">對話難度</label>
+        <select id="difficulty"><option value="auto">自動調整</option><option>A1</option><option>A2</option><option>B1</option><option>B2</option><option>C1</option></select>
+        <p class="hint" id="level-info"></p>
+        <label><input type="checkbox" id="initiative" checked> 讓夥伴主動開場</label>
+        <p class="hint" id="personality"></p>
+      </div>
       <fieldset>
         <legend>聲音設定</legend>
         <label for="engine">語音引擎</label>
@@ -63,7 +73,7 @@
       <details id="memory">
         <summary id="memory-title">角色記憶</summary>
         <label><input type="checkbox" id="remember"> 使用並保存我的發言</label>
-        <p class="hint">僅在此瀏覽器保留這位夥伴最近 100 則不同的發言文字，不保存錄音。重新開始不會清除記憶。</p>
+        <p class="hint">每位夥伴只記得你和她說的話。此瀏覽器保存最近 100 則不同發言，每則最多 300 字元。固定的記憶另行保留。改為「已結束」可停止在新對話中提起。</p>
         <ul id="notes"></ul>
         <button type="button" id="forget">清除這位夥伴的記憶</button>
       </details>
@@ -101,13 +111,39 @@
         <button id="finish" class="action light" disabled>結束並分析</button>
         <small>掛斷、重設或切換角色與情境時自動分析已完成的發言。</small>
       </div>
+      <label class="archive-choice"><input type="checkbox" id="retain" checked> 長期保存報告與批改原句到本機 SQLite</label>
+      <p class="hint archive-choice">獨立於角色記憶，不存錄音。關閉後本次報告只在本頁顯示。</p>
     </section>
   </div>
+  <section class="panel coach-report" id="growth" aria-labelledby="growth-title">
+    <h2 id="growth-title">能力成長儀表板</h2>
+    <p id="recommendation"></p>
+    <div id="metrics"></div>
+    <div class="trend" tabindex="0" role="region" aria-labelledby="trend-title">
+      <table>
+        <caption id="trend-title">練習趨勢 · 全角色已保存報告</caption>
+        <thead><tr><th scope="col">指標</th><th scope="col">近 30 天</th><th scope="col">前 30 天</th></tr></thead>
+        <tbody id="trend-body"></tbody>
+      </table>
+    </div>
+    <p id="frequent"></p>
+    <p class="hint">難度依最近約 20 次發言的長度、求助、重播與修正調整，僅供練習。語速只估算免按鍵對話的有聲片段，累積滿 5 秒才顯示。其餘文字指標含打字。— 表示資料不足。</p>
+  </section>
   <section class="panel coach-report" id="reports" aria-labelledby="report-title">
     <h2 id="report-title" tabindex="-1">口說學習報告</h2>
     <p id="coach-status" role="status">完成對話後，這裡會列出文法修正和自然說法。</p>
     <div id="results"></div>
-    <p class="hint">AI 依文字分析，請先核對辨識結果。報告只在此頁顯示，弱點和複習進度保存在此瀏覽器。角色記憶另依上方設定保存發言。</p>
+    <p class="hint">AI 依文字分析，請核對辨識結果。弱點與複習進度另存於此瀏覽器。刪除報告不影響排程或角色記憶。</p>
+    <h3>歷次報告</h3>
+    <p id="archive-status" role="status"></p>
+    <details id="recovery">
+      <summary>備份或還原報告存取碼</summary>
+      <p class="hint">清除瀏覽器資料前請另存存取碼。在同一台電腦輸入即可重新連結原有報告。取得此碼的人可以讀取或刪除報告，請勿分享。此碼不含資料庫、角色記憶或複習排程。</p>
+      <label for="profile-code">目前存取碼</label>
+      <input id="profile-code" readonly>
+      <button type="button" id="recover" class="action light">輸入舊存取碼</button>
+    </details>
+    <div id="archive"></div>
   </section>
 </main>
 </body>

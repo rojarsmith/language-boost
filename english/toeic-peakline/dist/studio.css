@@ -44,7 +44,30 @@ button:disabled{opacity:.55}
 #memory summary{font-weight:650;cursor:pointer}
 #memory button{background:white;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px}
 #notes{max-height:210px;overflow:auto;padding:0;list-style:none}
-#notes li{display:flex;justify-content:space-between;align-items:center;gap:8px;overflow-wrap:anywhere;padding-block:6px}
+#notes li{overflow-wrap:anywhere;padding-block:8px;border-top:1px solid var(--line)}
+#notes button{margin:6px 6px 0 0}
+#notes select{padding:6px;margin-top:6px}
+.studio-links,.archive-actions{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.studio-links a,#archive summary{color:var(--green);font-weight:650}
+.adaptive{grid-column:1/-1}
+.adaptive .hint{margin:6px 0}
+.archive-choice{margin:0 22px 12px;font-size:.9rem}
+#metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:10px;margin:18px 0}
+#metrics div{background:#eff5ef;border-radius:12px;padding:14px}
+#metrics strong{display:block;color:var(--green);font-size:1.5rem}
+.trend{overflow:auto;max-height:26rem}
+.trend table{width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
+.trend caption{text-align:left;font-weight:700;padding-block:10px}
+.trend th,.trend td{text-align:right;padding:10px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+.trend thead{position:sticky;top:0;background:#e7f3ea;z-index:1}
+.trend tr th:first-child{text-align:left}
+.trend tbody th{position:sticky;left:0;background:white}
+#archive details{border-top:1px solid var(--line);padding:14px 0}
+#archive summary{cursor:pointer}
+#archive button{margin-top:12px}
+#recovery{margin-bottom:16px}
+#recovery summary{cursor:pointer}
+#profile-code{width:min(100%,24rem);padding:10px;margin-block:8px;font:inherit}
 #notes button{flex:none}
 audio[hidden],form[hidden]{display:none}
 .live #status{color:var(--green);font-weight:650}

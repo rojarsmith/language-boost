@@ -4,7 +4,7 @@ const people = [
     ['談昨天的行程', 'Let’s practice the past tense. What did you do after work yesterday?'],
     ['電話改約', 'Imagine you need to reschedule a meeting. How would you ask me politely?']]},
   {name:'Jessica', title:'女朋友', voice:'af_bella', scenes:[
-    ['下班後聊天', 'Hey, you sounded a little tired earlier. How was your day?'],
+    ['下班後聊天', 'Hey, how was your day? What made you smile?'],
     ['週末出遊', 'We finally have a free weekend! Where should we go together?']]},
   {name:'Victoria', title:'女主管', voice:'bf_emma', scenes:[
     ['專案進度會議', 'We have five minutes before the client calls. What is the biggest risk to our deadline?'],
@@ -19,63 +19,112 @@ const engine = byId('engine'), dialect = byId('dialect'), mood = byId('mood');
 const tones = {role:'角色原聲',warm:'溫柔安慰',happy:'開心雀躍',concern:'擔心關切',firm:'嚴肅堅定'};
 const remember = byId('remember');
 const memoryKey = () => 'peakline:memory:v1:'+person.name;
+let opener,openingTask;
+const initiative=byId('initiative');
 function readMemory() {
   try {
-    const data = JSON.parse(localStorage.getItem(memoryKey()) || '{}');
-    return {enabled:data.enabled !== false, lines:(data.lines || []).filter(x=>typeof x==='string').slice(-100)};
-  } catch {return {enabled:false,lines:[]}}
+    const data=JSON.parse(localStorage.getItem(memoryKey())||'{}');
+    const notes=growth.trim((data.notes||data.lines?.map(t=>growth.note(t,''))||[])
+      .filter(n=>typeof n.text==='string' && Object.hasOwn(growth.categories,n.kind)));
+    return {enabled:data.enabled!==false,notes,lines:notes.map(n=>n.text)};
+  } catch {return {enabled:false,notes:[],lines:[]}}
 }
 function showMemory() {
-  const {enabled,lines} = readMemory();
-  remember.checked = enabled;
-  byId('memory-title').textContent = person.name+' 的記憶 · '+lines.length;
-  byId('memory-status').textContent = enabled ? '本機記憶已開啟，只保存你的發言文字。' : '記憶已暫停，不讀取或新增舊對話。';
-  byId('notes').replaceChildren(...lines.reverse().map(text=>{
-    const li = document.createElement('li'), remove = document.createElement('button');
-    remove.textContent = '刪除';
-    remove.onclick = () => {
-      const data = readMemory();
-      data.lines = data.lines.filter(line=>line!==text);
+  const {enabled,notes}=readMemory();
+  remember.checked=enabled;
+  byId('memory-title').textContent=person.name+' 的記憶 · '+notes.length;
+  byId('memory-status').textContent=enabled?'本機記憶已開啟。':'記憶已暫停，不使用舊記憶或新增發言。';
+  byId('notes').replaceChildren(...notes.reverse().map(n=>{
+    const li=document.createElement('li'),remove=document.createElement('button');
+    const edit=document.createElement('button'),kind=document.createElement('select');
+    const change=next=>{
+      const data=readMemory();
+      data.notes=growth.trim(data.notes.flatMap(item=>item.text===n.text?(next?[next]:[]):item.text===next?.text?[]:[item]));
       saveMemory(data);
+      restoreGreeting();
     };
-    li.append(text,remove);
+    remove.textContent='刪除';
+    remove.onclick=()=>change(null);
+    edit.textContent='編輯';
+    edit.onclick=()=>{
+      const text=prompt('修正記憶（最多 300 字元）',n.text)?.trim();
+      if(text && text!==n.text) change({...n,text:text.slice(0,300)});
+    };
+    kind.setAttribute('aria-label','記憶分類 · '+n.text);
+    for(const [value,label] of Object.entries(growth.categories)) kind.add(new Option(label,value));
+    kind.value=n.kind;
+    kind.onchange=()=>change({...n,kind:kind.value});
+    const pin=document.createElement('button');
+    pin.textContent=n.pinned?'取消固定':'固定';
+    pin.onclick=()=>change({...n,pinned:!n.pinned});
+    for(const control of [remove,edit,kind,pin]) control.disabled=busy;
+    li.append(n.date||'較早的對話',kind,document.createElement('br'),n.text,document.createElement('br'),remove,edit,pin);
     return li;
   }));
 }
-function saveMemory(data) {
+function saveMemory({enabled,notes}) {
   try {
-    localStorage.setItem(memoryKey(),JSON.stringify(data));
+    localStorage.setItem(memoryKey(),JSON.stringify({enabled,notes}));
     showMemory();
-  } catch {byId('memory-status').textContent = '無法儲存記憶，請確認瀏覽器允許本機儲存。'}
+  } catch {byId('memory-status').textContent='無法儲存記憶，請確認瀏覽器允許本機儲存。'}
 }
-remember.onchange = () => saveMemory({...readMemory(),enabled:remember.checked});
-byId('forget').onclick = () => {
-  if (confirm('清除 '+person.name+' 的所有長期記憶？目前對話仍會保留到重新開始。'))
-    saveMemory({enabled:remember.checked,lines:[]});
+remember.onchange=()=>{
+  saveMemory({...readMemory(),enabled:remember.checked});
+  restoreGreeting();
 };
-window.addEventListener('storage',e=>{if(e.key===memoryKey()) showMemory()});
+byId('forget').onclick=()=>{
+  if(confirm('清除 '+person.name+' 的所有長期記憶？進行中的交談會保留到重新開始。')) {
+    saveMemory({enabled:remember.checked,notes:[]});
+    restoreGreeting();
+  }
+};
+window.addEventListener('storage',e=>{
+  if(e.key===memoryKey()||e.key===null) {showMemory();restoreGreeting()}
+});
 
 function turnRequest(text) {
-  const {enabled,lines} = readMemory();
-  const words = line => line.toLowerCase().match(/[a-z]{3,}/g) || [];
-  const query = new Set(words(text));
-  const score = line => [...new Set(words(line))].filter(w=>query.has(w)).length;
-  const history = [...historyLines.slice(-9),text];
-  const candidates = lines.filter(line=>!history.includes(line)).reverse();
-  const best = candidates.slice().sort((a,b)=>score(b)-score(a)).slice(0,4);
-  const memories = enabled ? [...new Set([...candidates.slice(0,2),...best])].reverse() : [];
-  return {role:person.name,history,memories};
+  const {enabled,notes}=readMemory();
+  const history=text?[...historyLines.slice(-9),text]:[];
+  const selected=enabled?growth.recall(notes,person.name,text||'',history):[];
+  return {role:person.name,history,level:journal.level(),topic:byId('topic').textContent,
+    memories:selected.map(n=>n.text),dates:selected.map(n=>n.date+' '+n.kind),today:coachPlan.day()};
 }
-function acceptTurn(text,reply) {
-  coach.record(person.name,historyLines.at(-1),text);
+function acceptTurn(text,reply,seconds=0) {
+  coach.record(person.name,historyLines.at(-1),text,seconds);
   append(text,true);
   append(reply.text,false,reply.mood);
-  const data = readMemory();
-  if (data.enabled) {
-    const note = text.slice(0,300);
-    data.lines = [...data.lines.filter(x=>x!==note),note].slice(-100);
+  const data=readMemory();
+  if(data.enabled) {
+    const note=growth.note(text.slice(0,300),coachPlan.day());
+    const previous=data.notes.find(n=>n.text===note.text);
+    if(previous) Object.assign(note,{pinned:previous.pinned,kind:previous.kind});
+    data.notes=growth.trim([...data.notes.filter(n=>n.text!==note.text),note]);
     saveMemory(data);
-    if (busy) byId('notes').querySelectorAll('button').forEach(b=>b.disabled=true);
+  }
+}
+
+function restoreGreeting() {
+  opener?.abort();
+  if(!busy && historyLines.length===1 && !answer.value && scene.value!=='review') reset();
+}
+initiative.onchange=restoreGreeting;
+byId('difficulty').onchange=restoreGreeting;
+async function personalize() {
+  const controller=opener=new AbortController();
+  statusLine.textContent=person.name+' 正在準備話題，也可以直接回答目前的開場。';
+  await archiveReady;
+  if(controller.signal.aborted) return;
+  const request=turnRequest();
+  try {
+    const reply=await post('opening',request,controller.signal);
+    if(controller.signal.aborted || answer.value || historyLines.length!==1) return;
+    historyLines=[];
+    log.replaceChildren();
+    append(reply.text,false,reply.mood);
+    log.querySelector('button').disabled=busy;
+    if(!busy) statusLine.textContent='話題已準備好，可按朗讀或開始免按鍵對話。';
+  } catch {
+    if(!busy && !controller.signal.aborted) statusLine.textContent='暫時無法產生新話題，使用情境開場。';
   }
 }
 
@@ -97,14 +146,19 @@ function updateVoice() {
 }
 engine.onchange = dialect.onchange = mood.onchange = updateVoice;
 
-function lock(value, message) {
+function lock(value, message, keepOpening=false) {
   busy = value;
   statusLine.textContent = message;
-  document.querySelectorAll('button,#scene,#answer,fieldset,#remember').forEach(el => el.disabled = value);
+  if(value && !keepOpening) opener?.abort();
+  document.querySelectorAll('button,#scene,#answer,fieldset,#remember,#notes select,#difficulty,#initiative,#retain,#speed').forEach(el => el.disabled = value);
   coach.controls(value);
   send.disabled = value || !answer.value.trim();
 }
-answer.oninput = () => send.disabled = busy || !answer.value.trim() || answer.value.length > 500;
+answer.oninput = () => {
+  opener?.abort();
+  statusLine.textContent='準備好後送出回答。';
+  send.disabled = busy || !answer.value.trim() || answer.value.length > 500;
+};
 function append(line, mine=false, tone='role') {
   const row = document.createElement('article');
   if (!mine) row.dataset.tone = tone;
@@ -115,7 +169,12 @@ function append(line, mine=false, tone='role') {
   else {
     const replay = document.createElement('button');
     replay.textContent = '▶ 朗讀';
-    replay.onclick = () => speak(line,tone);
+    let heard=historyLines.length>0;
+    replay.onclick = () => {
+      if(heard) coach.replay();
+      heard=true;
+      speak(line,tone);
+    };
     row.append(replay);
     const cue = document.createElement('small');
     cue.textContent = '建議語氣 · ' + tones[tone];
@@ -130,6 +189,7 @@ function append(line, mine=false, tone='role') {
   historyLines.push(line);
 }
 function reset(review=null) {
+  opener?.abort();
   coach.end();
   updateVoice();
   voices.forEach(item => URL.revokeObjectURL(item.url));
@@ -150,9 +210,11 @@ function reset(review=null) {
   coach.begin(review);
   append(review ? review.prompt : greeting,false,review ? 'role' : {Emily:['warm','role'],Jessica:['concern','happy'],Victoria:['firm','role']}[person.name][scene.selectedIndex]);
   lock(false, '按「朗讀」聽開場白，再錄音或打字回答。首次載入模型需要一些時間。');
+  openingTask=!review && initiative.checked ? personalize() : null;
 }
 function choose(next,review=null) {
   person = next;
+  byId('personality').textContent={Emily:'耐心引導，示範說法並邀你再試。',Jessica:'輕鬆親密，關心你的近況和共同計畫。',Victoria:'直接務實，追問進度、取捨和期限。'}[person.name];
   showMemory();
   Array.from(byId('partners').children).forEach((btn,i) => btn.setAttribute('aria-pressed', people[i] === next));
   scene.replaceChildren(...next.scenes.map(([label]) => new Option(label)));
@@ -172,6 +234,7 @@ byId('finish').onclick = () => {
   coach.end(true);
   reset();
 };
+const archiveReady=journal.init(coach.show);
 choose(people[0]);
 
 async function post(path, payload, signal, mode='manual') {
@@ -192,7 +255,7 @@ async function post(path, payload, signal, mode='manual') {
     device:response.headers.get('X-Voice-Device')} : response.json();
 }
 const speed = byId('speed');
-speed.onchange = () => player.playbackRate = Number(speed.value);
+speed.onchange = () => player.playbackRate = journal.rate();
 async function speak(line,tone) {
   const advanced = engine.value !== 'kokoro';
   const delivery = mood.value === 'auto' ? tone : mood.value;

@@ -3,6 +3,7 @@ const call = byId('call');
 let session;
 
 function interrupt(s) {
+  opener?.abort();
   s.turn?.abort();
   s.turn = null;
   s.gate = null;
@@ -122,7 +123,7 @@ async function playStream(s,signal,line,tone,commit) {
     for (let i=0;i<count;i++) channel[i] = view.getInt16(i*2,true)/32768;
     const src = s.ctx.createBufferSource();
     src.buffer = buffer;
-    src.playbackRate.value = Number(speed.value);
+    src.playbackRate.value = s.rate;
     src.connect(s.ctx.destination);
     s.playing.add(src);
     src.onended = () => {
@@ -155,6 +156,12 @@ async function opening(s) {
   s.turn = new AbortController();
   const {signal} = s.turn;
   try {
+    if(openingTask) {
+      await Promise.race([openingTask,new Promise(resolve=>setTimeout(resolve,2200))]);
+      if(signal.aborted || session!==s || s.held) return;
+      opener?.abort();
+    }
+    s.rate=journal.rate();
     await playStream(s,signal,historyLines.at(-1),log.lastElementChild.dataset.tone);
   } catch (e) { failure(s,signal,e); }
 }
@@ -208,7 +215,7 @@ async function preview(s,force=false) {
       s.clip = null;
       s.extra = Math.round(s.extra*0.65);
       turnControls(s);
-      acceptTurn(clip.text,reply);
+      acceptTurn(clip.text,reply,clip.voiced*0.02);
       log.querySelectorAll('button').forEach(b=>b.disabled=true);
     });
   } catch (e) { failure(s,signal,e); }
@@ -253,7 +260,8 @@ function detector(s) {
           clip.frames=pre;
         } else clip.frames.push(...pre);
         clip.text = '';
-      } else s.clip = {frames:pre,text:'',ends:[]};
+      } else s.clip = {frames:pre,text:'',ends:[],voiced:0};
+      s.clip.voiced+=loud;
       pre = [];
       loud = s.quiet = 0;
       s.resuming = false;
@@ -262,6 +270,7 @@ function detector(s) {
       return;
     }
     clip.frames.push(data);
+    if(volume>=threshold*0.65) clip.voiced++;
     s.quiet = volume < threshold*0.65 ? s.quiet+1 : 0;
     if (clip.frames.length>=2000) {
       // Never force a reply over an active speaker or override an explicit hold.
@@ -283,8 +292,8 @@ call.onclick = async () => {
   }
   engine.value = 'fixed';
   updateVoice();
-  const s = session = {ctx:new AudioContext(),playing:new Set(),quiet:0,extra:0,held:false};
-  lock(true,'請允許麥克風。');
+  const s = session = {ctx:new AudioContext(),playing:new Set(),quiet:0,extra:0,held:false,rate:journal.rate()};
+  lock(true,'請允許麥克風。',true);
   call.disabled = false;
   turnControls(s);
   call.textContent = '結束對話';

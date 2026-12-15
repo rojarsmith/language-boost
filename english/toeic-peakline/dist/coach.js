@@ -40,19 +40,20 @@ const coach = (() => {
     el('skills').querySelectorAll('button').forEach(b=>b.disabled=value);
   }
   function begin(target) {
-    current = {target,samples:[],parts:[]};
+    current = {target,samples:[],parts:[],replays:0};
     el('review-goal').hidden=!target;
     el('review-goal').textContent = target ?
       '請在第一次回答中練習「'+skills[target.id][0]+'」。結束後會依這次回答判定是否通過。' : '';
     render();
   }
-  function record(role,question,answer) {
+  function record(role,question,answer,seconds=0) {
     if (!current.samples.length) {
       current.id=crypto.randomUUID();
       current.role=role;
+      current.level=journal.level();
       current.title=el('topic').textContent;
     }
-    current.samples.push({question,answer});
+    current.samples.push({question,answer,seconds});
   }
   function start(id) {
     if (locked || current.target) return;
@@ -94,17 +95,16 @@ const coach = (() => {
     }
     controls(locked);
   }
-  function show(report,box,applied) {
-    const {samples,fixes,target,outcome,assessment} = report;
-    const words = samples.flatMap(s=>s.answer.toLowerCase().match(/[a-z]+(?:['’][a-z]+)*/g)||[]);
-    const grammar = fixes.filter(f=>f.kind==='grammar').length;
+  function show(report,box,applied,archived=false) {
+    const {stats,fixes,target,outcome,assessment} = report;
+    const {grammar}=stats;
     box.replaceChildren(node('h3',report.role+' · '+report.title),
-      node('p',samples.length+' 次發言 · '+words.length+' 個英文單字 · '+new Set(words).size+' 種不同用字'),
+      node('p',stats.turns+' 次發言 · '+stats.words+' 個英文單字 · '+stats.unique+' 種不同用字'),
       node('p','文法修正 '+grammar+' 項　自然表達 '+(fixes.length-grammar)+' 項','coach-count'));
     if (target) {
       const verdict = !applied ? '排程已變更，這次不更新進度' :
         {pass:'通過',retry:'明天再練',unclear:'尚未驗證，請再試一次'}[outcome];
-      const item = bank[target.id];
+      const item = archived ? null : bank[target.id];
       box.append(node('strong',skills[target.id][0]+' · '+verdict),
         node('p',assessment),node('p',!item ? '' : item.due ? '下次複習 '+item.due+' · '+item.next : '四次複習已完成。'));
     }
@@ -165,7 +165,10 @@ const coach = (() => {
       };
       if (navigator.locks) await navigator.locks.request(key,commit);
       else commit();
+      report.applied=applied;
+      report.stats=growth.stats(report);
       show(report,box,applied);
+      await journal.save(report,box);
       if (document.activeElement===el('report-title') && box===el('results').firstElementChild) {
         el('reports').scrollIntoView({block:'start'});
       }
@@ -186,8 +189,12 @@ const coach = (() => {
   function end(focus=false) {
     if (!current?.samples.length) return;
     const report=current;
+    report.date=day();
+    report.ended=Date.now();
+    report.retain=el('retain').checked;
     current=null;
     const box=node('div','','coach-entry');
+    box.dataset.id=report.id;
     el('results').prepend(box);
     queue(report,box);
     if (focus) el('report-title').focus();
@@ -197,5 +204,5 @@ const coach = (() => {
   setInterval(render,60000);
   read();
   render();
-  return {begin,record,end,controls};
+  return {begin,record,end,controls,show,replay:()=>current.replays++};
 })();
