@@ -133,7 +133,8 @@ function speakingLink(){
     const items=JSON.parse(localStorage.getItem(coachStorageKey)||'{}');
     due=Object.values(items).filter(item=>item?.due && item.due<=day()).length;
   } catch { /* Speaking practice is available without saved progress. */ }
-  return '<a class="action light" href="studio.html">AI 情境會話 · '+(due?'今日複習 '+due+' 項':'練習聽說')+' →</a>';
+  return '<a class="action light" href="studio.html">AI 情境會話 · '+(due?'今日複習 '+due+' 項':'練習聽說')+' →</a> '+
+    '<a class="action light" href="listening.html">面試聽說練習 →</a>';
 }
 function home(){
   const stage=stageInfo[state.stage],done=completedToday;

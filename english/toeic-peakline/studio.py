@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field
 from voice_design import design, fixed_voice, stream_voice
 from coach import analyze
 from archive import archive
+from listening import router as listening_router
 
 os.environ.update(HF_HUB_OFFLINE="1", USE_TF="0")
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -31,6 +32,7 @@ preview_lock = threading.Lock()
 english_asr = Path(__file__).resolve().parents[2] / ".tmp" / "peakline-asr-en"
 app.post("/studio/coach")(analyze)
 app.post("/studio/archive")(archive)
+app.include_router(listening_router)
 
 
 @app.middleware("http")
@@ -75,6 +77,7 @@ class Turn(BaseModel):
     dates: list[str] = Field(default_factory=list, max_length=6)
     today: str = Field(default="", max_length=10)
     topic: str = Field(default="", max_length=100)
+    interview: bool = False
     memories: list[str] = Field(default_factory=list, max_length=6)
     check_end: bool = False
 
@@ -148,9 +151,15 @@ def respond(turn: Turn):
                 "For example 'The reason I chose this job is.' must wait. Accept short answers that fit "
                 "the question, imperfect grammar and requests for vocabulary help as complete. "
                 "For a complete answer respond normally in at most 18 words.")
+    persona = roles[turn.role]
+    if turn.interview:
+        persona = ("You are Victoria, a British job interviewer conducting a phone screen. "
+                   "The first line may be an excerpt from a recording. If the candidate repeated it, "
+                   "acknowledge the shadowing and ask a related interview question. Otherwise follow up "
+                   "on their experience, actions or results. Never assume their employer or qualifications.")
     payload = dict(model="qwen/qwen3.5-9b", reasoning="off", store=False,
                    max_output_tokens=100 if turn.check_end else 150, temperature=0.55,
-                   system_prompt=roles[turn.role] + cue,
+                   system_prompt=persona + cue,
                    input=json.dumps(context, ensure_ascii=False))
     request = urllib.request.Request("http://127.0.0.1:1234/api/v1/chat",
                                      json.dumps(payload).encode(), {"Content-Type": "application/json"})

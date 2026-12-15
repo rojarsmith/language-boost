@@ -63,6 +63,30 @@ V5.4 預設將完成的報告保存到本機使用者目錄下的 `.peakline/rep
 
 角色音色由文字描述與固定亂數種子引導。不同句子可能有音色漂移，口音與情緒設定也可能沒有明顯效果。英式聽力練習可搭配快速模式的 Victoria 比較。
 
+## 面試聽說練習
+
+啟動 `start-studio.cmd` 後從學習總覽或 AI 情境會話進入 [面試聽說練習](http://127.0.0.1:8765/listening.html)。教材另存於使用者目錄的 `.peakline`，備份時請一併複製，勿將私人錄音或稿件加入 Git。舊版播放器的偏好需在新頁面重新選擇。
+
+1. 先隱藏字幕聽完整段。按 1、2、3、4 切換英文、中文、雙語和隱藏。也能單獨顯示一句。
+2. 用左右鍵跳句，空白鍵播放或暫停，R 重播、L 循環、P 逐句暫停。可選 0.75、0.9、1、1.1 倍速，切換電話音質時會保留句子。
+3. 按「錄下跟讀」，說完按「停止錄音」。按「原句與跟讀比對」依序聽兩段錄音。跟讀音檔只在當頁暫存，切換音軌時清除。
+4. 電話稿另有慢速及對答練習。提示音後自己回答，倒數結束會播放參考回答。按「用這句和 Victoria 模擬面試」進入即時口說，結束後可看學習報告。從參考回答進入會使用前面的面試官問句。
+
+面試模式不讀寫 Victoria 的一般角色記憶。選句暫存於分頁工作階段。問答會交給本機模型，批改原句及建議依報告設定保存，回答含私人資訊時可先關閉報告保存。
+
+### 新增教材
+
+在此專案目錄執行 PowerShell，需 FFmpeg 和現有 Kokoro Python 環境。
+
+```powershell
+$py = 'C:\my\build\toolchain\kokoro-venv\Scripts\python.exe'
+& $py real_audio.py
+& $py practice_audio.py phone-screen
+```
+
+- 真人錄音放在 `%USERPROFILE%\.peakline\listening\錄音`。第一個 Python 指令用本機 Whisper turbo 產生同名 TXT、原音與電話版 MP3、中英文 SRT 和索引。可用 `PEAKLINE_ASR` 指定其他已快取模型。在逐字稿每句下方的等號後填中文，改完重跑即可。已存在的逐字稿會保留。要重新辨識，先將舊 TXT 另存移開。不同錄音請使用不同主檔名。
+- 第二個 Python 指令在 `%USERPROFILE%\.peakline\interviews\phone-screen\lines.txt` 建立可編輯的範例。代號可換成其他名稱。面試官用 `C:`，自己用 `Y:`，下一行等號後填中文。改好後重新執行相同指令產生四種音軌。回到瀏覽器重新整理即可。
+
 ## 測試
 
 啟動服務並設定 Playwright 後，在此目錄執行以下 PowerShell 指令。
@@ -70,5 +94,8 @@ V5.4 預設將完成的報告保存到本機使用者目錄下的 `.peakline/rep
 ```powershell
 $env:PEAKLINE_QWEN = '1'
 $env:PEAKLINE_STUDIO = '1'
+# 需已建立真人錄音及 phone-screen 範例
+$env:PEAKLINE_LISTENING = '1'
+node --test tests/listening.cjs
 node --test --test-concurrency=1 tests/coach.cjs tests/studio.cjs tests/live.cjs tests/turns.cjs tests/growth.cjs
 ```

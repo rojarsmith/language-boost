@@ -1,0 +1,20 @@
+# 面試：英文電話初談
+@caller Recruiter
+## 01-intro | Introduction | 自我介紹
+C: Hi, is this a good time to talk about the position?
+= 你好，現在方便聊聊這個職缺嗎？
+Y: Yes, thanks for calling. I have about twenty minutes.
+= 可以，謝謝你打來。我有大約二十分鐘。
+C: Could you tell me a little about your current role?
+= 能簡單介紹一下你目前的工作嗎？
+Y: I work with engineers and customers to turn product requirements into working prototypes.
+= 我與工程師和客戶合作，把產品需求轉化為可運作的原型。
+## 02-project | Project experience | 專案經驗
+C: Tell me about a time you had to meet a tight deadline.
+= 請分享一次你必須在緊迫期限內完成工作的經驗。
+Y: We had two weeks to deliver a demo, so I agreed on the essential features with the client first.
+= 我們只有兩週準備展示，所以我先和客戶確認必要功能。
+C: What was the outcome?
+= 結果如何？
+Y: We delivered on time and used the feedback to plan the next release.
+= 我們準時交付，並根據回饋規劃下一版。

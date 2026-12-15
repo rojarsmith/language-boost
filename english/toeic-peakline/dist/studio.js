@@ -11,6 +11,20 @@ const people = [
     ['協商人力', 'You asked for another engineer on your team. What would that help us deliver?']]}
 ];
 const byId = id => document.getElementById(id);
+let interview;
+if(new URLSearchParams(location.search).has('interview')) {
+  try {
+    const item=JSON.parse(sessionStorage.getItem('peakline:interview'));
+    if(typeof item?.text==='string' && item.text.trim() && item.text.length<=600) {
+      interview=item;
+      people[2].scenes.push(['電話面試 · 聽力選句',item.text]);
+      const back=byId('listening-link');
+      back.href='listening.html?'+new URLSearchParams({set:item.set,line:item.id});
+      back.textContent='← 回到面試聽力原句';
+    }
+  } catch {}
+}
+const interviewing=()=>!!interview && person===people[2] && scene.selectedIndex===2 && scene.value!=='review';
 const scene = byId('scene'), player = byId('player'), answer = byId('answer');
 const log = byId('dialogue'), mic = byId('mic'), send = byId('send'), statusLine = byId('status');
 let person, historyLines, recorder, timer, busy = false;
@@ -22,6 +36,7 @@ const memoryKey = () => 'peakline:memory:v1:'+person.name;
 let opener,openingTask;
 const initiative=byId('initiative');
 function readMemory() {
+  if(interviewing()) return {enabled:false,notes:[],lines:[]};
   try {
     const data=JSON.parse(localStorage.getItem(memoryKey())||'{}');
     const notes=growth.trim((data.notes||data.lines?.map(t=>growth.note(t,''))||[])
@@ -30,10 +45,13 @@ function readMemory() {
   } catch {return {enabled:false,notes:[],lines:[]}}
 }
 function showMemory() {
+  byId('memory').hidden=interviewing();
+  initiative.parentElement.hidden=interviewing();
   const {enabled,notes}=readMemory();
   remember.checked=enabled;
   byId('memory-title').textContent=person.name+' 的記憶 · '+notes.length;
   byId('memory-status').textContent=enabled?'本機記憶已開啟。':'記憶已暫停，不使用舊記憶或新增發言。';
+  if(interviewing()) byId('memory-status').textContent='面試練習不讀寫角色記憶。若回答含私人資訊，可在對話下方關閉報告保存。';
   byId('notes').replaceChildren(...notes.reverse().map(n=>{
     const li=document.createElement('li'),remove=document.createElement('button');
     const edit=document.createElement('button'),kind=document.createElement('select');
@@ -86,7 +104,7 @@ function turnRequest(text) {
   const {enabled,notes}=readMemory();
   const history=text?[...historyLines.slice(-9),text]:[];
   const selected=enabled?growth.recall(notes,person.name,text||'',history):[];
-  return {role:person.name,history,level:journal.level(),topic:byId('topic').textContent,
+  return {role:person.name,history,level:journal.level(),topic:byId('topic').textContent,interview:interviewing(),
     memories:selected.map(n=>n.text),dates:selected.map(n=>n.date+' '+n.kind),today:coachPlan.day()};
 }
 function acceptTurn(text,reply,seconds=0) {
@@ -208,16 +226,17 @@ function reset(review=null) {
   }
   byId('topic').textContent = review ? '間隔複習 · '+coachPlan.skills[review.id][0] : title;
   coach.begin(review);
-  append(review ? review.prompt : greeting,false,review ? 'role' : {Emily:['warm','role'],Jessica:['concern','happy'],Victoria:['firm','role']}[person.name][scene.selectedIndex]);
+  showMemory();
+  append(review ? review.prompt : greeting,false,review ? 'role' : {Emily:['warm','role'],Jessica:['concern','happy'],Victoria:['firm','role','role']}[person.name][scene.selectedIndex]);
   lock(false, '按「朗讀」聽開場白，再錄音或打字回答。首次載入模型需要一些時間。');
-  openingTask=!review && initiative.checked ? personalize() : null;
+  openingTask=!review && !interviewing() && initiative.checked ? personalize() : null;
 }
-function choose(next,review=null) {
+function choose(next,review=null,index=0) {
   person = next;
   byId('personality').textContent={Emily:'耐心引導，示範說法並邀你再試。',Jessica:'輕鬆親密，關心你的近況和共同計畫。',Victoria:'直接務實，追問進度、取捨和期限。'}[person.name];
-  showMemory();
   Array.from(byId('partners').children).forEach((btn,i) => btn.setAttribute('aria-pressed', people[i] === next));
   scene.replaceChildren(...next.scenes.map(([label]) => new Option(label)));
+  scene.selectedIndex=index;
   reset(review);
 }
 for (const item of people) {
@@ -235,7 +254,8 @@ byId('finish').onclick = () => {
   reset();
 };
 const archiveReady=journal.init(coach.show);
-choose(people[0]);
+if(interview) choose(people[2],null,2);
+else choose(people[0]);
 
 async function post(path, payload, signal, mode='manual') {
   const raw = path === 'listen';
