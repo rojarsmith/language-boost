@@ -1,6 +1,24 @@
-# 聲日和 V4.2
+# 聲日和 V4.3
 
 在這台 Windows 電腦雙擊 [start.cmd](start.cmd)，開啟 [練習頁](http://127.0.0.1:8766/)。如果網頁仍停在舊版，請重新整理。保留啟動服務的視窗，結束服務可按 Ctrl+C。VOICEVOX 是獨立的本機程序。
+
+## 視覺對話與會議
+
+- 「對話練習」可切換日系插畫、寫實人物與純語音文字。16 位角色使用兩套原創圖集，12 個背景可自動選擇或手動指定。場景與服裝切換由前端繪製，包含眨眼、呼吸、點頭和表情。這是 2D 動畫，無攝影機需求。VOICEVOX 使用母音時間，其他語音依音量估計開合。插話、停止和切頁會停止說話動畫。
+- 多人模式點人物指定下一位，發言中會突出顯示。結束後可展開逐字稿，按「整理摘要、待辦與技術詞彙」生成會議筆記。長會議最多抽樣 14 段，請核對完整內容。刪除場次也會移除該筆記。
+- 字幕可即時、延遲三秒、聽完兩次或完全隱藏。可切換假名與拼音、查詞、翻譯和文法，再加入複習。讀音由 Sudachi 與 jaconv 估計，逐詞位置依音拍比例近似。多音字及模型解釋可能不準。翻譯與會議摘要使用本機 LM Studio。
+
+## 教材跟讀
+
+選一份 MP3、WAV、MP4 或 WebM，可再選同名或不同名的 SRT、VTT 一起載入。也可單獨載入字幕、TXT 或貼上日文。瀏覽器需支援所選音訊及視訊編碼。沒有影音時用 VOICEVOX 示範。沒有字幕時由瀏覽器在本機解碼，送到本機 Whisper 產生時間碼。自動辨識限 250 MB、30 分鐘以內，長影片建議搭配字幕。
+
+可逐句暫停、連播、調整 A–B 秒數、間隔及 0.5 至 1.5 倍速。點字查詢、錄製跟讀、查看辨識與停頓，或將 100 字內短句送到發音實驗室，以 VOICEVOX 示範做逐拍比較。切頁停止播放，「清除教材」會釋放目前載入的影片。教材與錄音不寫入資料庫。加入複習的文字會保存，服務的記憶體快取可能保留近期斷詞、翻譯及合成結果。
+
+## 能力成長與效能
+
+近 7 或 30 天與前一期比較，用六項練習指標顯示強弱，無樣本的項目留空。口語為回答次數達標比例，發音為跟讀對齊指標，字彙為教材卡複習答對率，均非正式能力評分。原創模擬題共 18 題，JLPT N5 至 N1 與 J-TEST 商務各三題。回答目標與自動難度選項保存在目前瀏覽器。勾選自動難度後，採近 30 天至少三筆紀錄的聽力、發音、文法、商務各軸平均，60 與 85 分為切換門檻。RPG 保留原有難度設計。
+
+儀表板顯示最近最多 30 輪的 P50、P95 和動畫取樣 FPS。閒置時逐段預合成所選角色的固定開場及常用回應，切頁、錄音與對話優先。關閉影片或動畫不會刪除學習紀錄。舊版 SQLite 會新增 minutes、outcomes 表，舊場次和複習卡可直接使用。未曾記錄日期的舊聽力統計仍在原瀏覽器，不回填為歷史分數。
 
 ## 私人日語家教
 
@@ -83,7 +101,7 @@
 
 - LM Studio 在 127.0.0.1 的 1234 埠提供 qwen/qwen3.5-9b。啟動檔會嘗試載入模型，設定 4096 上下文、部分 GPU 卸載和 60 分鐘閒置期限。
 - [VOICEVOX Engine 0.26.2](https://github.com/VOICEVOX/voicevox_engine/releases/tag/0.26.2) Windows CPU 版解壓到專案根目錄的 `.tmp/voicevox/windows-cpu/run.exe`，啟動檔在 50021 埠使用該引擎。若引擎未啟動，頁面會列出 Kokoro 選項。
-- 預設使用本機 kokoro-venv，可用 KAIWA_PYTHON 指定其他 Python。需要 FastAPI、uvicorn、numpy、scipy、torch、kokoro 0.9.4、misaki 0.9.4 和 faster-whisper 1.2.1。
+- 預設使用本機 kokoro-venv，可用 KAIWA_PYTHON 指定其他 Python。需要 FastAPI、uvicorn、numpy、scipy、torch、SudachiPy、SudachiDict-core、jaconv、kokoro 0.9.4、misaki 0.9.4 和 faster-whisper 1.2.1。
 - Whisper large-v3-turbo 在可用顯存大於 3 GiB 時嘗試 CUDA int8_float16，失敗回退 CPU int8。可用 KAIWA_ASR=cpu 強制 CPU。閒置 300 秒後釋放。可在「學習儀表板」手動釋放語音模型及固定聲線快取，也能以相同題目逐一測試 LM Studio 已載入的模型，對話維持 Qwen3.5-9B。Kokoro 使用 CPU。兩者讀取本機 Hugging Face 快取，包含 Kokoro 英語聲音 af_heart、af_bella、bf_emma。
 - .tmp/ja-deps 存放 pyopenjtalk-plus、fugashi、jaconv、mojimoji、unidic-lite。另可沿用 .tmp/jp-tts-engine 的依賴。請保留 .tmp/ja-voices 下的 jf_alpha.pt、jf_tebukuro.pt、jf_gongitsune.pt、jf_nezumi.pt。可從 [Kokoro 語音庫](https://huggingface.co/hexgrad/Kokoro-82M/tree/main/voices) 取得。
 - 模型、引擎與依賴不隨 Git 提交。清除 .tmp 或移機後請還原資源。
@@ -103,3 +121,5 @@ C:\my\build\toolchain\kokoro-venv\Scripts\python.exe -B server.py
 V4.1 另執行 `node test_v41.cjs`，測試九種題型、音效、手機寬度及 RPG 開場。先設定 `$env:STORY_TEST='1'` 則會連接本機模型完成第一天任務，驗證通關與隔日回顧。請使用上述 8767 測試站和獨立資料庫。
 
 執行 `node test_v42.cjs` 驗證批改、角色記憶、電話延遲、音拍比較、每日計畫、工程會議、分支選擇、模型比較與釋放。請使用全新的測試資料庫。測試使用合成錄音，實際麥克風和長時間通話需另行驗證。
+
+V4.3 另執行 `node test_v43.cjs`，以 FFmpeg 產生四種測試影音，驗證角色、場景、字幕、教材、複習、聽力挑戰、手機版面、多人會議與筆記。請使用隔離的 8767 測試站。

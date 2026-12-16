@@ -3,6 +3,7 @@ let generation=0;
 const metrics=[];
 function interrupt(){
   generation++;
+  clearTimeout(captionTimer);
   highlight(null);
   player.pause();
   player.dispatchEvent(new Event('cancelqueue'));
@@ -19,6 +20,7 @@ function timing(){
 function playBlob(blob,rate){
   if(url) URL.revokeObjectURL(url);
   player.src=url=URL.createObjectURL(blob);
+  playingClip(blob,blob.speech);
   audioKey=null;
   player.playbackRate=rate;
   return player.play();
@@ -37,6 +39,7 @@ async function send(asr){
   if(!text) throw Error('請錄音或輸入回答');
   interrupt();
   const ticket=generation;
+  const turnIndex=lines.length+1;
   status('正在思考…');
   const mark=performance.now(), sample={asr,endpoint:mic?.auto?endpointDelay:0};
   metrics.push(sample);
@@ -57,6 +60,7 @@ async function send(asr){
       const before=performance.now();
       try{
         const blob=await api('speak',data);
+        blob.turnIndex=turnIndex;
         sample.tts??=performance.now()-before;
         return blob;
       }catch(e){return e;}
@@ -102,7 +106,7 @@ async function send(asr){
         if(!ui.hide.checked) ui.draft.textContent=draft;
         sentence+=event.delta;
         let match;
-        while((match=sentence.match(/^(.+?[。！？!?\n]|.{5,}?[、，]|.{8,}?\.\s)/u))){
+        while((match=sentence.match(/^(.+?[。！？!?\n]|.{2,}?[、，]|.{8,}?\.\s)/u))){
           speak(match[0]);
           sentence=sentence.slice(match[0].length);
         }

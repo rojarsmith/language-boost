@@ -5,6 +5,9 @@ const breaks=[1,4,8,13,18,22,26,30,31];
 async function visit(id){
   for(const page of ['talk','ear']) if(!ui[page].hidden) environments[page]=ui.environment.value;
   interrupt();
+  stopMaterial();
+  resetCaption();
+  activeClip=null;
   clearLab();
   stopBed();
   leaveEar();
@@ -23,12 +26,15 @@ async function visit(id){
     chapter=next<0?chapters.length-1:breaks.findIndex(day=>day>next+1)-1;
     showDays();
   }
+  if(id==='growth') await growthReport();
+  if(id==='talk') stage(true);
   if(id==='daily') await dailyPlan();
   if(id==='ear') newQuestion();
   if(id==='cards'||id==='stats') await dashboard();
   if(id==='stats'){
     await gpu();
     engineState(await api("runtime"));
+    latencyReport();
     gpuTimer=setInterval(()=>gpu().catch(()=>ui.gpu.textContent='無法取得顯卡資訊'),5000);
   }
 }
@@ -64,6 +70,7 @@ function showDays(){
     start.className='primary';
     start.onclick=()=>run(async()=>{
       await visit('talk');
+      ui.place.value='auto';
       sceneSound(d.env);
       if(d.active) return openPractice(d.sid);
       clearSession();

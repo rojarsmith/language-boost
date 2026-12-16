@@ -11,6 +11,9 @@ import learning
 import audio_tools
 import journey
 import accents
+import growth
+import studio
+from types import SimpleNamespace
 import coach
 import prosody
 import numpy as np
@@ -233,6 +236,53 @@ class PracticeTests(unittest.TestCase):
         self.assertTrue(all(r["delta"]==0 for r in result["units"]))
         with self.assertRaises(HTTPException):
             prosody.analyze(x,x*0,query)
+
+    def test_growth_and_card(self):
+        report=growth.growth()["7"]["now"]
+        self.assertTrue(all(a["score"] is None for a in report["axes"]))
+        growth.outcome(growth.Outcome(axis=0,fraction=.75))
+        growth.vocabulary(learning.Card(front="仕事",back="工作"))
+        growth.vocabulary(learning.Card(front="仕事",back="工作、職務"))
+        self.assertEqual(growth.growth()["vocab"],1)
+        learning.rate(learning.dashboard()["cards"][0]["id"],"pass")
+        report=growth.growth()["30"]
+        self.assertEqual(report["now"]["axes"][4]["score"],100)
+        self.assertEqual(report["now"]["axes"][0]["score"],75)
+        self.assertIsNone(report["previous"]["axes"][0]["score"])
+
+    def test_timeline(self):
+        params=dict(speedScale=1.2,prePhonemeLength=.1,postPhonemeLength=.1,
+                    accent_phrases=[dict(moras=[dict(vowel=c,vowel_length=.15)
+                                                 for c in "aiueoN"])])
+        timeline=studio.timing(params)
+        self.assertEqual([v for t,v in timeline],["","a","i","u","e","o","",""])
+        self.assertEqual(timeline,sorted(timeline))
+        self.assertLess(timeline[-1][0],1)
+
+    def test_material_timestamps(self):
+        chunks=[SimpleNamespace(words=[SimpleNamespace(start=i,end=i+.8,word=w)
+            for i,w in enumerate(["明日","です。","こんにちは！","また"])])]
+        self.assertEqual(studio.split_words(chunks),[
+            dict(text="明日です。",start=0,end=1.8),dict(text="こんにちは！",start=2,end=2.8),
+            dict(text="また",start=3,end=3.8)])
+
+    def test_minutes_require_closed_room(self):
+        with self.assertRaises(HTTPException):
+            studio.minutes(self.sid)
+        setup=self.setup.model_copy(update=dict(members=["teacher","engineer"]))
+        sid=api.begin(setup)["id"]
+        with self.assertRaises(HTTPException):
+            studio.minutes(sid)
+        row,lines=api.prepare(sid,api.Answer(text="明日",count=1))
+        api.save_reply(row,lines,"はい。",[dict(role="teacher",text="はい。")])
+        api.finish(sid)
+        studio.minutes(sid)
+        before=self.model.call_count
+        studio.minutes(sid)
+        self.assertEqual(before,self.model.call_count)
+        api.forget(sid)
+        with api.database() as db:
+            self.assertFalse(db.execute("SELECT * FROM minutes").fetchall())
 
     def test_empty_and_stale(self):
         with self.assertRaises(HTTPException):

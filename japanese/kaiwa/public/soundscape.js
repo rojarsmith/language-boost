@@ -52,6 +52,8 @@ function initMix(){
   if(!mixer){
     mixer=new AudioContext();
     const input=mixer.createMediaElementSource(player);
+    analyzer=mixer.createAnalyser();analyzer.fftSize=256;
+    audioBins=new Uint8Array(analyzer.fftSize);input.connect(analyzer);
     level=mixer.createGain();clean=mixer.createGain();filtered=mixer.createGain();
     high=mixer.createBiquadFilter();high.type='highpass';
     low=mixer.createBiquadFilter();low.type='lowpass';

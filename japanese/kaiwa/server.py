@@ -31,6 +31,10 @@ CACHE = ROOT.parents[1] / ".tmp"
 sys.path.extend(str(CACHE / name) for name in ("ja-deps", "jp-tts-engine"))
 os.environ.update(HF_HUB_OFFLINE="1", USE_TF="0")
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+import studio
+import growth
+app.include_router(growth.router)
+app.include_router(studio.router)
 app.include_router(router)
 app.include_router(coach.router)
 app.include_router(learning.router)
@@ -137,7 +141,9 @@ def speak(data: Speech):
         if data.role not in ROLES:
             raise HTTPException(400)
         try:
-            return Response(voicevox(data.role, data.text), media_type="audio/wav")
+            audio=voicevox(data.role,data.text)
+            timeline=studio.timing(voice_query(data.role,data.text))
+            return Response(audio,media_type="audio/wav",headers={"X-Mouth":json.dumps(timeline,separators=(",",":"))})
         except (OSError, ValueError) as exc:
             raise HTTPException(502, "VOICEVOX 未就緒，請改選 Kokoro 或重新啟動引擎") from exc
     code = data.voice[0]
@@ -233,6 +239,18 @@ def warm():
     if not _ready and not _warming.locked():
         threading.Thread(target=warm_audio,daemon=True).start()
     return {"ready":_ready}
+
+
+@app.post("/prime/{key}/{index}")
+def prime(key: str,index: int):
+    if key not in ROLES or index not in range(4):
+        raise HTTPException(404)
+    # A browser issues these one at a time only while idle.
+    try:
+        voicevox(key,(ROLES[key][2],"はい、","なるほど、","そうですね、")[index])
+        return {"ready":True}
+    except (OSError,ValueError):
+        return {"ready":False}
 
 
 @app.post("/prepare-voice/{key}")

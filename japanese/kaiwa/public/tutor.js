@@ -109,7 +109,7 @@ function setupTutor(){
     });
   });
   ui.recall.onclick=()=>run(roleHistory);
-  ui.free.onclick=()=>run(async()=>engineState(await api('release',{})));
+  ui.free.onclick=()=>run(async()=>{primed.clear();engineState(await api('release',{}));});
   ui.bench.onclick=()=>run(async()=>{
     const r=await api('benchmark?name='+encodeURIComponent(ui.models.value),{});
     tag('p',r.model+' · '+r.ms+' ms　'+r.answer+(r.limited?'（已達輸出上限）':''),ui.results);

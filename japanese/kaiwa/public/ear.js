@@ -115,6 +115,7 @@ function grade(correct,extra=''){
   if(drill>=2&&heardAt&&!extra) writeLocal('reactions',[...readLocal('reactions',[]),Math.round(performance.now()-heardAt)].slice(-30));
   const data=stats[drill]??=[0,0];
   data[1]++;if(correct) data[0]++;
+  if(drill!==0) logOutcome(0,Number(correct));
   saveStats();
   scoring();
   const transcript=question.turns.map(([k,t])=>(drill===4?nickname(k)+'　':'')+t).join('\n');

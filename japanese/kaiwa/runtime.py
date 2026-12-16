@@ -23,7 +23,7 @@ def release():
         gc.collect()
 
 
-def recognize(samples,lang,warm=False):
+def recognize(samples,lang,warm=False,timed=False):
     global model,device,timer,fallback
     with lock:
         if timer:
@@ -47,7 +47,10 @@ def recognize(samples,lang,warm=False):
                     if model is None:
                         model=WhisperModel("turbo",device=device,compute_type="int8_float16" if device=="cuda" else "int8",
                                            cpu_threads=6,local_files_only=True)
-                    chunks,_=model.transcribe(samples.copy(),language=lang,vad_filter=not warm,beam_size=1,temperature=0)
+                    chunks,_=model.transcribe(samples.copy(),language=lang,vad_filter=not warm,beam_size=1,temperature=0,word_timestamps=timed)
+                    if timed:
+                        from studio import split_words
+                        return split_words(chunks)
                     return (" " if lang=="en" else "").join(s.text.strip() for s in chunks)
                 except (RuntimeError,OSError,ValueError) as exc:
                     if device=="cpu":

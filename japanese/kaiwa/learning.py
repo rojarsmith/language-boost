@@ -180,6 +180,8 @@ def rate(cid: int, rating: str):
         stage = min(row["stage"]+1,len(STEPS)) if rating=="pass" else 0
         due = date.today()+timedelta(days=STEPS[stage-1] if stage else 0)
         db.execute("UPDATE cards SET stage=?,due=? WHERE id=?", (stage,due.isoformat(),cid))
+        if row["sid"]=="studio":
+            db.execute("INSERT INTO outcomes VALUES(?,4,?,1)",(str(date.today()),int(rating=="pass")))
     return {"due":due.isoformat()}
 
 

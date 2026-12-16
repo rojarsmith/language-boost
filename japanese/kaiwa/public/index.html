@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>聲日和 V4.2 · 口說練習</title>
+<title>聲日和 V4.3 · 口說練習</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f6f4ee;color:#183c38;font:16px/1.6 "Microsoft JhengHei",sans-serif}
@@ -51,13 +51,16 @@ footer{border-top:1px solid #e2e4db;padding-top:15px}
 <link rel="stylesheet" href="v3.css">
 <link rel="stylesheet" href="life.css">
 <link rel="stylesheet" href="tutor.css">
+<link rel="stylesheet" href="studio.css">
 <main>
-<header><h1>聲日和 <small>KAIWA / 04.2</small></h1><small>● 本機練習　保存文字與報告，不保存錄音</small></header>
+<header><h1>聲日和 <small>KAIWA / 04.3</small></h1><small>● 本機練習　保存文字與報告，不保存錄音</small></header>
 <nav aria-label="練習工具">
 <button data-page="talk" aria-pressed="true">對話練習</button>
 <button data-page="daily">今日課程</button>
 <button data-page="life">日本生活 RPG</button>
 <button data-page="ear">聽力訓練</button>
+<button data-page="material">教材跟讀</button>
+<button data-page="growth">能力成長</button>
 <button data-page="lab">發音實驗室</button>
 <button data-page="cards">錯題複習</button>
 <button data-page="stats">學習儀表板</button>
@@ -129,6 +132,13 @@ footer{border-top:1px solid #e2e4db;padding-top:15px}
 <div id="cast"></div>
 <label>下一位發言者<select id="target"></select></label>
 </div>
+<div id="visuals">
+<div class="row filters">
+<select id="art" aria-label="角色風格"><option value="illustration">日系插畫</option><option value="portraits">寫實人物</option><option value="none">純語音文字</option></select>
+<select id="place" aria-label="場景"><option value="auto">自動場景</option></select>
+<select id="subs" aria-label="字幕顯示"><option value="off">隱藏字幕</option><option value="now">即時字幕</option><option value="delay">延遲 3 秒</option><option value="twice">聽完兩次</option><option value="blind">無字幕挑戰</option></select></div>
+<div id="stage"></div>
+<div id="caption" hidden></div><small id="cueInfo"></small></div>
 <div id="goals" hidden></div><div id="session"></div><div id="log"></div>
 <div id="advice" aria-live="polite"></div><div id="hint"></div>
 <div class="row"><button id="play">▷ 重播</button><button id="show">看原文</button><button id="help">中文提示</button></div>
@@ -142,7 +152,7 @@ footer{border-top:1px solid #e2e4db;padding-top:15px}
 </section>
 <article class="archive">
 <div class="row"><strong>練習紀錄</strong><select aria-label="選擇練習紀錄" id="records"></select><button id="open">查看／續練</button><button id="forget">刪除</button></div>
-<div id="report" hidden><h3>本次學習報告</h3><div id="review"></div><div id="corrections"></div><div id="suggest"></div><h3>角色記憶</h3><div id="memo"></div></div>
+<div id="report" hidden><h3>本次學習報告</h3><div id="review"></div><div id="meeting"></div><div id="corrections"></div><div id="suggest"></div><h3>角色記憶</h3><div id="memo"></div></div>
 <details id="addPanel"><summary>將此練習加入錯題庫</summary>
 <label>原句或問題<textarea id="front" maxlength="400"></textarea></label>
 <label>參考答法或筆記<textarea id="back" maxlength="600"></textarea></label>
@@ -180,6 +190,29 @@ footer{border-top:1px solid #e2e4db;padding-top:15px}
 <div id="results"></div><div id="speed"></div><small>顯存為整張顯卡的用量，每五秒更新。延遲取自本分頁近期的實際對話。</small></article>
 <article id="daily" class="page" hidden><small>DAILY / 30 MIN</small><h2>今天練什麼？</h2><p id="focus"></p><progress id="minutes" max="30" value="0"></progress><div id="plan"></div><h3>工程師商務日語</h3><div id="tech"></div></article>
 <dialog id="call"><div><small>語音通話 · <span id="elapsed"></span></small><h2 id="caller"></h2><div id="pulse">あ</div><p id="lineState"></p><p id="live"></p><button id="hang">結束通話</button></div></dialog>
+<article id="material" class="page" hidden>
+<small>SHADOWING　/　LOCAL</small><h2>逐句聽，逐句說</h2>
+<label>選影音、字幕或文字檔，可同時選一份影音與一份字幕<input type="file" id="imports" multiple accept=".mp3,.wav,.mp4,.webm,.srt,.vtt,.txt"></label>
+<textarea id="scriptText" rows="3" placeholder="或貼上日文文章、對話稿、SRT 或 VTT"></textarea>
+<div class="row"><button id="parseText" class="primary">載入文字</button><button id="clearBook">清除教材</button><small id="bookState" role="status"></small></div>
+<video id="movie" controls playsinline hidden></video>
+<div id="lessonTools" hidden>
+<div class="row"><button id="prevClip">上一句</button><button id="clip" class="primary">播放本句</button><button id="pauseClip">停止</button><button id="nextClip">下一句</button>
+<label>速度<select id="slow"><option>0.5</option><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option></select></label>
+<label>間隔（秒）<input id="gap" type="number" value="2" min="0" max="30"></label>
+<label><input id="autoNote" type="checkbox">自動翻譯與文法</label>
+<select id="repeat" aria-label="播放方式"><option value="once">逐句暫停</option><option value="loop">A–B 循環</option><option value="next">連續播放</option></select></div>
+<div class="row" id="bounds"><label>A 秒<input id="fromSec" type="number" min="0" step="0.05"></label><label>B 秒<input id="toSec" type="number" min="0" step="0.05"></label></div>
+<div id="reader"></div><div class="row"><button id="shadow">錄製跟讀</button><button id="myClip">重聽錄音</button><button id="toLab">逐拍發音實驗室</button><button id="clipCard">加入複習</button></div>
+<div id="clipResult"></div><div id="playlist"></div></div></article>
+<article id="growth" class="page" hidden><small>PROGRESS　/　練習指標，非正式檢定分數</small><h2>日語能力檔案</h2>
+<div class="row"><select id="period" aria-label="報告期間"><option value="7">近 7 天</option><option value="30">近 30 天</option></select>
+<label>回答目標<input type="number" min="1" max="9999" id="targetTurns"></label><button id="saveGoal">設定目標</button>
+<label><input id="adapt" type="checkbox">自動調整新對話難度</label></div>
+<p id="reviewPeriod"></p><progress id="goalBar"></progress>
+<div id="ability"><canvas id="radar" width="560" height="460" aria-label="六項練習指標"></canvas><div id="ranking"></div></div>
+<details><summary>指標計算方式</summary>聽力與商務為答題正確率，口語以每場日語完成五次回答為滿額。發音為跟讀時長與相對音高在提示門檻內的音拍比例。文法依批改結果自然、輕微、重大計 1、0.5、0，無法判定者排除。字彙為教材與字幕卡的複習答對率。缺少紀錄的軸不計分。</details>
+<h3>原創聽力挑戰</h3><div id="levels"></div><div id="challenge"></div></article>
 <div id="notice" role="alert"></div>
 </main>
 <script src="soundscape.js"></script>
@@ -191,5 +224,9 @@ footer{border-top:1px solid #e2e4db;padding-top:15px}
 <script src="lab.js"></script>
 <script src="tools.js"></script>
 <script src="tutor.js"></script>
+<script src="visual.js"></script>
+<script src="caption.js"></script>
+<script src="material.js"></script>
+<script src="growth.js"></script>
 <script src="app.js"></script>
 </html>

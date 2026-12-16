@@ -6,6 +6,24 @@ const presets={
 };
 let members=[],turns=[];
 const warmed=new Set();
+const primed=new Set();
+let primeTimer;
+function primeVoice(role){
+  clearTimeout(primeTimer);
+  if(primed.has(role)) return;
+  let index=0;
+  async function tick(){
+    if(ui.talk.hidden||ui.role.value!==role||grouped()||ui.voice.value!=='voicevox') return;
+    if(!busy&&!mic&&player.paused){
+      try{
+        if(!(await api('prime/'+role+'/'+index,{})).ready) return;
+        if(++index===4){primed.add(role);return;}
+      }catch{return;}
+    }
+    if(ui.role.value===role) primeTimer=setTimeout(tick,1200);
+  }
+  primeTimer=setTimeout(tick,1600);
+}
 async function prepareVoices(keys){
   for(const key of keys){
     if(warmed.has(key)||!roles[key]?.speaker) continue;

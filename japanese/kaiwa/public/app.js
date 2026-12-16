@@ -22,7 +22,8 @@ function controls(){
   ui.open.disabled=ui.forget.disabled=busy||!!mic||!ui.records.value;
   ui.play.disabled=busy||!sid||!!manual||speaking;
   ui.voice.disabled=busy||!!manual||speaking;
-  ui.show.disabled=!sid;
+  ui.show.disabled=!sid||ui.subs.value==='blind';
+  stage();
   ui.stop.disabled=player.paused;
   ui.mood.disabled=ui.voice.disabled;
   ui.role.disabled ||= !!ui.mission.value;
@@ -34,6 +35,7 @@ function controls(){
   for(const b of document.querySelectorAll('nav button')) b.disabled=busy||!!mic;
   for(const id of ['sample','echo','compare','example','phrase']) ui[id].disabled=busy||!!mic;
   if(mic?.lab) ui.echo.disabled=false;
+  bookControls();
   ui.echo.textContent=mic?.lab?'停止跟讀':'錄製跟讀';
   if(error&&ui.talk.hidden) ui.notice.textContent=error;
   for(const b of ui.log.querySelectorAll('button')) b.disabled=busy||!!mic;
@@ -81,6 +83,7 @@ function configure(){
   if(ui.lang.value==='ja') options.push(['qwen','Qwen3-TTS · 情感']);
   ui.voice.replaceChildren(...options.map(([k,v])=>new Option(v,k)));
   credit();
+  primeVoice(ui.role.value);
   ui.past.replaceChildren();
   loadProfile();
 }
@@ -91,6 +94,9 @@ function credit(){
 function clearSession(){
   interrupt();
   sid=null;
+  resetCaption();
+  activeClip=null;
+  listens.clear();delays.clear();
   ui.advice.replaceChildren();
   ui.corrections.replaceChildren();
   showTask(null);
@@ -122,7 +128,11 @@ async function api(path,data,signal){
     const detail=(await res.json().catch(()=>({}))).detail;
     throw Error(typeof detail==='string'?detail:'請檢查本機服務或輸入長度');
   }
-  return path==='speak'?res.blob():res.json();
+  if(path!=='speak') return res.json();
+  const blob=await res.blob();
+  blob.speech=data;
+  if(res.headers.has('X-Mouth')) blob.timeline=JSON.parse(res.headers.get('X-Mouth'));
+  return blob;
 }
 function status(message){progress=message;controls();}
 async function refresh(){
@@ -138,20 +148,23 @@ function renderReport(row){
   ui.review.textContent=row.report||'';
   showTask(row.task);
   suggest(row);
+  meetingReport(row);
   ui.memo.textContent=row.memory||'沒有可保存的摘要。';
   draw();
 }
+let lastVoice;
 async function play(){
   if(grouped()) return replayParts(turns.at(-1));
   interrupt();
   const data=speechData(lines.at(-1));
   if(audioKey!==JSON.stringify(data)){
     status('正在合成語音…');
-    const blob=await api('speak',data);
+    const blob=lastVoice=await api('speak',data);
     if(url) URL.revokeObjectURL(url);
     player.src=url=URL.createObjectURL(blob);
     audioKey=JSON.stringify(data);
   }
+  playingClip(lastVoice,data);
   player.currentTime=0;
   player.playbackRate=parseFloat(ui.rate.value);
   try{await player.play();}catch{throw Error('請點「重播」播放聲音');}
@@ -180,10 +193,13 @@ async function startPractice(day,branch=null){
   clearSession();
   status('準備對話…');
   const group=grouped();
+  if(!day&&ui.adapt.checked) await adaptLevel();
+  if(ui.place.value==='auto'&&!day&&ui.environment.value==='quiet') sceneSound(venues[chooseVenue()][1]);
   const row=await api('begin',{branch,role:group?members[0]:ui.role.value,members:group?members:[],lang:ui.lang.value,level:ui.level.value,mission:day||ui.mission.value,scene});
   sid=row.id;
   lines=[row.text];
   showChapter(day);
+  stage(true);
   turns=row.turns||[];
   showTask(row.task);
   ui.session.textContent=day?'日本生活 · Day '+day.slice(3):group?'多人對話 · '+members.length+' 位 AI': '已讀取 '+row.recalled+' 則角色記憶';
@@ -233,12 +249,16 @@ ui.rate.onchange=()=>player.playbackRate=parseFloat(ui.rate.value);
 ui.lang.onchange=ui.role.onchange=()=>{ui.mission.value='';clearSession();configure();};
 ui.scene.oninput=ui.level.onchange=clearSession;
 ui.mood.onchange=ui.voice.onchange=()=>{credit();if(sid) run(play);};
-ui.hide.onchange=()=>{revealed=-1;draw();};
+ui.hide.onchange=()=>{ui.subs.value=ui.hide.checked?'off':'now';ui.subs.onchange();};
 ui.play.onclick=()=>run(play);
-ui.show.onclick=()=>{revealed=lines.length-1;draw();};
+ui.show.onclick=()=>{revealed=lines.length-1;draw();if(activeClip) revealCaption(activeClip);};
 ui.help.onclick=()=>run(async()=>{status('正在準備提示…');ui.hint.textContent=(await api('hint/'+sid,{})).text;});
 run(async()=>{
   roles=await api('roles');
+  setupVisual();
+  setupCaption();
+  setupMaterial();
+  setupGrowth();
   setupTutor();
   setupRooms();
   setupSound();

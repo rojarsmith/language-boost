@@ -82,6 +82,8 @@ def database():
                 id TEXT PRIMARY KEY, created TEXT, role TEXT, lang TEXT, level TEXT,
                 scene TEXT, lines TEXT, report TEXT, memory TEXT)""")
             con.executescript("""
+        CREATE TABLE IF NOT EXISTS minutes(sid TEXT PRIMARY KEY,body TEXT);
+        CREATE TABLE IF NOT EXISTS outcomes(day TEXT,axis INTEGER,points REAL,total INTEGER);
         CREATE TABLE IF NOT EXISTS feedback(sid TEXT,idx INTEGER,detail TEXT,PRIMARY KEY(sid,idx));
         CREATE TABLE IF NOT EXISTS rooms(sid TEXT PRIMARY KEY, members TEXT, turns TEXT);
         CREATE TABLE IF NOT EXISTS profiles(role TEXT,lang TEXT,note TEXT,style TEXT,PRIMARY KEY(role,lang));
@@ -197,7 +199,7 @@ def instructions(row, lines, hint=False):
                 prompt += " Stay in character. Introduce the complication once, then ask about one remaining goal. If complete, close the scene naturally."
             data.update(complication=mission["twist"] if len(lines)==2 else "", goals=pending)
     if not hint:
-        prompt += " Do not teach grammar in character. A separate tutor reviews the learner. Occasionally begin with a short natural Japanese acknowledgement if appropriate to the relationship and language."
+        prompt += " Do not teach grammar in character. A separate tutor reviews the learner. When speaking Japanese use a short first clause with punctuation. Occasionally begin with a natural acknowledgement such as はい、 or なるほど、 when appropriate."
     return prompt, data
 
 
@@ -478,6 +480,7 @@ def read(sid: str):
 @router.post("/forget/{sid}")
 def forget(sid: str):
     with database() as con:
+        con.execute("DELETE FROM minutes WHERE sid=?",(sid,))
         con.execute("DELETE FROM feedback WHERE sid=?",(sid,))
         con.execute("DELETE FROM rooms WHERE sid=?",(sid,))
         con.execute("DELETE FROM tasks WHERE sid=?",(sid,))
