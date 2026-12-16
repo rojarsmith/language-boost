@@ -87,6 +87,25 @@ $py = 'C:\my\build\toolchain\kokoro-venv\Scripts\python.exe'
 - 真人錄音放在 `%USERPROFILE%\.peakline\listening\錄音`。第一個 Python 指令用本機 Whisper turbo 產生同名 TXT、原音與電話版 MP3、中英文 SRT 和索引。可用 `PEAKLINE_ASR` 指定其他已快取模型。在逐字稿每句下方的等號後填中文，改完重跑即可。已存在的逐字稿會保留。要重新辨識，先將舊 TXT 另存移開。不同錄音請使用不同主檔名。
 - 第二個 Python 指令在 `%USERPROFILE%\.peakline\interviews\phone-screen\lines.txt` 建立可編輯的範例。代號可換成其他名稱。面試官用 `C:`，自己用 `Y:`，下一行等號後填中文。改好後重新執行相同指令產生四種音軌。回到瀏覽器重新整理即可。
 
+## V6.0 跟讀分析與 V6.3 私人教材
+
+在既有 Peakline 環境中執行 `./setup-coach.ps1` 一次，準備 TorchAudio 的 Wav2Vec2 英文模型和 CAMPPlus 英文說話者模型。需要與 PyTorch 相容的 torchaudio、NumPy、SciPy、num2words、soundfile、onnxruntime、FFmpeg，以及原有的 Whisper turbo、Kokoro 和 LM Studio。指令會下載模型，練習錄音只在本機處理。
+
+### 在瀏覽器製作教材
+
+從 [聽力與發音教練](http://127.0.0.1:8765/listening.html) 展開「製作私人教材」。拖入音訊、影片或 UTF-8 TXT。每次處理一份，媒體可達 256 MiB、30 分鐘。TXT 最多 100 KB、200 句，每句最多 500 字元。可用 C: 和 Y: 標示兩位講者。逐字稿由 Kokoro 合成示範音，媒體則提取原音，用 Whisper 產生英文及時間標記。
+
+說話者分組由 CAMPPlus 向量和階層式分群估計，可手動指定人數。很短的句子可能沒有標籤。同一句多人發言及重疊語音無法可靠分開。英文字幕保留辨識結果，校對建議另列，避免改寫原話。選中英雙語後可在當前句看翻譯和片語。LM Studio 暫時無法使用時仍可產生音軌與英文字幕。
+
+生成的教材儲存在 `%USERPROFILE%\.peakline\lessons`，包括原音版、電話音質版、SRT 及教材索引。服務會清除匯入時的工作副本，強制終止程序可能留下未完成的 .work- 目錄。教材在本機各瀏覽器之間共用，沒有加密。網頁的刪除功能只適用於新匯入的教材，不會改動來源檔案或舊教材。
+
+### 逐字比對與複習
+
+1. 選句，按「錄下跟讀」，說完按停止。跟讀錄音只在瀏覽器和本機分析服務記憶體處理，伺服器不保存跟讀音檔。關閉自動分析後可只在瀏覽器比對。按下分析會解開當句英文內容。
+2. Whisper 獨立辨識跟讀，編輯距離對齊漏讀、多讀及替換。Wav2Vec2 使用 CTC 分別對齊原音與跟讀的單字，再以動態時間校正比較隱藏層聲學特徵。點選表格中可用的單字重播。分析使用正常原音，播放速度及電話濾鏡不改變基準。
+3. 重音比較每個字相對整句的能量、音高和時長。音高用自相關法估算，圖表以半音表示相對各自中位音高的走向，橫軸為正規化的有聲片段順序。無聲或量測不足不判定句尾語調。提示採啟發式門檻，無法直接判定音素正誤、單字內哪一音節讀錯或正式檢定分數。
+4. 發音弱點和最近 20 次單句摘要只存於目前瀏覽器 localStorage。紀錄使用教材和詞序索引，不存完整逐字稿。發音複習共用文法複習的 1、3、7、14 天間隔，按原句獨立排程。提前練習不提前升級，到期通過才前進，出現新提示時從隔天重練。弱點庫可移除誤判句。更換瀏覽器、清除網站資料或重排舊教材句序都會影響紀錄。
+
 ## 測試
 
 啟動服務並設定 Playwright 後，在此目錄執行以下 PowerShell 指令。
@@ -97,5 +116,8 @@ $env:PEAKLINE_STUDIO = '1'
 # 需已建立真人錄音及 phone-screen 範例
 $env:PEAKLINE_LISTENING = '1'
 node --test tests/listening.cjs
+$env:PEAKLINE_V6 = '1'
+node --test tests/shadow.cjs
+& $py -B -m unittest discover -s tests -p test_pronunciation.py
 node --test --test-concurrency=1 tests/coach.cjs tests/studio.cjs tests/live.cjs tests/turns.cjs tests/growth.cjs
 ```

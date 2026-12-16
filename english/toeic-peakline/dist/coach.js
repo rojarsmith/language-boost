@@ -167,12 +167,13 @@ const coach = (() => {
       else commit();
       report.applied=applied;
       report.stats=growth.stats(report);
+      // The new schedule belongs to the committed review, independent of archive I/O.
+      render();
       show(report,box,applied);
       await journal.save(report,box);
       if (document.activeElement===el('report-title') && box===el('results').firstElementChild) {
         el('reports').scrollIntoView({block:'start'});
       }
-      render();
       status.textContent=pending.size>1 ? '已完成一份報告，其他對話仍在分析。' : '分析完成，已更新個人弱點庫。';
     } catch(e) {
       box.replaceChildren(node('p',e.message),button('重試分析',()=>queue(report,box)));

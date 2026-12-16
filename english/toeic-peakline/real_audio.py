@@ -27,10 +27,6 @@ import sys
 
 import numpy as np
 
-sys.stdout.reconfigure(encoding='utf-8')
-
-FOLDER = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.expanduser('~'), '.peakline', 'listening'))
-SRC = os.path.join(FOLDER, '錄音')
 MODEL = os.environ.get('PEAKLINE_ASR', 'turbo')
 AUDIO_EXT = {'.mp3', '.m4a', '.aac', '.wav', '.flac', '.ogg', '.opus', '.wma', '.mp4', '.m4v', '.mkv', '.webm', '.mov'}
 KINDS = [['original', '原音'], ['phone', '電話音質']]
@@ -183,55 +179,63 @@ def write_srt(mp3, lines):
                 f.write(f"{n}\n{srt_time(ln['start'])} --> {srt_time(ln['end'])}\n{ln[lang] or ln['en']}\n\n")
 
 
-os.makedirs(SRC, exist_ok=True)
-recordings = sorted(os.path.join(SRC, f) for f in os.listdir(SRC)
-                    if os.path.splitext(f)[1].lower() in AUDIO_EXT)
-if not recordings:
-    sys.exit(f'No recordings yet. Put mp3, m4a, wav or mp4 files in {SRC} and run this again.')
+def main():
+    sys.stdout.reconfigure(encoding='utf-8')
+    FOLDER = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.expanduser('~'), '.peakline', 'listening'))
+    SRC = os.path.join(FOLDER, '錄音')
+    os.makedirs(SRC, exist_ok=True)
+    recordings = sorted(os.path.join(SRC, f) for f in os.listdir(SRC)
+                        if os.path.splitext(f)[1].lower() in AUDIO_EXT)
+    if not recordings:
+        sys.exit(f'No recordings yet. Put mp3, m4a, wav or mp4 files in {SRC} and run this again.')
 
-new = []
-for rec in recordings:
-    txt = os.path.splitext(rec)[0] + '.txt'
-    if not os.path.exists(txt):
-        print(f'Transcribing {os.path.basename(rec)} ...')
-        write_transcript(txt, rec, transcribe(rec))
-        new.append(txt)
+    new = []
+    for rec in recordings:
+        txt = os.path.splitext(rec)[0] + '.txt'
+        if not os.path.exists(txt):
+            print(f'Transcribing {os.path.basename(rec)} ...')
+            write_transcript(txt, rec, transcribe(rec))
+            new.append(txt)
 
-sections, LINES, tracks, used = [], [], {k: {} for k, _ in KINDS}, set()
-for rec in recordings:
-    stem = os.path.splitext(os.path.basename(rec))[0]
-    sec = parse(os.path.splitext(rec)[0] + '.txt', stem)
-    if not sec['lines']:
-        sys.exit(f'No timed sentences in transcript: {stem}')
-    safe = re.sub(r'[\\/:*?"<>|#%&{}\s]+', '_', stem).strip('_') or 'recording'
-    while safe in used:
-        safe += '_'
-    used.add(safe)
-    n = len(sections)
-    for ln in sec['lines']:
-        ln['id'], ln['sec'] = len(LINES), n
-        LINES.append(ln)
-    sections.append(sec)
-    for kind, _ in KINDS:
-        rel = f'audio/{kind}/{safe}.mp3'
-        convert(rec, os.path.join(FOLDER, rel), kind, f"{sec['title']} ({kind})")
-        write_srt(os.path.join(FOLDER, rel), sec['lines'])
-        tracks[kind][stem] = {'file': rel, 'pauses': [],
-                              'cues': [[ln['id'], round(ln['start'], 3), round(ln['end'], 3)] for ln in sec['lines']]}
-    print(f"  {stem}: {len(sec['lines'])} sentences")
+    sections, LINES, tracks, used = [], [], {k: {} for k, _ in KINDS}, set()
+    for rec in recordings:
+        stem = os.path.splitext(os.path.basename(rec))[0]
+        sec = parse(os.path.splitext(rec)[0] + '.txt', stem)
+        if not sec['lines']:
+            sys.exit(f'No timed sentences in transcript: {stem}')
+        safe = re.sub(r'[\\/:*?"<>|#%&{}\s]+', '_', stem).strip('_') or 'recording'
+        while safe in used:
+            safe += '_'
+        used.add(safe)
+        n = len(sections)
+        for ln in sec['lines']:
+            ln['id'], ln['sec'] = len(LINES), n
+            LINES.append(ln)
+        sections.append(sec)
+        for kind, _ in KINDS:
+            rel = f'audio/{kind}/{safe}.mp3'
+            convert(rec, os.path.join(FOLDER, rel), kind, f"{sec['title']} ({kind})")
+            write_srt(os.path.join(FOLDER, rel), sec['lines'])
+            tracks[kind][stem] = {'file': rel, 'pauses': [],
+                                  'cues': [[ln['id'], round(ln['start'], 3), round(ln['end'], 3)] for ln in sec['lines']]}
+        print(f"  {stem}: {len(sec['lines'])} sentences")
 
-data = {
-    'id': 'listening',
-    'title': '英語聽力：真人錄音',
-    'note': '真人錄音。英文字幕由 Whisper 自動辨識，可能有錯字；中文字幕另外翻譯。',
-    'kinds': KINDS,
-    'sections': [{'name': s['name'], 'title': s['title'], 'zh': s['zh']} for s in sections],
-    'lines': [{'s': ln['sec'], 'w': '', 'en': ln['en'], 'zh': ln['zh']} for ln in LINES],
-    'tracks': tracks,
-}
-with open(os.path.join(FOLDER, 'audio', 'practice-data.js'), 'w', encoding='utf-8') as f:
-    f.write('window.PRACTICE = ' + json.dumps(data, ensure_ascii=False) + ';\n')
-missing = sum(1 for ln in LINES if not ln['zh'])
-print(f'{len(recordings)} recordings, {len(LINES)} sentences, {missing} without Chinese')
-for txt in new:
-    print(f'New transcript: {txt}')
+    data = {
+        'id': 'listening',
+        'title': '英語聽力：真人錄音',
+        'note': '真人錄音。英文字幕由 Whisper 自動辨識，可能有錯字；中文字幕另外翻譯。',
+        'kinds': KINDS,
+        'sections': [{'name': s['name'], 'title': s['title'], 'zh': s['zh']} for s in sections],
+        'lines': [{'s': ln['sec'], 'w': '', 'en': ln['en'], 'zh': ln['zh']} for ln in LINES],
+        'tracks': tracks,
+    }
+    with open(os.path.join(FOLDER, 'audio', 'practice-data.js'), 'w', encoding='utf-8') as f:
+        f.write('window.PRACTICE = ' + json.dumps(data, ensure_ascii=False) + ';\n')
+    missing = sum(1 for ln in LINES if not ln['zh'])
+    print(f'{len(recordings)} recordings, {len(LINES)} sentences, {missing} without Chinese')
+    for txt in new:
+        print(f'New transcript: {txt}')
+
+
+if __name__ == '__main__':
+    main()

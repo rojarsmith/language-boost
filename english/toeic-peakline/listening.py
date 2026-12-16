@@ -13,6 +13,9 @@ ROOT = Path.home() / ".peakline"
 
 def libraries():
     folders = {"recordings": ROOT / "listening"}
+    for folder in sorted((ROOT / "lessons").glob("*")):
+        if re.fullmatch(r"[a-f0-9]{32}", folder.name):
+            folders["lesson-" + folder.name] = folder
     for folder in sorted((ROOT / "interviews").glob("*")):
         if re.fullmatch(r"[\w-]+", folder.name):
             folders["interview-" + folder.name] = folder
@@ -49,6 +52,10 @@ class Clip(BaseModel):
 
 @router.post("/studio/listening/clip")
 def clip(request: Clip):
+    return FileResponse(clip_path(request), media_type="audio/mpeg")
+
+
+def clip_path(request: Clip):
     audio = dict(libraries()).get(request.library)
     if audio is not None:
         files = {track["file"] for group in manifest(audio)["tracks"].values() for track in group.values()}
@@ -56,5 +63,5 @@ def clip(request: Clip):
             path = (audio.parent / request.file).resolve()
             if (path.suffix.lower() == ".mp3" and path.is_relative_to(audio.resolve())
                     and path.is_relative_to(ROOT.resolve()) and path.is_file()):
-                return FileResponse(path, media_type="audio/mpeg")
+                return path
     raise HTTPException(404, "找不到此練習音檔。")

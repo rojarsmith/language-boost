@@ -133,8 +133,14 @@ function speakingLink(){
     const items=JSON.parse(localStorage.getItem(coachStorageKey)||'{}');
     due=Object.values(items).filter(item=>item?.due && item.due<=day()).length;
   } catch { /* Speaking practice is available without saved progress. */ }
+  let pronunciationDue=0;
+  try {
+    const bank=JSON.parse(localStorage.getItem('peakline:shadow:v1')||'{}');
+    pronunciationDue=Object.values(bank).filter(v=>v?.due&&v.due<=day()).length;
+  } catch {}
   return '<a class="action light" href="studio.html">AI 情境會話 · '+(due?'今日複習 '+due+' 項':'練習聽說')+' →</a> '+
-    '<a class="action light" href="listening.html">面試聽說練習 →</a>';
+    '<a class="action light" href="listening.html">面試聽說與發音教練 →</a>'+
+    (pronunciationDue?' <a class="action light" href="listening.html#weaknesses">今日發音複習 '+pronunciationDue+' 句 →</a>':'');
 }
 function home(){
   const stage=stageInfo[state.stage],done=completedToday;

@@ -84,14 +84,39 @@ a {color:var(--accent);font-weight:700}
 summary {cursor:pointer;color:var(--accent)}
 @media(max-width:979px){.list{max-height:46vh}}
 </style>
+<link rel="stylesheet" href="shadow.css">
+<script defer src="coach-plan.js"></script>
+<script defer src="shadow-plan.js"></script>
+<script defer src="shadow.js"></script>
 <script defer src="listening.js"></script>
 </head>
 <body>
 <main>
   <nav><a href="./#home">Peakline · 學習總覽</a><a href="studio.html">AI 情境會話 →</a></nav>
-  <h1>面試聽說練習</h1>
+  <h1>聽力與發音教練</h1>
+  <div class="tools">
+    <details class="panel" id="maker"><summary>＋ 製作私人教材</summary>
+      <form id="upload">
+        <label class="drop" id="drop">拖放或選擇錄音、影片、英文逐字稿
+          <input id="source" required type="file" accept="audio/*,video/*,.txt">
+        </label>
+        <small>音訊或影片最多 256 MiB、30 分鐘。UTF-8 TXT 最多 200 句、100 KB，可用 C: 和 Y: 標記角色。</small>
+        <label>教材名稱<input id="lesson-title" required maxlength="100"></label>
+        <label>說話者人數<select id="speakers"><option value="0">自動估計</option><option value="1">單人</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+        <label><input type="checkbox" id="translate" checked> 使用本機模型翻譯、校對並整理片語</label>
+        <small>本機保留生成的音檔和字幕。使用此電腦的其他瀏覽器也能開啟。說話者分組和翻譯可能有誤。</small>
+        <div class="transport"><button class="primary" id="make">開始製作</button><button type="button" hidden id="cancel">取消製作</button></div>
+      </form>
+      <p role="status" id="job"></p>
+    </details>
+    <details class="panel" id="weaknesses"><summary id="due-summary">發音弱點庫</summary>
+      <p>每句依 1、3、7、14 天複習。到期後完整跟讀，通過才進到下一階段。單句最多保留最近 20 次摘要。</p>
+      <div id="practice-history"></div>
+    </details>
+  </div>
   <label for="library">本機教材</label>
   <select id="library"></select>
+  <button id="delete-lesson" hidden class="linkbtn">刪除此私人教材與跟讀紀錄</button>
   <p id="notice" role="status">正在讀取本機教材…</p>
   <h2 id="title"></h2>
   <p class="sub" id="subtitle"></p>
@@ -123,8 +148,11 @@ summary {cursor:pointer;color:var(--accent)}
           <button id="record" type="button" disabled>錄下跟讀</button>
           <button id="compare" type="button" disabled>原句與跟讀比對</button>
         </div>
-        <audio id="take" controls hidden style="width:100%;margin-top:10px" aria-label="我的跟讀"></audio>
-        <small id="record-status" role="status">最長 40 秒，僅暫存於本頁，不上傳。</small>
+        <audio id="take" controls preload="none" hidden style="width:100%;margin-top:10px" aria-label="我的跟讀"></audio>
+        <small id="record-status" role="status">最長 40 秒，跟讀錄音不寫入磁碟。</small>
+        <label class="opt"><input type="checkbox" id="automatic" checked> 錄完自動送至本機分析，更新此瀏覽器的弱點庫</label>
+        <button class="linkbtn" type="button" id="evaluate" disabled>分析這次跟讀</button>
+        <p id="analysis-status" role="status"></p>
         <button id="practice" type="button" disabled>用這句和 Victoria 模擬面試 →</button>
         <small>真人錄音可跟讀或回答。對答稿會使用最近一句面試官的話。可錄音、打字或免按鍵練習，結束後查看學習報告。</small>
       </div>
@@ -137,7 +165,10 @@ summary {cursor:pointer;color:var(--accent)}
         <kbd>L</kbd> 單句循環　<kbd>P</kbd> 逐句暫停　<kbd>1</kbd>–<kbd>4</kbd> 英文／中文／中英／隱藏
       </div>
     </div>
-    <section class="panel list" id="list" aria-label="台詞"></section>
+    <div class="lesson-column">
+      <section id="analysis" class="panel" hidden aria-label="逐字分析"></section>
+      <section class="panel list" id="list" aria-label="台詞"></section>
+    </div>
   </div>
 </main>
 </body>

@@ -23,6 +23,9 @@ from voice_design import design, fixed_voice, stream_voice
 from coach import analyze
 from archive import archive
 from listening import router as listening_router
+import materials
+import listening
+import pronunciation
 
 os.environ.update(HF_HUB_OFFLINE="1", USE_TF="0")
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -41,7 +44,8 @@ async def local_only(request: Request, call_next):
         return Response(status_code=403)
     if request.method == "POST" and request.headers.get("x-peakline") != "studio":
         return Response(status_code=403)
-    if int(request.headers.get("content-length", 0)) > 3_000_000:
+    limit = materials.LIMIT if request.url.path == '/studio/material' else 3_000_000
+    if int(request.headers.get("content-length", 0)) > limit:
         return Response(status_code=413)
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"
@@ -304,6 +308,35 @@ async def stream(speech: Speech):
 
     return StreamingResponse(chunks(), media_type="application/octet-stream",
                              headers={"X-PCM-Format": "s16le-24000-mono"})
+
+
+materials.register(app, recognizer, pipeline, speech_lock)
+
+
+@app.post('/studio/shadow')
+def shadow(library: str, line: int, data: bytes = Body(media_type='application/octet-stream')):
+    import subprocess
+    if not data or len(data)%4 or len(data)>42*16000*4:
+        raise HTTPException(422,'請重新錄製一句英文。')
+    folder = dict(listening.libraries()).get(library)
+    if not folder:
+        raise HTTPException(404,'找不到教材。')
+    lesson = listening.manifest(folder)
+    if not 0 <= line < len(lesson['lines']):
+        raise HTTPException(404,'找不到這一句。')
+    section = lesson['sections'][lesson['lines'][line]['s']]['name']
+    tracks = lesson['tracks']
+    track = tracks.get('original', tracks.get('normal', {})).get(section)
+    cue = next((c for c in track['cues'] if c[0]==line), None) if track else None
+    if not cue or not 0 < cue[2]-cue[1] <= 45:
+        raise HTTPException(422,'找不到可分析的原句，請改選較短的句子。')
+    path = listening.clip_path(listening.Clip(library=library,file=track['file']))
+    raw = subprocess.run(['ffmpeg','-nostdin','-loglevel','error','-ss',str(cue[1]),'-i',str(path),
+                          '-t',str(cue[2]-cue[1]),'-ac','1','-ar','16000','-f','f32le','-'],
+                         capture_output=True,check=True,timeout=30).stdout
+    with speech_lock:
+        return pronunciation.analyze(np.frombuffer(raw,'<f4'),np.frombuffer(data,'<f4'),
+                                     lesson['lines'][line]['en'],recognizer())
 
 
 app.mount("/", StaticFiles(directory=Path(__file__).parent / "dist", html=True))

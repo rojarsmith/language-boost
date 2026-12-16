@@ -15,7 +15,13 @@
   let sets;
   try {sets=await (await request('',{})).json()}
   catch {notice.textContent='無法讀取教材，請先啟動本機 Peakline 服務。';return}
-  if(!sets.length) {notice.textContent='目前沒有教材，請展開「新增錄音或面試稿」。';return}
+  shadowUI.init(sets);
+  if(!sets.length) {
+    notice.textContent='請先製作第一份私人教材。';
+    document.getElementById('maker').open=true;
+    document.querySelector('.layout').hidden=true;
+    return;
+  }
   for(const item of sets) library.add(new Option(item.title,item.id));
   const selected=new URLSearchParams(location.search).get('set');
   const D=sets.find(item=>item.id===selected)||sets[0];
@@ -51,6 +57,14 @@
   var pauseEach = store.get('pauseEach', false);
   if (!D.tracks[kind]) kind = KINDS[0][0];
   if (!D.tracks[kind][sec]) sec = firstSection(kind);
+  const jump=new URLSearchParams(location.search).get('line');
+  if(jump!==null && D.lines[Number(jump)]){
+    const target=D.sections[D.lines[Number(jump)].s].name;
+    if(!D.tracks[kind][target]) kind=KINDS[0][0];
+    sec=target;
+    store.set('section',sec);
+    store.set('kind',kind);
+  }
   if (RATES.indexOf(rate) < 0) rate = 1;
 
   var track = null, starts = [], pauseById = {}, onMeta = null;
@@ -62,6 +76,7 @@
   const record=document.getElementById('record');
   const compare=document.getElementById('compare');
   const feedback=document.getElementById('record-status');
+  const analysis=shadowUI.connect(D,()=>{audio.pause();take.pause()});
   let recorder,recordTimer,comparing=false,recordedIndex=-1,generation=0;
   function stopRecording() {
     clearTimeout(recordTimer);
@@ -75,6 +90,8 @@
     take.pause();
     comparing=false;
     const target=Math.max(cur,0),ticket=++generation;
+    const line=track.cues[target][0];
+    analysis.reset();
     record.disabled=true;
     feedback.textContent='等待麥克風授權…';
     let stream;
@@ -88,11 +105,13 @@
       recorder.onstop=()=>{
         if(generation!==ticket) return;
         if(take.src) URL.revokeObjectURL(take.src);
-        take.src=URL.createObjectURL(new Blob(chunks,{type:chunks[0]?.type}));
+        const blob=new Blob(chunks,{type:chunks[0]?.type});
+        take.src=URL.createObjectURL(blob);
         take.hidden=false;
         recordedIndex=target;
         compare.disabled=false;
         feedback.textContent='已錄下第 '+(target+1)+' 句。比對時會先播原句，再播你的聲音。';
+        analysis.ready(blob,line);
       };
       recorder.start();
       record.textContent='停止錄音';
@@ -196,11 +215,13 @@
     generation++;
     comparing=false;
     stopRecording();
+    recorder=null;
     take.pause();
     if(take.src) URL.revokeObjectURL(take.src);
     take.removeAttribute('src');
     take.hidden=record.disabled=compare.disabled=true;
-    feedback.textContent='最長 40 秒，僅暫存於本頁，不上傳。';
+    analysis.reset();
+    feedback.textContent='最長 40 秒，跟讀錄音不寫入磁碟。';
     audio.pause();
     download?.abort();
     download=new AbortController();
@@ -257,7 +278,7 @@
   // The speaker's name, or for an unlabelled real recording the time the sentence starts.
   function whoEl(parent, ln, i) {
     if (ln.w) el(parent, 'div', 'who ' + ln.w, NAME[ln.w]);
-    else el(parent, 'div', 'who t', fmt(track.cues[i][1]));
+    else el(parent, 'div', 'who t', (ln.speaker?'講者 '+ln.speaker+' · ':'')+fmt(track.cues[i][1]));
   }
 
   function textBlock(parent, ln, mode) {
@@ -298,6 +319,8 @@
       b.addEventListener('click', function () { revealed[idx] = true; renderNow(); renderRow(idx); });
     } else {
       textBlock(box, ln, mode);
+      if (ln.phrase && mode==='both') el(box,'p','phrase',ln.phrase+' · '+ln.meaning);
+      if (ln.suggestion && mode!=='zh') el(box,'p','muted','校對建議 · '+ln.suggestion);
     }
   }
 
@@ -420,7 +443,7 @@
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     var tag = e.target && e.target.tagName;
     if (e.key===' ' && ['BUTTON','INPUT','SUMMARY','A'].includes(tag)) return;
-    if (tag === 'SELECT' || (tag === 'INPUT' && e.target.type === 'range' && e.key.indexOf('Arrow') === 0)) return;
+    if (['SELECT','INPUT','AUDIO','TEXTAREA'].includes(tag)) return;
     var k = e.key;
     if (k === ' ') { e.preventDefault(); togglePlay(); }
     else if (k === 'ArrowLeft') { e.preventDefault(); goTo(cur - 1); }
