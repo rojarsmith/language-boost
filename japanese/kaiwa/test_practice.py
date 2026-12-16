@@ -11,6 +11,8 @@ import learning
 import audio_tools
 import journey
 import accents
+import coach
+import prosody
 import numpy as np
 from datetime import date, timedelta
 
@@ -153,7 +155,7 @@ class PracticeTests(unittest.TestCase):
         self.assertEqual(api.record(self.sid)["lines"],r["lines"])
 
     def test_journey(self):
-        self.assertEqual(len(journey.DAYS),30)
+        self.assertEqual(len(journey.DAYS),90)
         last=""
         for key,d in journey.DAYS.items():
             self.assertIn(d["actor"],api.ROLES)
@@ -169,7 +171,7 @@ class PracticeTests(unittest.TestCase):
             api.finish(sid)
             last=line
         itinerary=learning.itinerary()
-        self.assertEqual(sum(bool(d.get("won")) for d in itinerary),30)
+        self.assertEqual(sum(bool(d.get("won")) for d in itinerary),90)
         api.forget(sid)
         self.assertNotIn("won",learning.itinerary()[-1])
 
@@ -189,6 +191,48 @@ class PracticeTests(unittest.TestCase):
     def test_accent_keys(self):
         paths={accents.path_for(k,t,s) for k in accents.PROFILES for t in accents.SAMPLES for s in ("strong","light")}
         self.assertEqual(len(paths),36)
+
+    def test_branch_consequences(self):
+        for i in range(31,91,5):
+            day=journey.DAYS[f"day{i}"]
+            for n,(name,effect) in enumerate(day["paths"]):
+                setup=self.setup.model_copy(update=dict(role=day["actor"],mission=f"day{i}",branch=n))
+                start=api.begin(setup)
+                self.assertIn(name,start["text"])
+                text="".join(goal[1] for goal in day["goals"])
+                api.reply(start["id"],api.Answer(text=text,count=1))
+                api.finish(start["id"])
+                nxt=api.begin(setup.model_copy(update=dict(mission=f"day{i+4}",branch=None)))
+                self.assertIn(effect,nxt["text"])
+                self.assertEqual(learning.itinerary()[i+3]["path"],name)
+
+    def test_feedback_and_memory(self):
+        api.reply(self.sid,api.Answer(text="行くました",count=1))
+        self.model.return_value=json.dumps(dict(severity="major",topic="動詞變化",corrected="行きました",
+            casual="行った",business="参りました",reason="test"))
+        self.assertIn("丁寧",coach.review(self.sid,1)["reason"])
+        self.assertEqual(coach.lesson()["topics"],{"動詞變化":1})
+        api.correct(self.sid,1,api.Answer(text="行きました",count=3))
+        self.assertEqual(coach.history(self.sid),[])
+        api.finish(self.sid)
+        coach.update(self.sid,coach.Note(text="日曜日"))
+        self.assertEqual(api.memories("teacher","ja"),["日曜日"])
+        self.assertEqual(coach.memories("manager","ja"),[])
+        coach.update(self.sid,coach.Note(text=""))
+        self.assertEqual(api.memories("teacher","ja"),[])
+        self.assertEqual(len(coach.memories("teacher","ja")),1)
+        api.forget(self.sid)
+        self.assertEqual(coach.memories("teacher","ja"),[])
+
+    def test_alignment(self):
+        x=np.sin(np.arange(16000)*.1)
+        query={"accent_phrases":[{"moras":[dict(text=k,vowel=v,vowel_length=.2)
+            for k,v in zip("バーッン","aaqN")]}]}
+        result=prosody.analyze(x,x,query)
+        self.assertEqual([r["kind"] for r in result["units"]],["短音","長音","促音","撥音"])
+        self.assertTrue(all(r["delta"]==0 for r in result["units"]))
+        with self.assertRaises(HTTPException):
+            prosody.analyze(x,x*0,query)
 
     def test_empty_and_stale(self):
         with self.assertRaises(HTTPException):

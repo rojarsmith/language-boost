@@ -107,10 +107,12 @@ function newQuestion(){
 function normalizeAnswer(text){
   return text.normalize('NFKC').replace(/[\s。、？！!?.,]/g,'').replace(/三時/g,'3時').replace(/四番/g,'4番').replace(/九時/g,'9時').replace(/千二百/g,'1200');
 }
+let heardAt;
 function grade(correct,extra=''){
   if(graded) return;
   clearInterval(timer);
   graded=true;
+  if(drill>=2&&heardAt&&!extra) writeLocal('reactions',[...readLocal('reactions',[]),Math.round(performance.now()-heardAt)].slice(-30));
   const data=stats[drill]??=[0,0];
   data[1]++;if(correct) data[0]++;
   saveStats();
@@ -139,6 +141,7 @@ async function hear(standard){
       await waitEnded();
     }
     if(ticket!==earRun) return;
+    heardAt=performance.now();
     heard=true;
     ui.timer.textContent='';
     if(drill===2&&!graded){
@@ -199,7 +202,7 @@ async function setupEar(){
   });
   ui.relisten.onclick=()=>{interrupt();listenBack();};
   ui.resetEar.onclick=()=>{
-    if(confirm('清除本瀏覽器的全部聽力成績？')){stats={};saveStats();scoring();}
+    if(confirm('清除本瀏覽器的全部聽力成績？')){stats={};saveStats();writeLocal('reactions',[]);scoring();}
   };
   try{stats=JSON.parse(localStorage.getItem('kaiwa-listening-v1'))||{};}catch{}
 }

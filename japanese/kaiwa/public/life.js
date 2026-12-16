@@ -15,20 +15,27 @@ async function visit(id){
   sceneSound(environments[id]||'quiet');
   if(id==='life'){
     itinerary=await api('journey');
+    for(let i=breaks.at(-1)-1;i<itinerary.length;i+=5){
+      chapters.push(itinerary[i].chapter);
+      breaks.push(i+6);
+    }
     const next=itinerary.findIndex(d=>!d.won);
-    chapter=next<0?7:breaks.findIndex(day=>day>next+1)-1;
+    chapter=next<0?chapters.length-1:breaks.findIndex(day=>day>next+1)-1;
     showDays();
   }
+  if(id==='daily') await dailyPlan();
   if(id==='ear') newQuestion();
   if(id==='cards'||id==='stats') await dashboard();
   if(id==='stats'){
     await gpu();
+    engineState(await api("runtime"));
     gpuTimer=setInterval(()=>gpu().catch(()=>ui.gpu.textContent='無法取得顯卡資訊'),5000);
   }
 }
 function showDays(){
+  ui.road.max=itinerary.length;
   const completed=itinerary.filter(d=>d.won).length;
-  ui.xp.textContent=completed+' / 30 天　'+completed*100+' XP';
+  ui.xp.textContent=completed+' / '+itinerary.length+' 天　'+completed*100+' XP';
   ui.road.value=completed;
   ui.chapters.replaceChildren();
   chapters.forEach((label,i)=>{
@@ -45,6 +52,14 @@ function showDays(){
     if(itinerary[i-1]?.outcome) tag('p','昨日回顧　'+itinerary[i-1].outcome,box).className='tip';
     if(d.won) tag('b','✓ 已達成',box);
     else if(d.sid) tag('b','已達成 '+d.points+' / 3',box);
+    if(d.path) tag('small','已選路線 · '+d.path,box);
+    let branch;
+    if(d.branches.length&&!d.active){
+      branch=tag('select','',box);
+      branch.setAttribute('aria-label',d.title+'的選擇');
+      d.branches.forEach((label,n)=>branch.add(new Option(label,n)));
+      branch.value=String(d.decision??0);
+    }
     const start=tag('button',d.active?'繼續練習':d.sid?'重練':'開始任務',box);
     start.className='primary';
     start.onclick=()=>run(async()=>{
@@ -60,7 +75,7 @@ function showDays(){
       ui.level.value=i<7?'beginner':i<25?'intermediate':'advanced';
       ui.scene.value=d.title;
       if(i===29) ui.hide.checked=true;
-      await startPractice(d.key);
+      await startPractice(d.key,branch?Number(branch.value):null);
     });
   }
 }

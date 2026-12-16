@@ -13,7 +13,7 @@ function speechData(text){
 function timing(){
   const m=metrics.at(-1);
   if(!m) return;
-  ui.timing.textContent=[['辨識',m.asr],['首字',m.token],['首段播放',m.audio]]
+  ui.timing.textContent=[['辨識',m.asr],['首字',m.token],['首段合成',m.tts],['首段播放',m.audio],['含停頓估計',m.total]]
     .filter(([,t])=>t!=null).map(([k,t])=>k+' '+Math.round(t)+' ms').join(' · ');
 }
 function playBlob(blob,rate){
@@ -38,7 +38,7 @@ async function send(asr){
   interrupt();
   const ticket=generation;
   status('正在思考…');
-  const mark=performance.now(), sample={asr};
+  const mark=performance.now(), sample={asr,endpoint:mic?.auto?endpointDelay:0};
   metrics.push(sample);
   if(metrics.length>30) metrics.shift();
   timing();
@@ -54,7 +54,12 @@ async function send(asr){
     const data=key?{role:key,voice:'voicevox',text:part.trim()}:speechData(part.trim());
     const ready=synthesis=synthesis.then(async()=>{
       if(ticket!==generation) return;
-      try{return await api('speak',data);}catch(e){return e;}
+      const before=performance.now();
+      try{
+        const blob=await api('speak',data);
+        sample.tts??=performance.now()-before;
+        return blob;
+      }catch(e){return e;}
     });
     const started=tail.then(async()=>{
       const blob=await ready;
@@ -64,6 +69,7 @@ async function send(asr){
       await playBlob(blob,parseFloat(ui.rate.value));
       if(sample.audio==null){
         sample.audio=performance.now()-mark;
+        sample.total=asr!=null?sample.audio+asr+sample.endpoint:null;
         timing();
         if(mic?.auto) mic.node.port.postMessage('resume');
       }
@@ -114,6 +120,7 @@ async function send(asr){
     showTask(final.task);
     if(sample.audio==null) status('正在合成第一段語音…');
     await first;
+    coachLine(lines.length-2);
   }catch(e){
     interrupt();
     throw e;
@@ -133,7 +140,7 @@ async function capture(auto,callback){
     const source=context.createMediaStreamSource(stream);
     if(auto){
       status('載入 Silero VAD…');
-      ws=new WebSocket('ws://'+location.host+'/vad');
+      ws=new WebSocket('ws://'+location.host+'/vad?pause='+ui.pause.value);
       ws.binaryType='arraybuffer';
       await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
       ws.onclose=()=>{if(mic?.node===node){error='收音連線中斷，請重新開啟';closeMic();}};
@@ -164,6 +171,7 @@ async function capture(auto,callback){
       }
       utterance++;
       ui.draft.textContent='';
+      endpointDelay={quick:448,normal:768,relaxed:1440}[ui.pause.value];
       node.port.postMessage('hold');
       speaking=false;
       if(busy){

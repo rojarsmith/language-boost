@@ -1,6 +1,6 @@
 const exercises=[
   ['長音','おばさん、おばあさん。','注意第二個詞的「ばあ」要多一拍。'],
-  ['促音','来て、切って。','「切って」的「っ」要留出一拍。'],
+  ['促音','きて、きって。','「きって」（切って）的「っ」要留出一拍。'],
   ['撥音','新聞を読みます。','留意「しんぶん」裡兩次撥音的時長。'],
   ['拗音','今日は病院に行きます。','「きょ」「びょ」各占一拍。'],
   ['語調','今日は何をしましたか？','比較問句尾端的音高和停頓。'],
@@ -126,7 +126,7 @@ async function dashboard(){
     tag('span',v+' 次',line);
   }
   ui.speed.replaceChildren();
-  for(const [name,key] of [['語音辨識','asr'],['送出到第一個字','token'],['送出到第一段語音','audio']]){
+  for(const [name,key] of [['語音辨識','asr'],['送出到第一個字','token'],['首段合成','tts'],['送出到第一段語音','audio'],['說完到播放（含設定停頓估算）','total']]){
     const values=metrics.map(m=>m[key]).filter(Number.isFinite);
     tag('div',name+' · '+(values.length?Math.round(values.reduce((x,y)=>x+y)/values.length)+' ms（平均 '+values.length+' 次）':'尚無資料'),ui.speed);
   }

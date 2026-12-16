@@ -85,6 +85,8 @@ def itinerary():
     with p.database() as db:
         state=journey.progress(db)
     return [dict(key=k, title=d["title"], actor=d["actor"], env=d["env"],
+                 chapter=d.get("chapter"), branches=[v[0] for v in d.get("paths",[])] if k==d.get("root") else [],
+                 path=journey.routes.route(journey.DAYS,k,state,state.get(k,{}).get("decision"))[0],
                  goals=[g[0] for g in d["goals"]], **state.get(k,{}))
             for k,d in journey.DAYS.items()]
 

@@ -38,6 +38,7 @@ function controls(){
   if(error&&ui.talk.hidden) ui.notice.textContent=error;
   for(const b of ui.log.querySelectorAll('button')) b.disabled=busy||!!mic;
   roomControls(active);
+  tutorControls(active);
   earControls();
   ui.status.textContent=error||progress||(speaking?'正在收音…':mic?.auto?'免按鍵已開啟 · Silero 偵測停頓後自動送出':manual?'正在錄音，最長 30 秒':active?'戴上耳機後可開啟免按鍵，也可打字或錄音':'');
 }
@@ -59,6 +60,7 @@ function draw(){
         if(!text||text===line) return;
         const result=await api('correct/'+sid+'/'+i,{text,count:lines.length});
         lines[i]=result.text;
+        coachLine(i);
         showTask(result.task);
         draw();
       });
@@ -79,6 +81,7 @@ function configure(){
   if(ui.lang.value==='ja') options.push(['qwen','Qwen3-TTS · 情感']);
   ui.voice.replaceChildren(...options.map(([k,v])=>new Option(v,k)));
   credit();
+  ui.past.replaceChildren();
   loadProfile();
 }
 function credit(){
@@ -88,6 +91,8 @@ function credit(){
 function clearSession(){
   interrupt();
   sid=null;
+  ui.advice.replaceChildren();
+  ui.corrections.replaceChildren();
   showTask(null);
   ui.timing.textContent=ui.front.value=ui.back.value=ui.added.textContent="";
   lines=[];
@@ -111,6 +116,7 @@ async function run(fn){
 async function api(path,data,signal){
   const raw=data instanceof Float32Array;
   const res=await fetch('/'+path,data===undefined?{signal}:{signal,method:'POST',headers:{'X-Kaiwa':'1',
+    ...(path==='prosody'?{'X-Phrase':encodeURIComponent(ui.phrase.value)}:{}),
     'Content-Type':raw?'application/octet-stream':'application/json'},body:raw?data:JSON.stringify(data)});
   if(!res.ok){
     const detail=(await res.json().catch(()=>({}))).detail;
@@ -128,6 +134,7 @@ async function refresh(){
 function renderReport(row){
   finished=!!row.report;
   ui.report.hidden=!finished;
+  ui.past.replaceChildren();
   ui.review.textContent=row.report||'';
   showTask(row.task);
   suggest(row);
@@ -167,13 +174,13 @@ ui.stop.onclick=interrupt;
 ui.auto.onclick=()=>mic?closeMic():run(()=>capture(true));
 ui.mic.onclick=()=>mic?mic.node.port.postMessage('stop'):run(()=>capture(false));
 ui.start.onclick=()=>run(()=>startPractice());
-async function startPractice(day){
+async function startPractice(day,branch=null){
   const scene=ui.scene.value.trim();
   if(!scene) throw Error('請輸入練習情境');
   clearSession();
   status('準備對話…');
   const group=grouped();
-  const row=await api('begin',{role:group?members[0]:ui.role.value,members:group?members:[],lang:ui.lang.value,level:ui.level.value,mission:day||ui.mission.value,scene});
+  const row=await api('begin',{branch,role:group?members[0]:ui.role.value,members:group?members:[],lang:ui.lang.value,level:ui.level.value,mission:day||ui.mission.value,scene});
   sid=row.id;
   lines=[row.text];
   showChapter(day);
@@ -190,6 +197,7 @@ ui.end.onclick=()=>run(async()=>{
   status('正在整理學習報告…');
   renderReport(await api('finish/'+sid,{}));
   await refresh();
+  await reportReviews();
   ui.report.scrollIntoView({behavior:'smooth'});
 });
 ui.open.onclick=()=>run(()=>openPractice(ui.records.value));
@@ -209,12 +217,14 @@ async function openPractice(id){
   ui.session.textContent=row.created.replace('T',' ');
   renderReport(row);
   showChapter(row.task?.id);
+  if(finished) await reportReviews();
 }
 ui.forget.onclick=()=>run(async()=>{
   if(!confirm('刪除所選練習的對話、摘要和報告？')) return;
   const id=ui.records.value;
   await api('forget/'+id,{});
   if(sid===id) clearSession();
+  ui.past.replaceChildren();
   await refresh();
 });
 ui.send.onclick=()=>run(send);
@@ -229,6 +239,7 @@ ui.show.onclick=()=>{revealed=lines.length-1;draw();};
 ui.help.onclick=()=>run(async()=>{status('正在準備提示…');ui.hint.textContent=(await api('hint/'+sid,{})).text;});
 run(async()=>{
   roles=await api('roles');
+  setupTutor();
   setupRooms();
   setupSound();
   await setupEar();

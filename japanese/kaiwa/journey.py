@@ -1,6 +1,7 @@
-"""Thirty linked scenes. Column format is validated when loading the syllabus."""
+"""Ninety linked scenes. Column format is validated when loading the syllabus."""
 import json
 import re
+import routes
 
 # title | actor | setting | opening | complication | three objectives, model answers and lexical cues
 DATA = """成田機場入境|hr|station|日本にはどのような目的で来ましたか？|請確認住宿地址|說明目的/仕事で来ました。/仕事|說停留期/一年の予定です。/年|確認住處/東京のホテルに泊まります。/ホテル
@@ -44,6 +45,9 @@ def parse(line):
 DAYS = {f"day{i}":parse(line) for i,line in enumerate(DATA.splitlines(),1)}
 
 
+routes.extend(DAYS)
+
+
 def spec(key):
     d = DAYS[key]
     return d["actor"], d["title"], d["twist"], d["goals"]
@@ -65,6 +69,7 @@ def progress(con):
         old = result.get(key,{})
         result[key] = dict(sid=r["sid"], active=not r["report"], points=points,
                            won=won or old.get("won",False),
+                           decision=overrides.get("branch") if won else old.get("decision"),
                            outcome=answers[-1][:90] if won else old.get("outcome",""))
     return result
 

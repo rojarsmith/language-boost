@@ -56,7 +56,7 @@ const base='http://127.0.0.1:8767';
     await click('[data-page="ear"]');
     assert.match(await page.textContent('#earScore'),/\/ 1/);
     await click('[data-page="life"]');
-    assert.equal(await page.evaluate(()=>itinerary.length),30);
+    assert.equal(await page.evaluate(()=>itinerary.length),90);
     await page.setViewportSize({width:375,height:812});
     for(const tab of ['ear','life']){
       await click('[data-page="'+tab+'"]');

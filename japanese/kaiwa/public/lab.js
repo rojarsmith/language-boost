@@ -1,7 +1,9 @@
 let reference,own,recorded,ctx,source;
 const labUrls=[];
 function clearLab(){
-  reference=own=recorded=null;
+  demoSamples=reference=own=recorded=null;
+  ui.wave.getContext('2d').clearRect(0,0,960,160);
+  ui.beats.replaceChildren();
   if(source){source.stop();source=null;}
   if(ctx){ctx.close();ctx=null;}
   ui.samples.replaceChildren();
@@ -66,7 +68,10 @@ function setupLab(){
     if(source) source.stop();
     ui.labState.textContent='準備示範…';
     const blob=await api('speak',{voice:'voicevox',text:ui.phrase.value});
-    reference=await api('pitch',await decode(blob));
+    demoSamples=await decode(blob);
+    reference=await api('pitch',demoSamples);
+    ui.wave.getContext('2d').clearRect(0,0,960,80);
+    waveform(demoSamples,0);
     plot();
     await playBlob(blob,1);
     ui.labState.textContent='聽完後按「錄製跟讀」';
@@ -76,11 +81,14 @@ function setupLab(){
     if(!reference) throw Error('請先播放示範');
     if(source) source.stop();
     await capture(false,async data=>{
+      ui.beats.replaceChildren();
       recorded=data;
       ui.mineAudio.disabled=false;
       ui.labState.textContent='分析音高與辨識文字…';
       own=await api('pitch',data);
       plot();
+      ui.wave.getContext('2d').clearRect(0,80,960,80);
+      await compareBeats();
       const delta=Math.round((own.seconds/reference.seconds-1)*100);
       ui.diagnosis.textContent='跟讀發聲跨度比示範'+(delta>=0?'長 ':'短 ')+Math.abs(delta)+'%。請重聽並比較長短音與停頓。';
       const r=await api('listen/ja',data);

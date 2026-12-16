@@ -1,0 +1,22 @@
+#plan>div{display:flex;align-items:center;gap:14px;padding:10px 0;border-bottom:1px solid #e2e8df}
+#plan input{accent-color:#18594e;width:20px;height:20px}
+#plan input:checked~button{text-decoration:line-through;color:#61776e}
+#plan button{flex:1;text-align:left}
+#minutes{width:100%;accent-color:#18594e}
+#tech{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,195px),1fr));gap:12px}
+#tech button{text-align:left;padding:18px;background:#edf4eb}
+#tech small{display:block;margin-top:10px;font-weight:400}
+#call[open]{display:grid;place-items:center;background:radial-gradient(circle at 50% 38%,#245851,#0e2c2b);color:white;width:100vw;height:100dvh;max-width:none;max-height:none;border:0;text-align:center;overflow-wrap:anywhere}
+#call small{color:#bfdbcb}
+#pulse{width:145px;height:145px;margin:38px auto;background:#daede0;color:#245851;border-radius:50%;font:64px/145px serif;transition:box-shadow .3s}
+#pulse.lit{box-shadow:0 0 0 13px #b5ebcf3a,0 0 0 28px #b5ebcf20}
+#hang{margin-top:24px;background:#b74030;color:white;border:0;border-radius:24px;padding:14px 32px}
+#past,#engine,#results,.feedback,#focus{overflow-wrap:anywhere}
+.feedback{background:#eef4ea;white-space:pre-wrap;padding:12px;margin:8px 0;border-radius:12px}
+.feedback button{display:block;margin-top:6px;font-size:14px}
+#engine{padding:12px 0}
+#wave{width:100%;height:auto}
+#beats button{margin:4px;padding:6px}
+#beats .flag{background:#fff0df;border-color:#c58055}
+#beats small{display:block}
+#beats{margin-bottom:10px}

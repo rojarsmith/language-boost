@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>聲日和 V4.1 · 口說練習</title>
+<title>聲日和 V4.2 · 口說練習</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f6f4ee;color:#183c38;font:16px/1.6 "Microsoft JhengHei",sans-serif}
@@ -50,10 +50,12 @@ footer{border-top:1px solid #e2e4db;padding-top:15px}
 </style>
 <link rel="stylesheet" href="v3.css">
 <link rel="stylesheet" href="life.css">
+<link rel="stylesheet" href="tutor.css">
 <main>
-<header><h1>聲日和 <small>KAIWA / 04.1</small></h1><small>● 本機練習　保存文字與報告，不保存錄音</small></header>
+<header><h1>聲日和 <small>KAIWA / 04.2</small></h1><small>● 本機練習　保存文字與報告，不保存錄音</small></header>
 <nav aria-label="練習工具">
 <button data-page="talk" aria-pressed="true">對話練習</button>
+<button data-page="daily">今日課程</button>
 <button data-page="life">日本生活 RPG</button>
 <button data-page="ear">聽力訓練</button>
 <button data-page="lab">發音實驗室</button>
@@ -66,8 +68,8 @@ footer{border-top:1px solid #e2e4db;padding-top:15px}
 <button id="audition">試聽環境</button>
 </div>
 <article id="life" class="page" hidden>
-<div class="row"><h2>在日本的 30 天</h2><strong id="xp"></strong></div>
-<progress id="road" max="30" value="0"></progress>
+<div class="row"><h2>在日本的 90 天</h2><strong id="xp"></strong></div>
+<progress id="road" max="90" value="0"></progress>
 <p class="tip">每天完成三個目標並結束練習，獲得 100 XP。下一天會記得你的最後一句話。可直接選關，也可沿著故事前進。</p>
 <div id="chapters"></div><div id="days"></div>
 </article>
@@ -106,6 +108,8 @@ footer{border-top:1px solid #e2e4db;padding-top:15px}
 <label>練習語言<select id="lang"><option value="ja">日語</option><option value="en">英語</option></select></label>
 <label>練習任務<select id="mission"><option value="">自由對話</option></select></label>
 <label>對話角色<select id="role"></select></label>
+<label>日語教學<select id="tutor"><option value="natural">自然對話 · 重要錯誤</option><option value="strict">嚴格老師 · 逐句批改</option><option value="immersive">沉浸 · 課後檢討</option></select></label>
+<label>思考停頓<select id="pause"><option value="normal">一般 · 0.77 秒</option><option value="relaxed">從容 · 1.44 秒</option><option value="quick">快速 · 0.45 秒</option></select></label>
 <label>女聲與口音<select id="voice"></select></label>
 <label id="moodLabel" hidden>情緒<select id="mood"><option value="warm">溫柔</option><option value="happy">開心</option><option value="concern">關心</option><option value="firm">嚴肅</option></select></label>
 <label>難度<select id="level"><option value="beginner">初級</option><option value="intermediate">中級</option><option value="advanced">進階</option></select></label>
@@ -116,7 +120,7 @@ footer{border-top:1px solid #e2e4db;padding-top:15px}
 <label>長期記憶<textarea id="note" placeholder="我在學日語，平常寫程式…" maxlength="240"></textarea></label>
 <label>說話風格<textarea id="style" placeholder="先肯定，再糾正一個錯誤" maxlength="120"></textarea></label>
 <button id="save">儲存設定</button><small id="saved"></small>
-<p class="tip">依角色及語言分開保存。清空後儲存可移除設定。</p></details>
+<p class="tip">依角色及語言分開保存。清空後儲存可移除設定。</p><button id="recall">查看互動歷史</button><div id="past"></div></details>
 </aside>
 <article>
 <div class="row"><label><input type="checkbox" id="hide" checked> 先聽，隱藏原文</label>
@@ -126,9 +130,9 @@ footer{border-top:1px solid #e2e4db;padding-top:15px}
 <label>下一位發言者<select id="target"></select></label>
 </div>
 <div id="goals" hidden></div><div id="session"></div><div id="log"></div>
-<div id="hint"></div>
+<div id="advice" aria-live="polite"></div><div id="hint"></div>
 <div class="row"><button id="play">▷ 重播</button><button id="show">看原文</button><button id="help">中文提示</button></div>
-<div class="row tools"><button id="auto">開啟免按鍵</button><button id="stop">停止播放</button><button id="end">結束練習</button></div>
+<div class="row tools"><button id="phone">電話模式</button><button id="auto">開啟免按鍵</button><button id="stop">停止播放</button><button id="end">結束練習</button></div>
 <div id="now" aria-live="polite"></div>
 <div id="draft" aria-live="polite"></div>
 <div id="timing"></div>
@@ -138,7 +142,7 @@ footer{border-top:1px solid #e2e4db;padding-top:15px}
 </section>
 <article class="archive">
 <div class="row"><strong>練習紀錄</strong><select aria-label="選擇練習紀錄" id="records"></select><button id="open">查看／續練</button><button id="forget">刪除</button></div>
-<div id="report" hidden><h3>本次學習報告</h3><div id="review"></div><div id="suggest"></div><h3>角色記憶</h3><div id="memo"></div></div>
+<div id="report" hidden><h3>本次學習報告</h3><div id="review"></div><div id="corrections"></div><div id="suggest"></div><h3>角色記憶</h3><div id="memo"></div></div>
 <details id="addPanel"><summary>將此練習加入錯題庫</summary>
 <label>原句或問題<textarea id="front" maxlength="400"></textarea></label>
 <label>參考答法或筆記<textarea id="back" maxlength="600"></textarea></label>
@@ -155,9 +159,10 @@ footer{border-top:1px solid #e2e4db;padding-top:15px}
 <div class="plot">
 <div class="row"><b>相對音高</b><span id="refInfo">示範</span><span id="ownInfo">跟讀</span></div>
 <canvas id="curve" width="960" height="260" aria-label="示範與跟讀音高曲線"></canvas>
-<small>橫軸為各自的發聲進度，縱軸為相對各自中位音高的半音數。斷線表示無穩定音高。未做音素對齊，曲線僅供比較。</small>
+<small>橫軸為各自的發聲進度，縱軸為相對各自中位音高的半音數。斷線表示無穩定音高。音拍依示範時長和聲譜估計，曲線僅供比較。</small>
 </div>
-<div id="diagnosis"></div>
+<canvas id="wave" width="960" height="160" aria-label="示範和跟讀音訊波形"></canvas>
+<div id="beats"></div><div id="diagnosis"></div>
 <details><summary>比較日語語音引擎</summary>
 <p class="tip">用上方短句測試 VOICEVOX 冥鳴ひまり、Qwen3-TTS 溫柔與開心。首次載入可能超過半分鐘。</p>
 <button id="compare">合成並比較</button><div id="samples"></div></details>
@@ -170,7 +175,11 @@ footer{border-top:1px solid #e2e4db;padding-top:15px}
 <article id="stats" class="page" hidden>
 <h2>學習紀錄</h2><div id="summary"></div><div id="trend"></div>
 <h3>本機效能</h3><div id="gpu"></div><meter id="vram"></meter>
-<div id="speed"></div><small>顯存為整張顯卡的用量，每五秒更新。延遲取自本分頁近期的實際對話。</small></article>
+<div id="engine"></div><div class="row"><select id="models" aria-label="已載入的模型"></select><button id="bench">比較回覆</button><button id="free">釋放語音模型</button></div>
+<small>以同一個延期請求比較 LM Studio 已載入的模型，每次最多 160 tokens，長回覆可能截斷。釋放 Whisper、情感模型與示範快取後，下次使用會重新載入。</small>
+<div id="results"></div><div id="speed"></div><small>顯存為整張顯卡的用量，每五秒更新。延遲取自本分頁近期的實際對話。</small></article>
+<article id="daily" class="page" hidden><small>DAILY / 30 MIN</small><h2>今天練什麼？</h2><p id="focus"></p><progress id="minutes" max="30" value="0"></progress><div id="plan"></div><h3>工程師商務日語</h3><div id="tech"></div></article>
+<dialog id="call"><div><small>語音通話 · <span id="elapsed"></span></small><h2 id="caller"></h2><div id="pulse">あ</div><p id="lineState"></p><p id="live"></p><button id="hang">結束通話</button></div></dialog>
 <div id="notice" role="alert"></div>
 </main>
 <script src="soundscape.js"></script>
@@ -178,7 +187,9 @@ footer{border-top:1px solid #e2e4db;padding-top:15px}
 <script src="ear.js"></script>
 <script src="room.js"></script>
 <script src="stream.js"></script>
+<script src="beats.js"></script>
 <script src="lab.js"></script>
 <script src="tools.js"></script>
+<script src="tutor.js"></script>
 <script src="app.js"></script>
 </html>

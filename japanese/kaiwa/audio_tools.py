@@ -28,6 +28,7 @@ async def detect(ws, host):
     from faster_whisper.vad import get_vad_model
     detector = Detector((await asyncio.to_thread(get_vad_model)).session)
     await ws.accept()
+    pause={"quick":14,"normal":24,"relaxed":45}.get(ws.query_params.get("pause"),24)
     lead = deque(maxlen=11)
     speech = []
     loud = quiet = 0
@@ -52,11 +53,11 @@ async def detect(ws, host):
                 continue
             speech.append(packet)
             quiet = quiet+1 if probability<.32 else 0
-            if len(speech) % 160 == 0 and quiet < 5:
+            if len(speech) % 96 == 0 and quiet < 5:
                 await ws.send_text("preview")
                 await ws.send_bytes(b"".join(speech))
             # 32 ms frames. Cut long turns at a short natural pause or at 30 seconds.
-            if quiet>=18 or (len(speech)>220 and quiet>=9) or len(speech)>=937:
+            if quiet>=pause or (len(speech)>830 and quiet>=12) or len(speech)>=937:
                 await ws.send_bytes(b"".join(speech))
                 speech = []
                 quiet = loud = 0
@@ -91,7 +92,8 @@ def pitch(samples):
         raise HTTPException(422,"找不到穩定音高，請靠近麥克風再試")
     onset = next(i for i,v in enumerate(values) if v)
     end = len(values)-next(i for i,v in enumerate(reversed(values)) if v)
-    return dict(hz=values[onset:end], median=round(float(np.median(voiced)),1),
+    gaps="".join("1" if v else "0" for v in values[onset:end]).split("1")
+    return dict(offset=onset*.01, pauses=sum(len(g)>=22 for g in gaps),hz=values[onset:end], median=round(float(np.median(voiced)),1),
                 seconds=round((end-onset)*.01+.03,2))
 
 

@@ -12,6 +12,9 @@ import learning
 import audio_tools
 import emotion
 import accents
+import coach
+import runtime
+import prosody
 from fastapi import WebSocket
 from functools import lru_cache
 from pathlib import Path
@@ -29,6 +32,7 @@ sys.path.extend(str(CACHE / name) for name in ("ja-deps", "jp-tts-engine"))
 os.environ.update(HF_HUB_OFFLINE="1", USE_TF="0")
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(router)
+app.include_router(coach.router)
 app.include_router(learning.router)
 lock = threading.Lock()
 ENGINE = "http://127.0.0.1:50021"
@@ -50,12 +54,19 @@ def roles():
 
 
 @lru_cache(maxsize=96)
-def voicevox(role, text):
+def voice_query(role, text):
     _, _, _, _, style, speed, intonation = ROLES[role]
     query = urllib.parse.urlencode(dict(text=text, speaker=style))
     with urllib.request.urlopen(ENGINE + "/audio_query?" + query, data=b"", timeout=15) as res:
         params = json.load(res)
     params.update(speedScale=speed, intonationScale=intonation)
+    return params
+
+
+@lru_cache(maxsize=128)
+def voicevox(role,text):
+    style=ROLES[role][4]
+    params=voice_query(role,text)
     req = urllib.request.Request(f"{ENGINE}/synthesis?speaker={style}", json.dumps(params).encode(),
                                  {"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=45) as res:
@@ -146,10 +157,40 @@ def wav_response(audio,rate,device):
     return Response(buf.getvalue(), media_type="audio/wav",headers={"X-Device":device})
 
 
-@lru_cache
-def whisper():
-    from faster_whisper import WhisperModel
-    return WhisperModel("turbo", device="cpu", compute_type="int8", cpu_threads=6, local_files_only=True)
+@app.post("/prosody")
+def analyze(request: Request, data: bytes=Body(media_type="application/octet-stream")):
+    text=urllib.parse.unquote(request.headers.get("X-Phrase",""))
+    if len(data)%4 or not 0<len(text)<=100:
+        raise HTTPException(422)
+    from scipy.signal import resample_poly
+    try:
+        with wave.open(io.BytesIO(voicevox("teacher",text))) as wav:
+            samples=np.frombuffer(wav.readframes(wav.getnframes()),dtype="<i2").astype(float)/32768
+            ref=resample_poly(samples,16000,wav.getframerate())
+        return prosody.analyze(ref,np.frombuffer(data,dtype="<f4"),voice_query("teacher",text))
+    except (OSError,ValueError) as exc:
+        raise HTTPException(502,"無法取得示範音訊") from exc
+
+
+@app.get("/runtime")
+def performance():
+    return dict(device=runtime.device,fallback=runtime.fallback,models=runtime.loaded(),
+                voice=voicevox.cache_info()._asdict(),emotion=emotion._model is not None)
+
+
+@app.post("/release")
+def release():
+    runtime.release()
+    if emotion._model is not None:
+        emotion.release()
+    voicevox.cache_clear()
+    voice_query.cache_clear()
+    return performance()
+
+
+@app.post("/benchmark")
+def benchmark(name: str):
+    return runtime.benchmark(name)
 
 
 @app.post("/listen/{lang}")
@@ -159,10 +200,7 @@ def listen(lang: Literal["ja", "en"], data: bytes = Body(media_type="application
     samples = np.frombuffer(data, dtype="<f4")
     if not np.isfinite(samples).all() or np.max(np.abs(samples)) < .003:
         raise HTTPException(422, "沒有聽見聲音，請檢查麥克風")
-    with lock:
-        segments, _ = whisper().transcribe(samples.copy(), language=lang, vad_filter=True,
-                                            beam_size=1, temperature=0)
-        text = (" " if lang == "en" else "").join(s.text.strip() for s in segments)
+    text=runtime.recognize(samples,lang)
     if not text:
         raise HTTPException(422, "沒有辨識到語句，請再說一次")
     return {"text": text}
@@ -181,8 +219,7 @@ def warm_audio():
             with lock:
                 from faster_whisper.vad import get_vad_model
                 get_vad_model()
-                segments, _ = whisper().transcribe(np.zeros(8000,np.float32),language="ja",beam_size=1)
-                list(segments)
+                runtime.recognize(np.zeros(8000,np.float32),"ja",warm=True)
                 _ready = True
     finally:
         _warming.release()
@@ -190,6 +227,9 @@ def warm_audio():
 
 @app.post("/warm")
 def warm():
+    global _ready
+    if runtime.device=="idle":
+        _ready=False
     if not _ready and not _warming.locked():
         threading.Thread(target=warm_audio,daemon=True).start()
     return {"ready":_ready}
