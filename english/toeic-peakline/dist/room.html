@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>多人英語練習室｜Peakline</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="room.css">
+<script defer src="turn-policy.js"></script>
+<script defer src="ambience.js"></script>
+<script defer src="room.js"></script>
+</head>
+<body>
+<header class="site-head"><div class="wrap nav-inner"><a class="brand" href="./#home">Peakline</a><a href="studio.html">一對一會話 →</a></div></header>
+<main class="wrap">
+<h1>多人英語練習室</h1>
+<div class="bar">
+<label>本機練習紀錄<select id="saved"><option value="">新練習</option></select></label>
+<button id="save">儲存到此瀏覽器</button><button id="remove" disabled>刪除紀錄</button>
+<button id="reset">另開新練習</button>
+</div>
+<p id="privacy">預設不保存。手動儲存會包含履歷、JD、逐字稿和報告，以明文留在此瀏覽器。多人練習不讀寫一對一記憶。</p>
+<div class="columns">
+<section class="panel">
+<h2>練習設定</h2>
+<fieldset id="setup" disabled>
+<label>情境<select id="preset"></select></label>
+<label>目標與背景<textarea id="scene" rows="3" maxlength="800"></textarea></label>
+<details id="profile" open>
+<summary>個人化面試 · 履歷與 JD</summary>
+<p>可直接貼上或匯入 UTF-8 TXT、DOCX、文字型 PDF（每份 3 MB 內）。建議移除聯絡資料。留白可練習一般面試。</p>
+<label>英文履歷<input id="cvFile" type="file" accept=".pdf,.docx,.txt"></label>
+<textarea id="resume" rows="4" aria-label="履歷內容" placeholder="Experience, projects, achievements…" maxlength="24000" spellcheck="false" autocomplete="off"></textarea>
+<label>職缺 JD<input id="jdFile" type="file" accept=".pdf,.docx,.txt"></label>
+<textarea id="jd" rows="4" aria-label="JD 內容" placeholder="Responsibilities, requirements…" maxlength="24000" spellcheck="false" autocomplete="off"></textarea>
+</details>
+<label>練習名稱<input id="title" maxlength="80" placeholder="職缺或會議名稱"></label>
+<h3>參與者</h3>
+<p>選 2–5 位，第一位主持。取消再加入可調整順序。</p>
+<div id="people"></div>
+</fieldset>
+<p id="locked" hidden>本場設定已固定。另開新練習即可更換職缺或成員。</p>
+</section>
+<section class="panel">
+<div class="bar"><label>本機 LM Studio<select id="model"></select></label><button id="refresh">重新整理模型</button></div>
+<div id="stage"></div>
+<div class="bar">
+<label>每輪發言人數<select id="count"></select></label>
+<label>下一位<select id="next"></select></label>
+<label><input type="checkbox" id="sound" checked> 播放語音</label>
+</div>
+<details><summary>環境音與音量</summary>
+<div class="bar"><select id="environment" aria-label="聲音環境"></select>
+<label>背景音量 <output id="noise-value"></output><input id="noise" type="range" value="20"></label>
+<button id="audition">試聽環境</button></div></details>
+<div id="log" role="log" aria-label="多人對話" tabindex="0"></div>
+<p id="status" role="status">正在連接本機服務…</p>
+<div class="bar">
+<button id="start" class="primary">請主持人開場</button><button id="stop" disabled>插話 / 停止</button>
+<button id="replay" disabled>重播上一輪</button>
+</div>
+<label>你的英文回答<textarea id="answer" rows="3" maxlength="2000" lang="en" placeholder="Rachel, could you clarify…"></textarea></label>
+<div class="bar"><button id="mic" aria-pressed="false">開啟免按鍵</button><button class="primary" id="send">送出回答</button><button id="report" disabled>結束並產生報告</button></div>
+<p>可說出成員名字點名。開啟免按鍵後，說話可插話，停頓後自動送出。建議戴耳機。輸入文字可按 Ctrl + Enter 送出。</p>
+<section id="result" hidden><h2>練習報告</h2><div id="feedback"></div></section>
+</section>
+</div>
+</main>
+</body></html>

@@ -1,0 +1,82 @@
+const assert=require('node:assert/strict');
+const {test}=require('node:test');
+const {chromium}=require(process.env.PLAYWRIGHT_PACKAGE||'playwright');
+
+test('panel rotation, targeting, interruption, reports and private practice slots',
+  {skip:!process.env.PEAKLINE_STUDIO},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE,
+    args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']});
+  t.after(()=>browser.close());
+  const p=await browser.newPage({viewport:{width:360,height:800}});
+  p.setDefaultTimeout(6000);
+  const errors=[],requests=[];
+  p.on('pageerror',e=>errors.push(e.message));
+  p.on('dialog',d=>d.accept());
+  await p.route('**/studio/room',async r=>{
+    const info=await (await r.fetch()).json();
+    assert.equal(Object.keys(info.roles).length,16);
+    await r.fulfill({json:{...info,models:['fixture']}});
+  });
+  let block=false;
+  await p.route('**/studio/room/turn',async r=>{
+    const body=r.request().postDataJSON();requests.push(body);
+    if(block)await new Promise(resolve=>setTimeout(resolve,500));
+    await r.fulfill({json:{text:'What about '+body.speaker+'?'}});
+  });
+  await p.route('**/studio/room/report',r=>r.fulfill({json:{text:'STAR feedback'}}));
+  await p.goto('http://127.0.0.1:8765/room.html');
+  await p.waitForSelector('#stage button');
+  await p.uncheck('#sound');
+  await p.setInputFiles('#cvFile',{name:'sample.txt',mimeType:'text/plain',buffer:Buffer.from('synthetic UART')});
+  await p.waitForFunction(()=>document.querySelector('#resume').value==='synthetic UART');
+  await p.fill('#jd','SPI debugging');
+  await p.selectOption('#count','2');
+  await p.click('#start');
+  await p.waitForSelector('#log div:nth-child(2)');
+  assert.deepEqual(requests.map(r=>r.speaker),['Sophie','Rachel']);
+  assert.equal(requests[1].history[0].speaker,'Sophie');
+  assert.equal(requests[1].resume,'synthetic UART');
+  await p.fill('#answer','Olivia, I wrote a test.');
+  await p.click('#send');
+  await p.waitForSelector('#log div:nth-child(5)');
+  assert.deepEqual(requests.slice(2).map(r=>r.speaker),['Olivia','Sophie']);
+  await p.click('#report');
+  await p.waitForSelector('#result:visible');
+  await p.click('#save');
+  const id=await p.inputValue('#saved');
+  assert.ok(id);
+  await p.click('#reset');
+  await p.selectOption('#preset','4');
+  await p.click('#start');
+  await p.waitForSelector('#log div:nth-child(2)');
+  assert.equal(requests[4].mode,'meeting');
+  assert.deepEqual(requests[4].history,[]);
+  assert.ok(!('resume' in requests[4])&&!('jd' in requests[4]));
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  block=true;
+  await p.click('#start');
+  await p.click('#stop');
+  await p.waitForTimeout(650);
+  assert.equal(await p.locator('#log div').count(),2);
+  await p.selectOption('#saved',id);
+  assert.equal(await p.inputValue('#jd'),'SPI debugging');
+  assert.equal(await p.textContent('#feedback'),'STAR feedback');
+  await p.click('#mic');
+  await p.waitForSelector('#mic[aria-pressed="true"]');
+  block=false;
+  await p.route('**/studio/listen',r=>r.fulfill({json:{text:'Rachel, I tested the board.'}}));
+  await p.evaluate(()=>{
+    const accept=node.port.onmessage;
+    node.port.onmessage=null;
+    const samples=new Float32Array(ctx.sampleRate/50);
+    for(let i=0;i<110;i++)accept({data:samples.slice().fill(i<30?.08:0)});
+  });
+  await p.waitForSelector('#log div:nth-child(8)');
+  assert.equal(requests.at(-2).speaker,'Rachel');
+  assert.equal(requests.at(-2).history.at(-1).text,'Rachel, I tested the board.');
+  await p.click('#mic');
+  await p.click('#remove');
+  assert.equal(await p.inputValue('#resume'),'');
+  assert.equal(await p.locator('#saved option').count(),1);
+  assert.deepEqual(errors,[]);
+});

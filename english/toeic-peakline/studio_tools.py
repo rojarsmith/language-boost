@@ -70,10 +70,12 @@ def study(item: Study):
         raise HTTPException(502,'本機老師沒有回應，請再試一次。') from exc
 
 
-def loaded():
+def loaded(*, context=False):
     try:
         with urllib.request.urlopen('http://127.0.0.1:1234/api/v1/models',timeout=2) as response:
-            return {instance['id']:model.get('capabilities',{}) for model in json.load(response)['models']
+            return {instance['id']:({**(model.get('capabilities') or {}),
+                    'context_length':(instance.get('config') or {}).get('context_length')} if context
+                    else model.get('capabilities',{})) for model in json.load(response)['models']
                     if model['type']=='llm' for instance in model['loaded_instances']}
     except (OSError,KeyError,TypeError,ValueError):
         return {}

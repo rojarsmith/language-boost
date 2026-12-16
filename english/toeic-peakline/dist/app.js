@@ -139,6 +139,7 @@ function speakingLink(){
     pronunciationDue=Object.values(bank).filter(v=>v?.due&&v.due<=day()).length;
   } catch {}
   return '<a class="action light" href="studio.html">AI 情境會話 · '+(due?'今日複習 '+due+' 項':'練習聽說')+' →</a> '+
+    '<a class="action light" href="room.html">多人會話與模擬面試 →</a> '+
     '<a class="action light" href="listening.html">面試聽說與發音教練 →</a>'+
     (pronunciationDue?' <a class="action light" href="listening.html#weaknesses">今日發音複習 '+pronunciationDue+' 句 →</a>':'');
 }

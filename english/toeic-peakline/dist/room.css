@@ -1,0 +1,33 @@
+main {padding-bottom:4rem}
+h1{font-size:clamp(1.55rem,4vw,2.3rem);margin:0 0 1rem}
+h2,h3{margin:.6rem 0}
+p{font-size:.92rem;line-height:1.65;color:#425c56;margin:.6rem 0}
+.columns{display:grid;grid-template-columns:minmax(315px,2fr) minmax(0,3fr);gap:1rem;align-items:start}
+.panel,fieldset,label,.bar>*{min-width:0}
+fieldset{margin:0;padding:0;border:none}
+input,button,textarea,select{font:inherit;max-width:100%;border:1px solid #afc4bc;border-radius:10px;background:white;color:var(--ink);padding:.52rem;min-height:44px}
+button,summary{cursor:pointer;font-weight:600}
+summary{padding:.55rem 0;color:var(--green)}
+button:hover:enabled,button[aria-pressed=true],.active{background:#dcf3e6;border-color:var(--green)}
+button.primary,#stop:enabled,.active button{background:var(--green);color:white}
+button.primary:hover:enabled,#stop:hover:enabled{background:#113c36}
+:disabled{opacity:.68;cursor:default}
+textarea,select,input:not([type=checkbox]){width:100%;display:block;margin-top:4px}
+textarea{resize:vertical}
+input[type=checkbox]{min-height:0;accent-color:var(--green)}
+label{display:block;margin:.6rem 0;font-size:.94rem}
+.bar,#stage{display:flex;flex-wrap:wrap;align-items:end;gap:.5rem}
+.bar label{margin:0;flex:1 1 115px}
+#stage{margin:1rem 0}
+#stage button{font-size:.9rem}
+#people{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px}
+#people button{text-align:left;font-size:.9rem}
+#log{min-height:150px;max-height:46vh;overflow:auto;border-block:1px solid var(--line);padding:.6rem 0;overflow-wrap:anywhere}
+#log:empty:before{content:"請主持人開場，或直接用英文開始。";color:#4a635d}
+#log div{padding:.6rem .85rem;border-radius:12px;margin:.45rem 0;background:#f2f6f1;width:92%;line-height:1.65}
+#log .mine{margin-left:auto;background:#e2f2ef}
+#log button{padding:.25rem .6rem;min-height:34px;font-size:.88rem}
+#feedback{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8}
+#status{color:#12504a;font-weight:600;overflow-wrap:anywhere}
+#profile{border-block:1px solid var(--line)}
+@media(max-width:850px){.columns{grid-template-columns:1fr}.bar{align-items:center}#people{grid-template-columns:repeat(2,1fr)}}

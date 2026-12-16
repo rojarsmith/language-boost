@@ -64,19 +64,23 @@ pronouns when no context is given. Do not correct word order solely for sentence
 Keep feedback concise."""
 
 
-def generate(prompt, data, limit):
-    payload = dict(model="qwen/qwen3.5-9b", reasoning="off", store=False, temperature=0.15,
+def generate(prompt, data, limit, *, model="qwen/qwen3.5-9b", disable_reasoning=True, timeout=75):
+    payload = dict(model=model, store=False, temperature=0.15,
                    max_output_tokens=limit, system_prompt=prompt, input=json.dumps(data, ensure_ascii=False))
+    if disable_reasoning:
+        payload["reasoning"] = "off"
     try:
         request = urllib.request.Request("http://127.0.0.1:1234/api/v1/chat",
                                          json.dumps(payload).encode(), {"Content-Type": "application/json"})
         try:
-            with urllib.request.urlopen(request, timeout=75) as response:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
                 output = json.load(response)["output"]
             text = next(item["content"] for item in output if item["type"] == "message")
             return text.strip()
         except (KeyError, StopIteration, TypeError) as error:
             raise ValueError("Missing model reply") from error
+    except TimeoutError as error:
+        raise HTTPException(504, "本機模型回覆逾時，請稍後重試或改用較小的模型。") from error
     except OSError as error:
         raise HTTPException(502, "請檢查 LM Studio 連線後重試。") from error
 

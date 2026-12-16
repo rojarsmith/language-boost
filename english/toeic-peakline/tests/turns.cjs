@@ -27,10 +27,11 @@ test('thinking, contextual hold, cancellation during synthesis, manual release a
   p.setDefaultTimeout(6000);
   const errors=[],texts=[],chats=[],sizes=[];
   p.on('pageerror',e=>errors.push(e.message));
-  let audioCount=0, unblock;
+  let audioCount=0, unblock, onSecond;
+  const secondStream=new Promise(resolve=>{onSecond=resolve;});
   const gate = new Promise(r=>{unblock=r});
   await p.route('**/studio/stream',async route=>{
-    if (++audioCount===2) await gate;
+    if (++audioCount===2) {onSecond();await gate;}
     await route.fulfill({body:Buffer.alloc(4800),contentType:'application/octet-stream'});
   });
   await p.route('**/studio/listen',route=>{
@@ -72,9 +73,9 @@ test('thinking, contextual hold, cancellation during synthesis, manual release a
   await say('I think...',600);
   assert.equal(chats.length,0);
   assert.equal(await p.locator('.mine').count(),0);
-  const request=p.waitForRequest('**/studio/stream');
   await say('I think we can finish today.');
-  await request;
+  // A request event may arrive before the Playwright route callback counts it.
+  await Promise.race([secondStream,p.waitForTimeout(6000)]);
   assert.equal(audioCount,2);
   assert(sizes[1]>sizes[0]);
   await say('I think we can finish today if we get help.');

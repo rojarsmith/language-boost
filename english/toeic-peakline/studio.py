@@ -25,6 +25,7 @@ from archive import archive
 from listening import router as listening_router
 import materials
 import listening
+import room
 import pronunciation
 import studio_tools
 import voice_design
@@ -334,6 +335,7 @@ studio_tools.register(app, (speech_lock,preview_lock), {
     'VoiceDesign':voice_design.load_model, 'Qwen3-TTS':voice_design.fixed_model,
     'Wav2Vec2':pronunciation.encoder}, materials.jobs)
 materials.register(app, recognizer, pipeline, speech_lock)
+room.register(app, pipeline, speech_lock)
 
 
 @app.post('/studio/shadow')
