@@ -71,6 +71,7 @@
   var cur = -1, curPause = null, loop = false, loopIdx = -1, pausedFor = -1;
   var revealed = {}, hint = false, rows = [], countdownEl = null;
   var audio = new Audio();
+  ambience.attach(audio);
   audio.preload = 'auto';
   const take=document.getElementById('take');
   const record=document.getElementById('record');
@@ -390,7 +391,7 @@
   }
 
   var playBtn = document.getElementById('play');
-  function togglePlay() { comparing=false; if (audio.paused) audio.play(); else audio.pause(); }
+  function togglePlay() { comparing=false; if (audio.paused) {ambience.beforePlay();audio.play()} else audio.pause(); }
   playBtn.addEventListener('click', function () { togglePlay(); playBtn.blur(); });
   document.getElementById('prev').addEventListener('click', function (e) { goTo(cur - 1); e.currentTarget.blur(); });
   document.getElementById('next').addEventListener('click', function (e) { goTo(cur + 1); e.currentTarget.blur(); });

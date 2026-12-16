@@ -26,6 +26,8 @@ from listening import router as listening_router
 import materials
 import listening
 import pronunciation
+import studio_tools
+import voice_design
 
 os.environ.update(HF_HUB_OFFLINE="1", USE_TF="0")
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -47,6 +49,8 @@ async def local_only(request: Request, call_next):
     limit = materials.LIMIT if request.url.path == '/studio/material' else 3_000_000
     if int(request.headers.get("content-length", 0)) > limit:
         return Response(status_code=413)
+    if request.url.path in ('/studio/speak','/studio/stream','/studio/listen','/studio/shadow','/studio/material'):
+        studio_tools.touch()
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"
     response.headers["X-Frame-Options"] = "DENY"
@@ -192,8 +196,12 @@ def recognizer():
     os.environ["PATH"] = str(Path(torch.__file__).parent / "lib") + os.pathsep + os.environ["PATH"]
     from faster_whisper import WhisperModel
     gpu = torch.cuda.is_available() and torch.cuda.mem_get_info()[0] > 3 * 2**30
-    return WhisperModel("turbo", device="cuda" if gpu else "cpu",
-                        compute_type="float16" if gpu else "int8", local_files_only=True)
+    if gpu:
+        try:
+            return WhisperModel("turbo", device="cuda",compute_type="int8_float16", local_files_only=True)
+        except (RuntimeError, OSError):
+            logging.warning("Whisper CUDA unavailable, switching to CPU")
+    return WhisperModel("turbo",device="cpu",compute_type="int8",local_files_only=True)
 
 
 @lru_cache
@@ -237,7 +245,8 @@ class Speech(BaseModel):
     voice: Literal["af_heart", "af_bella", "bf_emma"]
     text: str = Field(min_length=1, max_length=600)
     engine: Literal["kokoro", "qwen", "fixed"] = "kokoro"
-    accent: Literal["role", "us", "uk", "au", "in"] = "role"
+    accent: Literal["role","us","uk","au","in","north","ie","sg","jp","de","fr","ca"] = "role"
+    strength: Literal["light","strong"] = "light"
     mood: Literal["role", "warm", "happy", "concern", "firm"] = "role"
 
 
@@ -250,7 +259,7 @@ def speak(speech: Speech):
                 if speech.engine == "fixed":
                     audio, rate, device = fixed_voice(speech.text, speech.voice, speech.mood)
                 else:
-                    audio, rate, device = design(speech.text, speech.voice, speech.accent, speech.mood)
+                    audio, rate, device = design(speech.text, speech.voice, speech.accent, speech.mood, speech.strength)
                 chunks = [audio]
             except Exception as exc:
                 logging.exception("Qwen3-TTS synthesis failed")
@@ -281,12 +290,22 @@ async def stream(speech: Speech):
             with speech_lock:
                 if cancelled.is_set():
                     return
-                for samples in stream_voice(speech.text, speech.voice, speech.mood):
+                key = studio_tools.audio_key(speech)
+                saved = studio_tools.cached(key)
+                if saved:
+                    loop.call_soon_threadsafe(queue.put_nowait, saved)
+                    loop.call_soon_threadsafe(queue.put_nowait, b"")
+                    return
+                parts = []
+                for samples in stream_voice(speech.text, speech.voice, speech.mood, speech.accent, speech.strength):
                     if cancelled.is_set():
                         return
                     pcm = (np.clip(samples, -1, 1) * 32767).astype("<i2").tobytes()
                     if pcm:
+                        parts.append(pcm)
                         loop.call_soon_threadsafe(queue.put_nowait, pcm)
+                if not cancelled.is_set():
+                    studio_tools.remember(key,parts)
         except Exception:
             logging.exception("Live speech generation failed")
             loop.call_soon_threadsafe(queue.put_nowait, None)
@@ -310,6 +329,10 @@ async def stream(speech: Speech):
                              headers={"X-PCM-Format": "s16le-24000-mono"})
 
 
+studio_tools.register(app, (speech_lock,preview_lock), {
+    'Whisper turbo':recognizer, 'Whisper live':preview_recognizer, 'Kokoro':pipeline,
+    'VoiceDesign':voice_design.load_model, 'Qwen3-TTS':voice_design.fixed_model,
+    'Wav2Vec2':pronunciation.encoder}, materials.jobs)
 materials.register(app, recognizer, pipeline, speech_lock)
 
 

@@ -28,6 +28,13 @@ ACCENTS = {
     "uk": "Contemporary standard Southern British English, non-rhotic",
     "au": "General Australian English, relaxed non-rhotic pronunciation",
     "in": "Contemporary Indian English with clear syllable timing",
+    "north": "Northern English from Manchester, with short northern vowels",
+    "ie": "Irish English from Dublin, with natural rhotic vowels",
+    "sg": "Singaporean English with light syllable timing, professional register",
+    "jp": "English spoken fluently by a native Japanese speaker",
+    "de": "English spoken fluently by a native German speaker",
+    "fr": "English spoken fluently by a native French speaker",
+    "ca": "Standard Canadian English with natural Canadian raising",
 }
 MOODS = {
     "warm": "Gentle reassurance, a soft onset, slow down slightly on words of support.",
@@ -37,12 +44,13 @@ MOODS = {
 }
 
 
-def direction(voice, accent, mood):
+def direction(voice, accent, mood, strength="light"):
     seed, default, profile, delivery = PROFILES[voice]
     accent = ACCENTS[default if accent == "role" else accent]
     if mood != "role":
         delivery = MOODS[mood]
-    return seed, f"{profile} Speak in {accent}. {delivery}"
+    degree = "subtle" if strength == "light" else "distinct and readily audible"
+    return seed, f"{profile} Speak in {accent}. Keep the accent {degree}, clear and natural. {delivery}"
 
 
 @lru_cache(maxsize=1)
@@ -63,9 +71,9 @@ def load_model():
                                          dtype=torch.bfloat16, attn_implementation="sdpa")
 
 
-def design(text, voice, accent, mood):
+def design(text, voice, accent, mood, strength="light"):
     import torch
-    seed, prompt = direction(voice, accent, mood)
+    seed, prompt = direction(voice, accent, mood, strength)
     model = load_model()
     with torch.random.fork_rng(devices=[0] if torch.cuda.is_available() else []):
         torch.manual_seed(seed)
@@ -88,9 +96,19 @@ def fixed_model():
     return FasterQwen3TTS.from_pretrained(str(BASE), device="cuda", max_seq_len=1024)
 
 
-def voice_options(text, voice, mood):
+def voice_options(text, voice, mood, accent="role", strength="light"):
     name, transcript = REFERENCES[voice]
     reference = Path(__file__).with_name("voices") / (name + ".wav")
+    if accent != "role":
+        # A single synthetic reference per profile keeps VoiceDesign out of the hot path.
+        import soundfile as sf
+        reference = CACHE / "peakline-accents" / f"{name}-{accent}-{strength}.wav"
+        if not reference.is_file():
+            samples, rate, _ = design(transcript, voice, accent, "role", strength)
+            reference.parent.mkdir(parents=True, exist_ok=True)
+            temporary = reference.with_suffix(".tmp")
+            sf.write(temporary, samples, rate, format="WAV")
+            temporary.replace(reference)
     delivery = MOODS.get(mood, PROFILES[voice][3])
     return dict(
         text=text, language="English", ref_audio=str(reference), ref_text=transcript,
@@ -103,9 +121,10 @@ def fixed_voice(text, voice, mood):
     return waves[0], rate, "cuda:0"
 
 
-def stream_voice(text, voice, mood):
+def stream_voice(text, voice, mood, accent="role", strength="light"):
+    options = voice_options(text, voice, mood, accent, strength)
     for samples, rate, _ in fixed_model().generate_voice_clone_streaming(
-            **voice_options(text, voice, mood), chunk_size=8):
+            **options, chunk_size=5):
         if rate != 24000:
             raise ValueError("Unexpected speech sample rate")
         yield samples

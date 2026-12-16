@@ -85,6 +85,8 @@ summary {cursor:pointer;color:var(--accent)}
 @media(max-width:979px){.list{max-height:46vh}}
 </style>
 <link rel="stylesheet" href="shadow.css">
+<link rel="stylesheet" href="immersion.css">
+<script defer src="ambience.js"></script>
 <script defer src="coach-plan.js"></script>
 <script defer src="shadow-plan.js"></script>
 <script defer src="shadow.js"></script>
@@ -156,6 +158,14 @@ summary {cursor:pointer;color:var(--accent)}
         <button id="practice" type="button" disabled>用這句和 Victoria 模擬面試 →</button>
         <small>真人錄音可跟讀或回答。對答稿會使用最近一句面試官的話。可錄音、打字或免按鍵練習，結束後查看學習報告。</small>
       </div>
+      <details class="panel"><summary>環境音與通話音質</summary>
+        <div class="environment">
+          <label for="environment">聲音環境</label><select id="environment"></select>
+          <label for="noise">背景音量 <output id="noise-value">20%</output></label>
+          <input type="range" id="noise" min="0" max="100" value="20">
+          <button type="button" id="audition">試聽環境</button>
+        </div>
+      </details>
       <details class="panel"><summary>新增錄音或面試稿</summary>
         <p>私人教材放在使用者目錄的 .peakline 下。把錄音放進 listening／錄音，在 Peakline 專案執行 real_audio.py 產生逐字稿。修改中英文後再執行一次。</p>
         <p>執行 practice_audio.py 加上面試代號，首次會建立範例。修改 interviews／代號／lines.txt 後重新執行即可換稿。完成後重新整理此頁。</p>

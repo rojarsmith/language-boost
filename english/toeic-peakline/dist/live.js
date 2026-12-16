@@ -11,7 +11,7 @@ function interrupt(s) {
   s.playing.clear();
 }
 
-function hangup(message='對話已結束，麥克風已關閉。') {
+function hangup(message='對話已結束，麥克風已關閉。',leaving=false) {
   const s = session;
   if (!s) return;
   session = null;
@@ -19,12 +19,14 @@ function hangup(message='對話已結束，麥克風已關閉。') {
   interrupt(s);
   s.mic?.port.close();
   s.stream?.getTracks().forEach(track=>track.stop());
+  ambience.stop();
   s.ctx.close();
   call.textContent = '開始免按鍵對話';
   call.setAttribute('aria-pressed','false');
   document.body.classList.remove('live');
   send.form.hidden = player.hidden = false;
   updateHelp();
+  if(leaving&&immersion.saved)return;
   coach.end(true);
   if (historyLines.length>1) reset();
   lock(false,message);
@@ -43,6 +45,9 @@ pace.onchange = () => {
 };
 
 function turnControls(s) {
+  const repeat=byId('repeat-live');
+  repeat.hidden=!s;
+  repeat.disabled=!s||!!s.clip||!!s.held||!s.mic;
   hold.hidden = doneSpeaking.hidden = !s;
   hold.disabled = !s || !!s.clip?.full;
   hold.textContent = s?.held ? '恢復自動接話' : '我還在想';
@@ -60,7 +65,7 @@ function updateHelp() {
   const hint = {adaptive:'依句意和停頓調整等待時間。',patient:'完整句也至少等 1.6 秒。',quick:'完整句優先快速回應。'};
   byId('call-help').textContent = hint[pace.value]+(session
     ? '麥克風開啟中，可直接插話。'
-    : '可說「Let me think」讓 AI 等你繼續。使用固定音色，建議戴耳機。');
+    : '可說「Let me think」讓 AI 等你繼續。選 VoiceDesign 可套用口音，建議戴耳機。');
 }
 updateHelp();
 
@@ -89,10 +94,10 @@ doneSpeaking.onclick = () => {
 };
 
 // Network reads may split a little-endian PCM sample anywhere, including mid-byte.
-async function playStream(s,signal,line,tone,commit) {
+async function playStream(s,signal,line,tone,commit,started=0,pausedAt=null) {
   if (!commit) statusLine.textContent = person.name+' 正在準備語音，首次載入約需半分鐘。';
   const delivery = mood.value==='auto' ? tone : mood.value;
-  const body = await post('stream',{engine:'fixed',voice:person.voice,text:line,mood:delivery},signal);
+  const body = await post('stream',{engine:'fixed',voice:person.voice,text:line,mood:delivery,...s.accent},signal);
   let next = 0, carry = null;
   for await (const bytes of body) {
     if (signal.aborted) return;
@@ -124,18 +129,22 @@ async function playStream(s,signal,line,tone,commit) {
     const src = s.ctx.createBufferSource();
     src.buffer = buffer;
     src.playbackRate.value = s.rate;
-    src.connect(s.ctx.destination);
+    src.connect(s.output);
     s.playing.add(src);
     src.onended = () => {
       s.playing.delete(src);
       if (!signal.aborted && !s.playing.size) statusLine.textContent = '正在聆聽，請直接說英文。';
     };
-    next = Math.max(next,s.ctx.currentTime + (next ? 0.01 : 0.09));
+    const first=!next;
+    next = Math.max(next,s.ctx.currentTime + (first ? 0.06 : 0.01));
+    if(first&&started)immersion.latency(performance.now()-started+60,pausedAt==null?null:performance.now()-pausedAt+60);
     src.start(next);
     next += buffer.duration/src.playbackRate.value;
     statusLine.textContent = person.name+' 正在說話 · '+tones[delivery]+' · 可直接插話';
   }
   if (!next || carry !== null) throw Error('語音不完整，請再試一次。');
+  const row=log.lastElementChild;
+  setTimeout(()=>{if(!signal.aborted&&session===s)immersion.listened(row)},Math.max(0,(next-s.ctx.currentTime)*1000));
 }
 
 function failure(s,signal,error) {
@@ -165,6 +174,14 @@ async function opening(s) {
     await playStream(s,signal,historyLines.at(-1),log.lastElementChild.dataset.tone);
   } catch (e) { failure(s,signal,e); }
 }
+
+byId('repeat-live').onclick=()=>{
+  const s=session;
+  if(!s||s.held||s.clip||!s.mic)return;
+  interrupt(s);
+  coach.replay();
+  opening(s);
+};
 
 async function recognize(s,frames,signal) {
   const count = frames.length * frames[0].length;
@@ -198,6 +215,7 @@ async function preview(s,force=false) {
     const kind = turnPolicy.classify(clip.text);
     if (!force && turnPolicy.delay(kind,pace.value)===Infinity) return thinking();
     statusLine.textContent = '正在聆聽，還可以繼續說…';
+    const started=performance.now();
     const reply = await post('chat',{...turnRequest(clip.text),check_end:!force},signal);
     signal.throwIfAborted();
     if (reply.wait) return thinking();
@@ -216,8 +234,10 @@ async function preview(s,force=false) {
       s.extra = Math.round(s.extra*0.65);
       turnControls(s);
       acceptTurn(clip.text,reply,clip.voiced*0.02);
+      if(!interviewing()&&scene.value!=='review')byId('pause-save').disabled=false;
       log.querySelectorAll('button').forEach(b=>b.disabled=true);
-    });
+      immersion.controls();
+    },started,force?null:clip.pausedAt);
   } catch (e) { failure(s,signal,e); }
 }
 
@@ -272,6 +292,7 @@ function detector(s) {
     clip.frames.push(data);
     if(volume>=threshold*0.65) clip.voiced++;
     s.quiet = volume < threshold*0.65 ? s.quiet+1 : 0;
+    if(s.quiet===1)clip.pausedAt=performance.now()-20;
     if (clip.frames.length>=2000) {
       // Never force a reply over an active speaker or override an explicit hold.
       clip.full=true;
@@ -290,10 +311,14 @@ call.onclick = async () => {
     statusLine.textContent = '此瀏覽器無法連續通話，請使用新版 Chrome 或手動錄音。';
     return;
   }
-  engine.value = 'fixed';
+  const accent=engine.value==='qwen'&&dialect.value!=='role'?{accent:dialect.value,strength:byId('strength').value}:{};
+  if(engine.value==='kokoro')engine.value='fixed';
   updateVoice();
   const s = session = {ctx:new AudioContext(),playing:new Set(),quiet:0,extra:0,held:false,rate:journal.rate()};
+  s.accent=accent;
+  s.output=ambience.start(s.ctx);
   lock(true,'請允許麥克風。',true);
+  if(historyLines.length>1&&!interviewing()&&scene.value!=='review')byId('pause-save').disabled=false;
   call.disabled = false;
   turnControls(s);
   call.textContent = '結束對話';
@@ -311,6 +336,7 @@ call.onclick = async () => {
     s.stream = stream;
     stream.getAudioTracks()[0].onended = () => {if (session===s) hangup('麥克風連線已中斷。')};
     s.mic = new AudioWorkletNode(s.ctx,'mic-frames');
+    turnControls(s);
     s.mic.port.onmessage = detector(s);
     s.ctx.createMediaStreamSource(stream).connect(s.mic).connect(s.ctx.destination);
     updateHelp();
@@ -321,4 +347,4 @@ call.onclick = async () => {
     if (session===s) hangup('無法啟用通話，請檢查麥克風權限。');
   }
 };
-window.addEventListener('pagehide',()=>hangup());
+window.addEventListener('pagehide',()=>hangup('',true));

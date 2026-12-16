@@ -19,7 +19,7 @@ test('VoiceDesign replays the selected style without losing the conversation', {
   await page.selectOption('#mood','happy');
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   const play = async () => {
-    await page.click('article button');
+    await page.getByRole('button',{name:'▶ 朗讀'}).first().click();
     await page.waitForSelector('#mic:enabled');
     const status = await page.textContent('#status');
     assert.match(status,/Qwen3-TTS · (GPU|CPU)/);
@@ -83,11 +83,11 @@ test('local speech round trip with synthetic microphone', {skip:!process.env.PEA
   assert(await page.locator('#dialect').isHidden());
   await page.waitForFunction(()=>document.querySelector('audio').currentTime>0);
   await page.selectOption('#mood',reply.mood==='happy'?'firm':'happy');
-  await page.locator('article button').last().click();
+  await page.getByRole('button',{name:'▶ 朗讀'}).last().click();
   await page.waitForSelector('#mic:enabled');
   assert.notEqual(speech[1].mood,reply.mood);
   await page.selectOption('#mood','auto');
-  await page.locator('article button').last().click();
+  await page.getByRole('button',{name:'▶ 朗讀'}).last().click();
   await page.waitForSelector('#mic:enabled');
   assert.equal(speech.length,2);
   await page.setViewportSize({width:1200,height:850});
@@ -95,7 +95,7 @@ test('local speech round trip with synthetic microphone', {skip:!process.env.PEA
     await page.getByRole('button',{name:new RegExp(name)}).click();
     assert.equal(await page.locator('article').count(),1);
     await page.selectOption('#scene',{index:1});
-    await page.click('article button');
+    await page.getByRole('button',{name:'▶ 朗讀'}).first().click();
     await page.waitForFunction(()=>document.querySelector('audio').currentTime>0);
     await page.waitForSelector('#mic:enabled');
   }

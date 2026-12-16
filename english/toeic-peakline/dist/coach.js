@@ -190,6 +190,7 @@ const coach = (() => {
   function end(focus=false) {
     if (!current?.samples.length) return;
     const report=current;
+    immersion.ended();
     report.date=day();
     report.ended=Date.now();
     report.retain=el('retain').checked;
@@ -205,5 +206,6 @@ const coach = (() => {
   setInterval(render,60000);
   read();
   render();
-  return {begin,record,end,controls,show,replay:()=>current.replays++};
+  return {begin,record,end,controls,show,replay:()=>current.replays++,
+    snapshot:()=>current,restore:record=>{current=record;render()}};
 })();

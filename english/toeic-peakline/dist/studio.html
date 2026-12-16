@@ -6,10 +6,13 @@
   <title>AI 情境會話｜Peakline</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="studio.css">
+  <link rel="stylesheet" href="immersion.css">
   <script defer src="coach-plan.js"></script>
   <script defer src="growth.js"></script>
   <script defer src="journal.js"></script>
   <script defer src="coach.js"></script>
+  <script defer src="ambience.js"></script>
+  <script defer src="immersion.js"></script>
   <script defer src="studio.js"></script>
   <script defer src="turn-policy.js"></script>
   <script defer src="live.js"></script>
@@ -29,6 +32,21 @@
       <div id="skills"></div>
     </details>
   </section>
+  <div class="session-tools">
+    <details class="panel"><summary>存檔與續練</summary>
+      <label><input id="autosave" type="checkbox"> 每次完整回答後自動保存未結束的對話</label>
+      <p class="hint">此瀏覽器會保留逐字稿，不含音檔。與記憶及報告分開。間隔複習與私人面試不存檔。</p>
+      <button id="pause-save" class="action light">暫停並存檔</button>
+      <p id="save-note" role="status"></p><div id="sessions"></div>
+    </details>
+    <details class="panel" id="performance-panel"><summary>GPU 與回應速度</summary>
+      <p id="gpu-info" role="status"></p><p id="latency"></p>
+      <button id="refresh-gpu">重新整理</button><button id="release-gpu">釋放語音模型</button>
+      <label><input id="prewarm" type="checkbox"> 閒置時預先合成開場與常用句</label>
+      <p class="hint" id="warm-status">語音模型閒置約 5 分鐘後自動釋放，不影響其他程式及 LM Studio。</p>
+      <button id="benchmark">比較已載入的語言模型</button><div id="comparison" role="status"></div>
+    </details>
+  </div>
   <div class="layout">
     <aside class="panel">
       <h2>選擇對話夥伴</h2>
@@ -58,7 +76,14 @@
           <select id="dialect">
             <option value="role">依角色</option><option value="us">美式</option>
             <option value="uk">英式</option><option value="au">澳洲</option><option value="in">印度</option>
+            <option value="north">英格蘭北部</option><option value="ie">愛爾蘭</option>
+            <option value="sg">新加坡</option><option value="jp">日本</option>
+            <option value="de">德國</option><option value="fr">法國</option><option value="ca">加拿大</option>
           </select>
+          <label for="strength">口音程度</label>
+          <select id="strength"><option value="light">輕微</option><option value="strong">明顯</option></select>
+          <button type="button" id="compare-accent">同句對照角色原聲</button>
+          <p class="hint">口音為合成模擬。通話首次使用新口音會建立參考聲線，可能需等候一分鐘以上。</p>
           </div>
           <label for="mood">說話語氣</label>
           <select id="mood">
@@ -70,6 +95,12 @@
           <p class="hint" id="voice-help"></p>
         </div>
       </fieldset>
+      <div class="environment">
+          <label for="environment">聲音環境</label><select id="environment"></select>
+          <label for="noise">背景音量 <output id="noise-value">20%</output></label>
+          <input type="range" id="noise" min="0" max="100" value="20">
+          <button type="button" id="audition">試聽環境</button>
+        </div>
       <details id="memory">
         <summary id="memory-title">角色記憶</summary>
         <label><input type="checkbox" id="remember"> 使用並保存我的發言</label>
@@ -82,7 +113,16 @@
     <section class="panel conversation">
       <div class="banner"><div><small id="accent"></small><h2 id="topic"></h2></div>
         <button id="reset">重新開始</button></div>
+      <div class="caption-bar">
+        <label for="subtitle">字幕</label>
+        <select id="subtitle"><option value="now">即時</option><option value="delay">延遲 3 秒</option><option value="twice">聽完兩次</option><option value="off">隱藏，可揭示</option><option value="blind">無字幕挑戰</option></select>
+        <button id="rescue">中文求救</button>
+      </div>
       <div id="dialogue" role="log" aria-label="英文對話" tabindex="0"></div>
+      <div id="tutor-box" hidden><button id="close-help">關閉</button><div id="help-text" role="status"></div>
+        <button id="add-card" hidden>加入單字複習</button>
+      </div>
+      <details id="cards"><summary id="card-title">單字複習</summary><div id="card-list"></div></details>
       <div class="turn-controls">
         <label for="pace">接話節奏</label>
         <select id="pace">
@@ -92,6 +132,7 @@
         </select>
         <button type="button" id="hold" aria-pressed="false" hidden>我還在想</button>
         <button type="button" id="done-speaking" hidden>我說完了</button>
+        <button type="button" id="repeat-live" hidden>重聽上句</button>
       </div>
       <div class="call-bar">
         <button class="action" id="call" aria-pressed="false" aria-describedby="call-help">開始免按鍵對話</button>

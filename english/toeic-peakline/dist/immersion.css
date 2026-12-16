@@ -1,0 +1,26 @@
+.environment{grid-column:1/-1;min-width:0}
+.environment input[type=range]{display:block;width:100%;margin:8px 0;accent-color:var(--green,var(--accent))}
+.environment button,.session-tools button:not(.action),.caption-bar button,#tutor-box button,#cards button{
+  font:inherit;font-size:.9rem;color:var(--green,var(--accent));border:1px solid var(--line);
+  background:var(--card,white);padding:8px 12px;border-radius:10px;cursor:pointer;min-height:40px
+}
+.session-tools{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start;margin-bottom:16px}
+.session-tools details{padding:14px 18px;min-width:0;overflow-wrap:anywhere}
+.session-tools button,#cards button{margin:4px 6px 4px 0}
+.session-tools p,#help-text,#card-list p{white-space:pre-line;line-height:1.6;font-size:.94rem}
+.session-tools summary,#cards summary{font-weight:650;color:var(--green);cursor:pointer}
+.caption-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:14px 18px 0}
+.caption-bar label{margin:0}
+.caption-bar select{flex:1;width:auto;max-width:200px;padding:8px}
+#rescue{margin-left:auto;background:#fff1db;color:#803922}
+#tutor-box,#cards{margin:0 18px 14px;padding:12px;border-radius:12px;overflow-wrap:anywhere;background:#eff5ef}
+#tutor-box{background:#fff5e4}
+#close-help{float:right;margin:0 0 6px 8px}
+#tutor-box::after{content:'';display:block;clear:both}
+#card-list{max-height:230px;overflow:auto}
+#card-list details{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}
+article p .lookup{font:inherit;color:inherit;padding:0;border:0;text-align:left;text-decoration:none;max-width:100%;overflow-wrap:anywhere}
+article p .lookup:hover,article p .lookup:focus-visible{text-decoration:underline;text-underline-offset:.16em;color:var(--green)}
+#compare-accent{background:white;border:1px solid var(--line);border-radius:10px;color:var(--green);padding:9px;margin-top:10px}
+#dialogue [hidden],#tutor-box[hidden],#add-card[hidden]{display:none}
+@media(max-width:760px){.session-tools{grid-template-columns:1fr}.caption-bar{padding:12px 10px 0}.caption-bar select{min-width:108px}}

@@ -9,7 +9,11 @@ if not exist "%PEAKLINE_PYTHON%" (
 )
 curl.exe -fsS --max-time 3 http://127.0.0.1:8765/studio.html >nul 2>&1 && goto running
 curl.exe -fsS --max-time 3 http://127.0.0.1:1234/v1/models >nul 2>&1 || call lms server start --port 1234
-call lms ps | findstr /L /C:"qwen/qwen3.5-9b" >nul || call lms load qwen/qwen3.5-9b --context-length 4096 --ttl 1200
+if defined PEAKLINE_GPU goto loadmodel
+set "PEAKLINE_GPU=0.45"
+for /f "delims=" %%m in ('nvidia-smi --query-gpu^=memory.free --format^=csv^,noheader^,nounits -i 0') do if %%m GEQ 8000 set "PEAKLINE_GPU=0.85"
+:loadmodel
+call lms ps | findstr /L /C:"qwen/qwen3.5-9b" >nul || call lms load qwen/qwen3.5-9b --context-length 4096 --gpu %PEAKLINE_GPU% --ttl 1200
 echo Open http://127.0.0.1:8765/studio.html and keep this window open. Press Ctrl+C to stop.
 "%PEAKLINE_PYTHON%" studio.py
 if errorlevel 1 pause
