@@ -45,6 +45,7 @@ test('thinking, contextual hold, cancellation during synthesis, manual release a
     return route.fulfill({json:wait ? {wait:true} : {mood:'warm',text:'What happened next?'}});
   });
   await p.route('**/studio/coach',r=>r.fulfill({json:{fixes:[],tip:'OK',outcome:'unclear',assessment:''}}));
+  await p.route('**/studio/opening',r=>r.fulfill({json:{text:'How was your day?',mood:'warm'}}));
   await p.goto('http://127.0.0.1:8765/studio.html');
   await p.evaluate(()=>{
     navigator.mediaDevices.getUserMedia=async()=>{

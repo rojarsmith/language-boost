@@ -163,8 +163,13 @@ Use only explicit first-person experience in CV. Focus on relevant work, not unv
 Return {"items":[{"skill":"exact JD phrase","source":"CV or 1 or 2 or empty string","quote":"exact evidence substring or empty string","tip":"繁中具體建議，提示需補充的數據或個人貢獻","question":"English interview question","follow":"English follow-up about evidence"}]}.
 If evidence is absent, ask IF there is experience or propose a hypothetical scenario."""
     try:
-        payload=json.dumps(dict(jd=jd[:3200],evidence=evidence),ensure_ascii=False)
-        text="".join(engines.tokens(model,prompt,payload,1100,disable))
+        if seconds:
+            # Rank by JD but do not let unverified skills leak into a first-person script.
+            payload=json.dumps(dict(CV=evidence["CV"],focus=sorted(terms(jd)&terms(evidence["CV"]))[:24]),ensure_ascii=False)
+        else:
+            payload=json.dumps(dict(jd=jd[:3200],evidence=evidence),ensure_ascii=False)
+        schema={"type":"object","properties":{"intro":{"type":"string"}},"required":["intro"],"additionalProperties":False} if seconds else None
+        text="".join(engines.tokens(model,prompt,payload,1100,disable,schema=schema))
         obj=json.loads(text[text.index("{"):text.rindex("}")+1])
         if seconds:
             if not isinstance(obj["intro"],str) or not obj["intro"].strip():

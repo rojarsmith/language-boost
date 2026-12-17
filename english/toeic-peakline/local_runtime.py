@@ -52,7 +52,9 @@ def monitor(proc):
 
 
 def allocation(free):
-    return 33 if free>=10600 else 18 if free>=8400 else 0
+    # Reserve ~4.6 GiB for voice cloning. Prefer keeping most of the text
+    # model on the GPU when only a few layers need to stay on the CPU.
+    return 33 if free>=10600 else 29 if free>=9900 else 18 if free>=8400 else 0
 
 
 def launch(free):

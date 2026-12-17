@@ -77,6 +77,7 @@ function controls(){
   $('reviewTakes').hidden=mode()!=='interview';
   career.lock();
   interview.render();
+  prep.update();
 }
 function panel(count=Number($('count').value)||2){
   $('people').replaceChildren();$('stage').replaceChildren();
@@ -103,7 +104,7 @@ function preset(){
   const [,type,scene,names]=presets[$('preset').selectedIndex];
   $('scene').value=scene;members=names.split(' ');
   $('profile').hidden=type!=='interview';
-  if(type!=='interview'){clearDocuments();career.restore();takes.reset();}
+  if(type!=='interview'){clearDocuments();career.restore();takes.reset();prep.restore();}
   panel(type==='interview'?1:2);
   status(type==='interview'?'可匯入履歷和 JD，或直接開場。':'已選擇情境，可調整目標與參與者。');
 }
@@ -128,7 +129,7 @@ function clearDocuments(){
 function session(){
   return {mode:mode(),scene:$('scene').value.trim(),members,model:$('model').value,
     history:lines.slice(-100).map(({speaker,text})=>({speaker,text})),
-    ...(mode()==='interview'?{resume:$('resume').value,jd:$('jd').value,prior:interview.prior(),sources:career.selectedIds()}:{})};
+    ...(mode()==='interview'?{...prep.options(),resume:$('resume').value,jd:$('jd').value,prior:interview.prior(),sources:career.selectedIds()}:{})};
 }
 function list(){
   $('saved').replaceChildren(new Option('新練習',''));
@@ -147,6 +148,7 @@ function load(id){
   $('answer').value='';$('title').value='';$('preset').value='0';
   lines=[];round=0;report='';saved=id;
   interview.restore(null);
+  prep.restore();resetPace();
   if(id){
     const item=JSON.parse(localStorage.getItem(id));
     interview.restore(item.course);
@@ -156,6 +158,7 @@ function load(id){
     for(const k of ['scene','title','resume','jd']) $(k).value=item[k]||'';
     members=item.members;lines=item.lines;report=item.report;round=lines.at(-1)?.round||0;
     $('profile').hidden=mode()!=='interview';panel(item.count);
+    prep.restore(item.preparation);
   }else preset();
   draw();status(id?'已載入，可直接接續練習。':'已開新練習。');
   try{list();}catch{status('瀏覽器不允許本機儲存，可繼續臨時練習。');}
@@ -168,7 +171,7 @@ $('save').onclick=async()=>{
     const {history,model,...data}=session();
     const audio=takes.count();
     const dueAudio=takes.due();
-    const snapshot=JSON.stringify({...data,audio,dueAudio,course:interview.state,title,preset:$('preset').value,count:+$('count').value,lines,report},
+    const snapshot=JSON.stringify({...data,audio,dueAudio,course:interview.state,preparation:prep.save(),title,preset:$('preset').value,count:+$('count').value,lines,report},
       (k,v)=>k==='refs'?undefined:v);
     if(audio||saved&&JSON.parse(localStorage.getItem(saved)||'{}').audio)await takes.save(id);
     localStorage.setItem(id,snapshot);
@@ -233,12 +236,15 @@ async function refresh(){
   }catch(e){status(e.message);}
 }
 let autoWarmed=false;
+let manualModel=false;
+$('model').addEventListener('change',()=>{manualModel=true;});
 async function manage(){
   $('gpu').textContent='檢查本機服務…';
   try{
     const result=await request('room/auto',{});
-    if(!$('model').value&&!result.models.every(name=>[...$('model').options].some(o=>o.value===name)))await refresh();
-    if(result.managed&&result.models.includes('llama.cpp/peakline-9b')&&!$('model').value)$('model').value='llama.cpp/peakline-9b';
+    if(!result.models.every(name=>[...$('model').options].some(o=>o.value===name)))await refresh();
+    const alias='llama.cpp/peakline-9b';
+    if(result.managed&&result.models.includes(alias)&&[...$('model').options].some(o=>o.value===alias)&&!manualModel&&!busy)$('model').value=alias;
     const free=result.gpu.free;
     $('gpu').textContent=(result.managed?'專用推論 · GPU '+result.layers+' 層':'沿用現有服務')+
       (free!=null?' · 可用 '+free+' MiB':'')+(result.models.length>1?' · 已有多個模型，建議避免重複載入':'');
@@ -416,13 +422,16 @@ function respond(answer='',fromMic=false){
   const previous=lines.findLast(l=>l.speaker!=='You');
   const named=answer.match(new RegExp('\\b('+members.join('|')+')\\b','i'))?.[0];
   const target=$('next').value||members.find(m=>m.toLowerCase()===named?.toLowerCase());
-  const natural=$('flow').value==='natural';
+  const level=mode()==='interview'?prep.options().pressure:0;
+  const natural=level>=4||$('flow').value==='natural';
   const expert=natural&&answer&&(!interview.state||interview.state.stage===4&&!interview.state.drill)?specialist(answer):null;
   const first=target||expert?members.indexOf(target||expert):members.indexOf(previous?.speaker)+1;
-  const limit=+$('count').value;
+  const limit=level>=4?Math.min(members.length,level-2):+$('count').value;
   const group=Array.from({length:natural?members.length:limit},(_,i)=>members[(first+i)%members.length]);
   $('next').value='';round++;report='';
   if(answer){
+    pauseAt=0;
+    prep.answered();
     takes.commit();
     lines.push({speaker:'You',text:answer,round,duration:spokenDuration||undefined,wait:waitTime});
     waitTime=undefined;lastAudio=0;
@@ -434,12 +443,16 @@ function respond(answer='',fromMic=false){
     let failed=false;
     const ask=async i=>{
       const speaker=group[i],payload={...session(),speaker,natural,remaining:i+1>=limit?[]:group.slice(i+1)};
+      const started=performance.now();
+      let firstAt=0;
       let prefix='',playing;
       const reply=await request('room/turn',payload,signal,false,part=>{
+        firstAt ||= performance.now();
         if(i||prefix||!$('sound').checked||$('engine').value==='cpu')return;
         prefix=part.first;
         playing=play({speaker,text:prefix,mood:part.mood},signal).then(()=>true,()=>false);
       });
+      if(!i&&fromMic)$('pace').textContent+=' · 首段回覆 '+Math.round((firstAt||performance.now())-started)+' ms';
       const line={speaker,text:reply.text,mood:reply.mood||'role',round,refs:reply.refs};
       const rest=prefix&&line.text.startsWith(prefix)?line.text.slice(prefix.length).trim():line.text;
       return {line,next:reply.next,playing,rest,prepared:$('sound').checked&&rest?prepare({...line,text:rest},signal):null};
@@ -451,7 +464,7 @@ function respond(answer='',fromMic=false){
       signal.throwIfAborted();
       lines.push(line);draw();
       if(natural){
-        if(next==='You'||i>=2||i+1>=limit)group.length=i+1;
+        if((next==='You'&&level<4)||i>=2||i+1>=limit)group.length=i+1;
         else if(group.indexOf(next)>i)group.splice(i+1,0,...group.splice(group.indexOf(next),1));
       }
       if(group[i+1]){
@@ -484,11 +497,16 @@ $('report').onclick=()=>{
   run(async signal=>{
     if(interview.state){
       status('依本輪回答評估能力與安排複習…');
-      interview.record(await request('room/assess',{...session(),stage:interview.state.stage,target:interview.state.drill||''},signal));
+      const result=await request('room/assess',{...session(),stage:interview.state.stage,target:interview.state.drill||''},signal);
+      if(prep.options().pressure>=3)result.checks=await prep.audit(signal);
+      signal.throwIfAborted();
+      interview.record(result);
       return;
     }
     status('正在整理練習報告，最多分析最近 100 則發言…');
     const result=await request('room/report',session(),signal);
+    if(mode()==='interview'&&prep.options().pressure>=3)await prep.audit(signal);
+    signal.throwIfAborted();
     report=(result.used<lines.length?'依模型容量，僅分析最近 '+result.used+' 則發言。\n\n':'')+
       result.text.replace(/^#{1,6}\s+/gm,'').replace(/\*\*([^*]+)\*\*/g,'$1');
     draw();status('報告已完成。若要保留，請按儲存。');
@@ -498,11 +516,32 @@ $('report').onclick=()=>{
 
 // Keep capturing while Whisper is working. Any new speech invalidates a pending send.
 let carry=[];
+let held=false,extraPause=0,pauseAt=0,asrJob=null;
+function resetPace(){
+  held=false;extraPause=0;pauseAt=0;
+  $('hold').setAttribute('aria-pressed','false');$('hold').textContent='我還在想';$('pace').textContent='';
+}
+$('hold').onclick=()=>{
+  held=!held;
+  clearTimeout(timer);timer=null;
+  $('hold').setAttribute('aria-pressed',String(held));
+  $('hold').textContent=held?'恢復自動接話':'我還在想';
+  $('pace').textContent=held?'暫停自動送出，仍可繼續說或手動送出。':'請繼續說或手動送出。';
+  if(held&&busy)stop();
+};
+function learnPause(){
+  if(!pauseAt)return;
+  const gap=performance.now()-pauseAt;
+  if(gap>280&&gap<4800)extraPause=Math.min(1250,.65*extraPause+.35*Math.max(0,gap-380));
+  pauseAt=0;
+}
 let stream,ctx,node,recording=false,frames=[],pre=[],quiet=0,loud=0,version=0,micVersion=0,timer;
 function discard(){
+  asrJob?.abort();asrJob=null;
   clearTimeout(timer);timer=null;carry=[];version++;frames=[];pre=[];quiet=loud=0;recording=false;
 }
 function closeMic(){
+  resetPace();
   micVersion++;discard();
   stream?.getTracks().forEach(t=>t.stop());stream=null;
   if(node){node.port.onmessage=null;node.disconnect();node=null;}
@@ -519,20 +558,26 @@ async function recognize(id,samples){
   source.buffer.copyToChannel(pcm,0);source.connect(offline.destination);source.start();
   const buffer=await offline.startRendering();
   if(id!==version)return;
-  const {text}=await request('listen',buffer.getChannelData(0).buffer,undefined,true);
+  const job=asrJob=new AbortController();
+  const {text}=await request('listen',buffer.getChannelData(0).buffer,job.signal,true);
   if(id!==version)return;
   carry=[];
   takes.capture(text,buffer.getChannelData(0));
-  spokenDuration+=Math.max(.1,samples.length*.02-.44);
-  const answer=($('answer').value+' '+text).trim();
+  spokenDuration+=Math.max(.1,samples.length*.02-.30);
+  const previous=$('answer').value.trim();
+  const answer=turnPolicy.join((previous+' '+text).trim(),previous&&turnPolicy.classify(previous)==='unfinished'?[previous]:[]);
   $('answer').value=answer;
-  const delay=turnPolicy.delay(turnPolicy.classify(answer),'adaptive');
-  if(!Number.isFinite(delay)||answer.length>2000){
+  const delay=turnPolicy.delay(turnPolicy.classify(answer),$('tempo').value,extraPause);
+  const elapsed=performance.now()-silenceStart;
+  $('pace').textContent='辨識耗時約 '+Math.max(0,Math.round(elapsed-300))+' ms · '+(held||!Number.isFinite(delay)?'等待你說完':'停頓門檻 '+Math.round(delay)+' ms');
+  if(held||!Number.isFinite(delay)||answer.length>2000){
     controls();status(answer.length>2000?'請將回答縮短至 2000 字元。':'我會等你說完，也可以按送出回答。');
     return;
   }
   status('等你接著說…');
-  timer=setTimeout(()=>{if(id===version)respond(answer,true);},Math.max(120,delay-(performance.now()-silenceStart)));controls();
+  timer=setTimeout(()=>{
+    if(id===version&&!held){pauseAt=0;extraPause*=.9;respond(answer,true);}
+  },Math.max(60,delay-elapsed));controls();
 }
 function frame({data}){
   let energy=0;for(const x of data)energy+=x*x;
@@ -540,14 +585,17 @@ function frame({data}){
   if(!recording){
     pre.push(data);if(pre.length>14)pre.shift();
     loud=voice?loud+1:0;
-    if(loud<5)return;
-    if(lastAudio){waitTime=Math.max(0,performance.now()-lastAudio-100);lastAudio=0;}
+    const threshold=busy?3:4;
+    if(loud<threshold)return;
+    learnPause();
+    if(lastAudio){waitTime=Math.max(0,performance.now()-lastAudio-threshold*20);lastAudio=0;}
     const start=carry.concat(pre);
     stop();recording=true;frames=start;controls();status('正在聽…');return;
   }
   frames.push(data);quiet=voice?0:quiet+1;
-  if(quiet>=22||frames.length>=2000){
+  if(quiet>=15||frames.length>=2000){
     silenceStart=performance.now()-quiet*20;
+    pauseAt=silenceStart;
     const samples=frames;discard();carry=samples.length<1900?samples:[];controls();status('正在辨識英文…');
     const id=version;
     recognize(id,samples).catch(e=>{if(id===version){carry=[];status(e.message);}});

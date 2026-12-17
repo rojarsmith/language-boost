@@ -1,4 +1,15 @@
 main {padding-bottom:4rem}
+#prep{border:1px solid var(--line);background:#f5f9f5;padding:.9rem;margin:.9rem 0;border-radius:14px;overflow-wrap:anywhere}
+#prep h2{font-size:1.18rem}
+#prep progress{width:100%;accent-color:var(--green);height:.65rem}
+#prep article{border-top:1px solid var(--line);padding:.65rem 0}
+#prep blockquote{margin:.4rem 0;padding-left:.65rem;border-left:3px solid var(--green)}
+#prep li{margin-bottom:.4rem}
+#prep details[open]{background:white;border-radius:8px;padding:.55rem}
+#prep summary{line-height:1.5}
+#prep button{font-size:.9rem}
+#prepStatus,#countdown,#pace{color:var(--green);font-weight:600}
+#hold[aria-pressed=true]{background:#74400c;color:white}
 #library{margin-bottom:1rem;padding:1rem}
 #sources>div,#clips>div{display:flex;align-items:center;flex-wrap:wrap;gap:.45rem;border-bottom:1px solid var(--line);padding:.6rem 0}
 #sources label,#clips span{flex:1;min-width:120px;overflow-wrap:anywhere}

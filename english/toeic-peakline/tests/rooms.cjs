@@ -24,6 +24,7 @@ test('panel rotation, targeting, interruption, reports and private practice slot
     await r.fulfill({json:{text:'What about '+body.speaker+'?'}});
   });
   await p.route('**/studio/room/report',r=>r.fulfill({json:{text:'STAR feedback'}}));
+  await p.route('**/studio/room/auto',r=>r.fulfill({json:{models:['fixture'],gpu:{free:0}}}));
   await p.goto('http://127.0.0.1:8765/room.html');
   await p.waitForSelector('#stage button');
   await p.uncheck('#sound');

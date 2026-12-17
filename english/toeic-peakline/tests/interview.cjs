@@ -21,6 +21,7 @@ test('seven stages, evidence, saved role drills and isolated jobs',{skip:!proces
     const data=r.request().postDataJSON();
     return r.fulfill({json:{scores:[{id:'depth',answer:data.history[0].text,score:data.target?86:65,why:'缺基準',tip:'補說測量方法'}],revision:'My baseline was 40 ms.',next:'How did you measure it?'}});
   });
+  await p.route('**/studio/room/auto',r=>r.fulfill({json:{models:['test'],gpu:{free:0}}}));
   await p.goto('http://127.0.0.1:8765/room.html');
   await p.waitForSelector('#stage button');
   await p.uncheck('#sound');

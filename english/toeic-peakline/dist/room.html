@@ -12,6 +12,7 @@
 <script defer src="career.js"></script>
 <script defer src="takes.js"></script>
 <script defer src="interview.js"></script>
+<script defer src="prep.js"></script>
 <script defer src="room.js"></script>
 </head>
 <body>
@@ -63,6 +64,26 @@
 </section>
 <section class="panel">
 <div class="bar"><label>本機模型 · LM Studio / llama.cpp / Ollama<select id="model"></select></label><button id="refresh">重新整理模型</button></div>
+<section id="prep">
+<h2>面試備戰中心</h2>
+<div class="bar">
+<label>面試日期<input type="date" id="deadline"></label>
+<label>面試強度<select id="pressure"><option value="1">L1 友善引導</option><option value="2" selected>L2 一般面試</option><option value="3">L3 技術深挖</option><option value="4">L4 交叉質疑</option><option value="5">L5 聯合壓力面試</option></select></label>
+</div>
+<p id="pressureNote"></p>
+<div class="bar"><button id="createPlan" class="primary">產生教材與每日課表</button><button id="audit">核對回答證據</button></div>
+<p id="prepStatus" role="status"></p>
+<button id="leaveFocus" hidden>結束本題追問</button>
+<div id="reviewClaims"></div>
+<div id="study" hidden>
+<h3 id="countdown"></h3>
+<progress id="completed" max="50" value="0" aria-label="完成題數"></progress>
+<div class="bar"><label>訓練日<select id="studyDay"></select></label><label>每日練習量<select id="quota"><option>3</option><option selected>5</option><option>10</option></select></label></div>
+<div id="daily"></div>
+<details><summary>50 題主題庫與 100 道追問</summary><div id="bank"></div></details>
+<details><summary>專案簡報、術語與自我介紹</summary><div id="notes"></div></details>
+<details><summary>反問面試官與前一天檢查清單</summary><div id="checklist"></div></details>
+</div></section>
 <div class="bar"><button id="auto">自動管理推論服務</button><span id="gpu" role="status"></span></div>
 <details id="reviewTakes"><summary>面試錄音與發音複習</summary>
 <label><input type="checkbox" id="capture"> 保留接下來的面試回答錄音</label>
@@ -92,6 +113,9 @@
 </div>
 <p id="perf" role="status">自動模式會在顯存不足時改用 CPU。點成員可試聽。</p>
 <div id="stage"></div>
+<div class="bar"><label>等候節奏<select id="tempo"><option value="adaptive">依我的停頓調整</option><option value="patient">耐心等候</option><option value="quick">快速接話</option></select></label>
+<button id="hold" aria-pressed="false">我還在想</button></div>
+<p id="pace" role="status"></p>
 <div class="bar">
 <label>每輪最多人數<select id="count"></select></label>
 <label>下一位<select id="next"></select></label>

@@ -6,6 +6,7 @@ const career=(()=>{
   const note=text=>field('sourceStatus').textContent=text;
   function selectedIds(){return docs.filter(d=>selected.has(d.id)).map(d=>d.id);}
   function clear(){
+    prep.changed();
     epoch++;field('matches').replaceChildren();field('evidence').replaceChildren();
     field('scope').textContent='本場可用來源 · '+(docs.filter(d=>selected.has(d.id)).map(d=>d.title).join('、')||'僅履歷和 JD');
   }

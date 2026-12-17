@@ -30,6 +30,7 @@ const interview=(()=>{
     enter();
   }
   function enter(){
+    prep.clearFocus();
     stop();closeMic();lines=[];round=0;report='';$('answer').value='';
     resetTiming();
     takes.discard();takes.release();
@@ -74,6 +75,7 @@ const interview=(()=>{
     }
     state.history.push({stage:state.stage,drill:target,day:now,scene:$('scene').value,lines:[...lines],...result,scores:rows});
     state.done=true;
+    prep.daily();
     report='英文改寫\n'+result.revision+'\n\n下一題\n'+result.next;
     draw();
     status('已完成本輪評估。請按儲存以保留進度與複習日期。');
@@ -146,6 +148,7 @@ const interview=(()=>{
       }
       for(const r of h.scores)item.append(el('strong',labels[r.id]+' '+r.score),el('blockquote',r.answer),el('p',r.why+' '+r.tip));
       item.append(el('p',h.revision),el('p',h.next));$('archive').append(item);
+      for(const c of h.checks||[])item.append(el('strong',c.kind),el('blockquote',c.answer),el('p',c.quote),el('p',c.reason),el('p',c.question));
     }
   }
   document.getElementById('beginCourse').onclick=begin;document.getElementById('advance').onclick=advance;

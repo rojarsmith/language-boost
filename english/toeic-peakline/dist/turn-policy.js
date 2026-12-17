@@ -17,6 +17,8 @@ const turnPolicy = (() => {
           /^(what|who|where)\b/.test(words)) return 'uncertain';
       return 'unfinished';
     }
+    if (/\b(let me rephrase|give me a second to think|let me start over|how should i say this|what i mean is|let me recall|let me put it this way|where was i)$/.test(words))return 'thinking';
+    if (/\b(in order to|one of the|what we did was|my role was to|the result was that|as a result of|as well as|i was responsible for|for example|on the other hand)$/.test(words))return 'unfinished';
     if (/^(well|so|maybe|actually|probably|i|we|my|it|then|like|first|basically)$/.test(words) ||
         /\b(is|was|are|were|so|then|like|that|can|will|or|when|just|really|very|more)$/.test(words) ||
         /(?:\.{2,}|[…,:—-])\s*$/.test(text)) return 'uncertain';

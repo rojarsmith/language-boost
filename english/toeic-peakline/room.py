@@ -17,6 +17,7 @@ import studio_tools
 import voice_design
 import engines
 import career
+import preparation
 import local_runtime
 from fastapi import Request
 from fastapi.responses import StreamingResponse
@@ -71,6 +72,8 @@ class Line(BaseModel):
 
 
 class Session(BaseModel):
+    pressure:int=Field(default=2,ge=1,le=5)
+    practice:str=Field(default="",max_length=700)
     sources:list[str]=Field(default_factory=list,max_length=24)
     prior: str = Field(default="",max_length=1400)
     mode: Literal["interview", "meeting", "social"]
@@ -131,7 +134,7 @@ def excerpt(text, context, size=5500):
 
 def dialogue(text, speaker, members, available, handoff=False):
     # Some smaller models emit "[mood|firm]You" or separate labels.
-    text = re.sub(r"^" + speaker + r"\s*:\s*", "", text, flags=re.I)
+    text = re.sub(r"^" + re.escape(speaker) + r"\s*[:,]\s*", "", text, flags=re.I)
     text = re.split(r"\n(?:You|" + "|".join(members) + r"):", text)[0]
     tail = re.search(r"\s*(?:\[|\n\s*(?:mood|next)\s*[:=])", text, re.I)
     meta = text[tail.start():] if tail else ""
@@ -224,6 +227,26 @@ def available(model):
     return studio_tools.loaded(context=True)
 
 
+def panel_reply(text,session,data,handoff):
+    line,meta=dialogue(text,session.speaker,session.members,data["available"],handoff)
+    if session.mode=="interview" and session.pressure>=4:
+        # Reject first-person candidate answers before any audio reaches the learner.
+        if re.search(r"(?i)\b(?:my (?:team|project|role|contribution|experience|code)|I (?:clarified|achieved|built|worked|developed|implemented|reduced|designed|led|managed|tested|optimized|was responsible))\b",line):
+            line=("What specifically did you do, and how did you verify the result?" if handoff
+                  else "I'd like to separate the team's results from your individual contribution.")
+        if session.natural and not handoff:
+            # Keep just the observation when a panelist adds a premature question.
+            first=re.split(r"(?<=[.!?])\s+|;\s+",line,maxsplit=1)[0]
+            if "?" in first or re.match(r"(?i)^(please|can you|could you|tell me|explain|describe)\b",first):
+                first={"Rachel":"I'd like to pin down the verification method.",
+                       "Victoria":"The scope of your own contribution matters here.",
+                       "Olivia":"I'm interested in how the team divided the work.",
+                       "Sophie":"Let's connect this to the role."}.get(session.speaker,"Let's examine the evidence for that.")
+            line=first.rstrip(".! ")+"."
+        line=line[:1].upper()+line[1:]
+    return line,meta
+
+
 def live_reply(session, prompt, data, disable, handoff, citations=None):
     text=""
     sent=False
@@ -232,12 +255,12 @@ def live_reply(session, prompt, data, disable, handoff, citations=None):
         # Only speak complete sentences, never partial metadata or decimal fragments.
         if not sent:
             match=re.match(r"^([^\[\n]+?[.!?;])\s+\w",text.strip())
-            if match and len(match[1].split())>=4:
-                first, meta=dialogue(match[1],session.speaker,session.members,data["available"],handoff)
+            if match and (len(match[1].split())>=4 or match[1].strip().lower() in {"i see.","right.","fair enough.","that makes sense."}):
+                first, meta=panel_reply(match[1],session,data,handoff)
                 if first:
                     yield json.dumps(dict(first=first,mood=meta["mood"]))+"\n"
                     sent=True
-    line,meta=dialogue(text,session.speaker,session.members,data["available"],handoff)
+    line,meta=panel_reply(text,session,data,handoff)
     if line:
         yield json.dumps(dict(text=line,refs=citations or [],**meta))+"\n"
 
@@ -302,9 +325,17 @@ Keep a response under 32 words. Speak only your own line. End with one metadata 
 Replace mood with warm, happy, concern, firm or role, reflecting the emotional delivery.
 Replace next with a name from available whose expertise adds value, or You if inviting the learner or asking them a question.
 Do not put any other labels in your reply."""
-        handoff = session.natural and (not data["available"] or len(lines)>=2 and all(l.speaker!="You" for l in lines[-2:]))
+        strict_panel=session.mode=="interview" and session.pressure>=4
+        handoff = session.natural and (not data["available"] or not strict_panel and len(lines)>=2 and all(l.speaker!="You" for l in lines[-2:]))
         if handoff:
             prompt += "\nLast speaker. Ask the human learner one short follow-up directly. Do not address any panelist by name. Next is You."
+        if session.mode=="interview":
+            prompt+="\n"+preparation.direction(session,handoff)
+            if strict_panel and handoff:
+                prompt+="\nAsk ONE question resolving the specific uncertainty just raised by the panel. Stay on that claim even if your usual specialty differs. Do not switch topics."
+                data["focus"]="Resolve the panel's latest concern with a specific question to the candidate."
+            if session.practice:
+                data["practice_question"]=session.practice
     if session.mode == "interview":
         if session.prior:
             data["prior_answers"]=session.prior
@@ -344,7 +375,7 @@ Respect the current stage or drill over other topics."""
         return assess(text, lines, skills)
     extra = {}
     if not review:
-        text, extra = dialogue(text, session.speaker, session.members, data["available"], handoff)
+        text, extra = panel_reply(text,session,data,handoff)
     if not text:
         raise HTTPException(502, "模型未回傳文字。")
     return {"text": text, "used": len(lines), "refs":refs, **extra}
@@ -391,6 +422,24 @@ class Gap(career.Scope):
 
 def register(app, pipeline, lock):
     app.include_router(career.router)
+
+    def interview_task(item, task):
+        if item.mode!="interview":
+            raise HTTPException(400,"僅限面試練習。")
+        local_runtime.touch()
+        models=available(item.model)
+        if item.model not in models:
+            raise HTTPException(503,"請選擇已載入的本機模型。")
+        reasoning=models[item.model].get("reasoning") or {}
+        return task(item,"off" in reasoning.get("allowed_options",[]))
+
+    @app.post("/studio/room/plan")
+    def plan(item:Session):
+        return interview_task(item,preparation.prepare)
+
+    @app.post("/studio/room/audit")
+    def audit(item:Session):
+        return interview_task(item,preparation.audit)
 
     @app.post("/studio/career/gaps")
     def gaps(item:Gap):
