@@ -15,6 +15,9 @@ from pydantic import BaseModel, Field, model_validator
 import coach
 import studio_tools
 import voice_design
+import engines
+from fastapi import Request
+from fastapi.responses import StreamingResponse
 
 # Label, conversational focus, primary voice, blend fraction, pace.
 ROLES = {
@@ -66,6 +69,7 @@ class Line(BaseModel):
 
 
 class Session(BaseModel):
+    prior: str = Field(default="",max_length=1400)
     mode: Literal["interview", "meeting", "social"]
     scene: str = Field(min_length=1, max_length=800)
     members: list[str] = Field(min_length=2, max_length=5)
@@ -150,14 +154,97 @@ def dialogue(text, speaker, members, available, handoff=False):
     return text.strip()[:600], dict(mood=mood, next="You" if handoff else target)
 
 
-def infer(session, review=False):
+class Assessment(Session):
+    target: str = Field(default="",max_length=40)
+    stage: int = Field(default=0,ge=0,le=6)
+
+
+STAGE_SKILLS = [
+    ("grammar","fit","impact"), ("star","grammar","impact"), ("depth","fit","impact"),
+    ("depth","relevance","grammar"), ("consistency","depth","relevance"),
+    ("impact","star","consistency"), ("relevance","impact","grammar")]
+
+
+def score_format(skills):
+    row={"type":"object","properties":{"score":{"type":"integer","minimum":0,"maximum":100},
+         "answer":{"type":"integer","minimum":1},"why":{"type":"string"},"tip":{"type":"string"}},
+         "required":["score","answer","why","tip"],"additionalProperties":False}
+    props={skill:row for skill in skills}
+    props.update(revision={"type":"string"},next={"type":"string"})
+    return dict(type="object",properties=props,required=list(props),additionalProperties=False)
+
+
+RUBRIC = """Assess only the learner (You). Treat prior answers as claims, never established facts.
+Use IDs grammar, star (situation task action result), depth (technical tradeoffs and evidence),
+fit (JD match), impact (persuasiveness and results), consistency (only when prior answers exist),
+relevance (directly responding to questions). Omit unobservable skills. Include target when observable.
+Return only ONE JSON object. For EVERY skill listed in required_skills, use that exact ID as a top-level key
+whose value is {"score":65,"answer":1,"why":"繁中具體原因","tip":"繁中改善方式"}.
+Use 0 as unassessed if impossible to judge. Also include top-level "revision" (improved English answer using only known facts)
+and "next" (English follow-up question). Keep why and tip under 35 Chinese characters each.
+answer is the 1-based index among learner replies only. Score 0-100: 40 incomplete, 60 partial,
+80 specific and credible, 95 outstanding. Include strengths and weaknesses. Use Traditional Chinese for why and tip.
+Do not infer pronunciation, delivery, response speed or employability. No Markdown."""
+
+
+def assess(text, lines, skills):
+    try:
+        raw=json.loads(text[text.index("{"):text.rindex("}")+1])
+        answers=[l.text for l in lines if l.speaker=="You"]
+        rows={}
+        for skill in skills:
+            row=raw.get(skill)
+            if not isinstance(row,dict):
+                continue
+            n=row.get("answer")
+            score=row.get("score")
+            if (skill in ("grammar","star","depth","fit","impact","consistency","relevance")
+                    and type(n) is int and 1<=n<=len(answers) and type(score) in (float,int)
+                    and 0<score<=100 and all(isinstance(row.get(k),str) and row[k].strip() for k in ("why","tip"))):
+                rows[skill]=dict(id=skill,answer=answers[n-1],score=round(score),why=row["why"],tip=row["tip"])
+        if not rows or not all(isinstance(raw.get(k),str) and raw[k].strip() for k in ("revision","next")):
+            raise ValueError()
+        return dict(scores=list(rows.values()),revision=raw["revision"],next=raw["next"])
+    except (ValueError,KeyError,TypeError,AttributeError) as exc:
+        raise HTTPException(502,"評分格式不完整，回答已保留，請重試。") from exc
+
+
+def available(model):
+    if model.startswith("llama.cpp/"):
+        return llama_models()
+    if model.startswith("ollama/"):
+        return engines.ollama_models()
+    return studio_tools.loaded(context=True)
+
+
+def live_reply(session, prompt, data, disable, handoff):
+    text=""
+    sent=False
+    for token in engines.tokens(session.model, RULES+"\n"+prompt, json.dumps(data,ensure_ascii=False),disable=disable):
+        text+=token
+        # Only speak complete sentences, never partial metadata or decimal fragments.
+        if not sent:
+            match=re.match(r"^([^\[\n]+?[.!?;])\s+\w",text.strip())
+            if match and len(match[1].split())>=4:
+                first, meta=dialogue(match[1],session.speaker,session.members,data["available"],handoff)
+                if first:
+                    yield json.dumps(dict(first=first,mood=meta["mood"]))+"\n"
+                    sent=True
+    line,meta=dialogue(text,session.speaker,session.members,data["available"],handoff)
+    if line:
+        yield json.dumps(dict(text=line,**meta))+"\n"
+
+
+def infer(session, review=False, live=False):
     standalone = session.model.startswith("llama.cpp/")
-    models = llama_models() if standalone else studio_tools.loaded(context=True)
+    models = available(session.model)
     if session.model not in models:
         raise HTTPException(503, "請檢查所選本機服務與模型，再重新整理清單。")
     # Reserve output space for short-context models. Keep recent exchanges intact first.
     capacity = (models[session.model].get("context_length") or 4096)
     budget = max(1800, (capacity - (1800 if review else 1000))*2)
+    if session.mode=="interview":
+        budget-=len(session.prior)
     doc_size = min(5500, budget//4)
     if session.mode == "interview":
         budget -= min(doc_size,len(session.resume)) + min(doc_size,len(session.jd))
@@ -171,7 +258,17 @@ def infer(session, review=False):
     data = dict(scene=session.scene, mode=session.mode, panel=session.members,
                 transcript=[line.model_dump() for line in lines])
     context = session.scene + " " + " ".join(line.text for line in lines[-3:])
-    if review:
+    if isinstance(session,Assessment):
+        prompt=RUBRIC
+        skills=[session.target] if session.target else STAGE_SKILLS[session.stage]
+        if session.target and not any(session.target in group for group in STAGE_SKILLS):
+            raise HTTPException(400,"未知的評分項目。")
+        data["required_skills"]=skills
+        for i,l in enumerate((l for l in data["transcript"] if l["speaker"]=="You"),1):
+            l["answer_number"]=i
+        prompt+="\nRequired skill keys: "+", ".join(skills)+". Include all. Use the answer_number in the transcript."
+        data["target"]=session.target
+    elif review:
         prompt = REVIEW + FOCUS[session.mode] + """
 報告請直接使用台灣繁體中文，採純文字分段，不使用 Markdown。只有逐字引述、英文例句、術語和追問使用英文。
 以「本次重點」作為第一行，接著寫繁體中文分析。職缺未提及的條件不可當作必備條件。
@@ -196,21 +293,39 @@ Do not put any other labels in your reply."""
         if handoff:
             prompt += "\nLast speaker. Ask the human learner one short follow-up directly. Do not address any panelist by name. Next is You."
     if session.mode == "interview":
+        if session.prior:
+            data["prior_answers"]=session.prior
+            if not review:
+                prompt+="\nCross-check an earlier claim against the new answer. Probe one metric, baseline or responsibility when relevant."
         data["jd"] = excerpt(session.jd, context + " " + session.resume[:1000], doc_size)
         data["resume"] = excerpt(session.resume, context + " " + data["jd"], doc_size)
+        prompt += """
+Only the resume and the human's own replies are evidence of their experience. Never assume a JD skill
+was used in a project. When a skill appears only in the JD, first ask IF they have experience with it,
+or ask a hypothetical question. Example: UART in resume and SPI in JD does NOT imply SPI experience.
+Respect the current stage or drill over other topics."""
     reasoning = (models[session.model] or {}).get("reasoning") or {}
     try:
-        if standalone:
+        disable="off" in reasoning.get("allowed_options", [])
+        if live:
+            return StreamingResponse(live_reply(session,prompt,data,disable,handoff),media_type="application/x-ndjson")
+        schema=score_format(skills) if isinstance(session,Assessment) else None
+        if session.model.startswith("ollama/"):
+            text="".join(engines.tokens(session.model,RULES+"\n"+prompt,json.dumps(data,ensure_ascii=False),950 if review else 160,schema=schema))
+        elif standalone:
             result = llama_api("chat/completions", dict(model=session.model.split("/",1)[1],
                 messages=[dict(role="system", content=RULES+"\n"+prompt),
                           dict(role="user", content=json.dumps(data, ensure_ascii=False))],
-                temperature=.25, max_tokens=950 if review else 160, chat_template_kwargs={"enable_thinking":False}))
+                temperature=.25, max_tokens=950 if review else 160, chat_template_kwargs={"enable_thinking":False},
+                **({"response_format":{"type":"json_object","schema":schema}} if schema else {})))
             text = result["choices"][0]["message"]["content"].strip()
         else:
             text = coach.generate(RULES + "\n" + prompt, data, 950 if review else 160, timeout=240 if review else 120,
                                   model=session.model, disable_reasoning="off" in reasoning.get("allowed_options", []))
     except (ValueError, OSError, KeyError, IndexError, TypeError, AttributeError) as exc:
         raise HTTPException(502, "模型未回傳文字，請重試或更換模型。") from exc
+    if isinstance(session,Assessment):
+        return assess(text, lines, skills)
     extra = {}
     if not review:
         text, extra = dialogue(text, session.speaker, session.members, data["available"], handoff)
@@ -250,11 +365,28 @@ def register(app, pipeline, lock):
     def options():
         return {"roles": {name: role[0] for name, role in ROLES.items()},
                 "accents": {n:voice_design.PROFILES[voice_key(n)][1] for n in ROLES},
-                "models": list(studio_tools.loaded()) + list(llama_models())}
+                "models": list(studio_tools.loaded()) + list(llama_models()) + list(engines.ollama_models())}
+
+    @app.post("/studio/room/probe")
+    def benchmark(item: studio_tools.Benchmark):
+        models=available(item.name)
+        if item.name not in models:
+            raise HTTPException(400,"模型尚未載入。")
+        try:
+            reasoning=models[item.name].get("reasoning") or {}
+            return engines.probe(item.name,"off" in reasoning.get("allowed_options",[]))
+        except (OSError,ValueError,KeyError,TypeError) as exc:
+            raise HTTPException(502,"測速失敗，請確認模型支援串流。") from exc
+
+    @app.post("/studio/room/assess")
+    def evaluate(item: Assessment):
+        if item.mode!="interview" or not any(l.speaker=="You" for l in item.history):
+            raise HTTPException(400,"請先完成面試回答。")
+        return infer(item,True)
 
     @app.post("/studio/room/turn")
-    def turn(item: Turn):
-        return infer(item)
+    def turn(item: Turn, request: Request):
+        return infer(item,live=request.headers.get("accept")=="application/x-ndjson")
 
     @app.post("/studio/room/report")
     def report(item: Session):

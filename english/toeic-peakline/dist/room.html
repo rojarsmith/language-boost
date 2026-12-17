@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="room.css">
 <script defer src="turn-policy.js"></script>
 <script defer src="ambience.js"></script>
+<script defer src="interview.js"></script>
 <script defer src="room.js"></script>
 </head>
 <body>
@@ -35,6 +36,7 @@
 <textarea id="jd" rows="4" aria-label="JD 內容" placeholder="Responsibilities, requirements…" maxlength="24000" spellcheck="false" autocomplete="off"></textarea>
 </details>
 <label>練習名稱<input id="title" maxlength="80" placeholder="職缺或會議名稱"></label>
+<button id="beginCourse" class="primary" disabled>用履歷和 JD 開始七階段面試</button>
 <h3>參與者</h3>
 <p>選 2–5 位，第一位主持。取消再加入可調整順序。</p>
 <div id="people"></div>
@@ -42,7 +44,22 @@
 <p id="locked" hidden>本場設定已固定。另開新練習即可更換職缺或成員。</p>
 </section>
 <section class="panel">
-<div class="bar"><label>本機模型 · LM Studio / llama.cpp<select id="model"></select></label><button id="refresh">重新整理模型</button></div>
+<div class="bar"><label>本機模型 · LM Studio / llama.cpp / Ollama<select id="model"></select></label><button id="refresh">重新整理模型</button></div>
+<details><summary>本機推論測速</summary>
+<p>只送出模擬題。暖機後測三題，比較首段文字和完整回覆中位數。建議一次只載入一份對話模型，為語音合成保留顯存。</p>
+<button id="probe">測試所選模型</button><div id="benchmarks" role="status"></div></details>
+<p id="latency" role="status"></p>
+<section id="dashboard" hidden>
+<h2 id="phase"></h2><ol id="steps"></ol>
+<button id="advance" class="primary" hidden>進入下一階段</button>
+<details open><summary>面試能力與個人弱點</summary>
+<p>展開分數查看原答、理由和改善方法。分數僅供練習，不代表錄取機率。</p>
+<div id="metrics"></div><p id="delivery"></p>
+<p>逐字稿無法判斷發音清晰度。可至<a href="listening.html">跟讀練習</a>比對錄音。</p>
+<h3>間隔特訓</h3><p>每輪評分後可選特訓。達 80 分進入下一次，未通過隔天再練。手動儲存後可續練。</p>
+<div id="practice"></div>
+<h3>歷次回答與建議</h3><div id="archive"></div>
+</details></section>
 <div class="bar">
 <label>發言方式<select id="flow"><option value="natural">自然接話</option><option value="order">依序發言</option></select></label>
 <label>語音引擎<select id="engine"><option value="auto">Qwen3-TTS 自動</option><option value="cpu">Kokoro 節省顯存</option></select></label>
