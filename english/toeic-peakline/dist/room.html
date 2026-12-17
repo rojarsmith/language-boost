@@ -8,6 +8,9 @@
 <link rel="stylesheet" href="room.css">
 <script defer src="turn-policy.js"></script>
 <script defer src="ambience.js"></script>
+<script defer src="shadow-plan.js"></script>
+<script defer src="career.js"></script>
+<script defer src="takes.js"></script>
 <script defer src="interview.js"></script>
 <script defer src="room.js"></script>
 </head>
@@ -21,6 +24,17 @@
 <button id="reset">另開新練習</button>
 </div>
 <p id="privacy">預設不保存。手動儲存會包含履歷、JD、逐字稿和報告，以明文留在此瀏覽器。多人練習不讀寫一對一記憶。</p>
+<details id="library" class="panel">
+<summary>私人職涯知識庫 · 專案與技術文件</summary>
+<p>「加入知識庫」會把文字和向量存到這台電腦，供同一 Windows 帳號使用。請先去除機密、金鑰與聯絡資料。只勾選本次職缺可用的來源。</p>
+<label>匯入專案、履歷、規格書、簡報或筆記<input id="sourceFile" type="file" accept=".txt,.md,.docx,.pptx,.pdf"></label>
+<label>來源名稱<input id="sourceTitle" maxlength="120" autocomplete="off"></label>
+<label>文件內容<textarea id="sourceBody" rows="5" maxlength="60000" placeholder="可貼上 README、專案經歷或面試紀錄" spellcheck="false" autocomplete="off"></textarea></label>
+<div class="bar"><button id="addSource">加入知識庫</button><button id="useTranscript">帶入本輪逐字稿</button></div>
+<div id="sources"></div>
+<div class="bar"><label>搜尋已勾選的文件<input id="query" maxlength="2000"></label><button id="searchSource">搜尋段落</button></div>
+<p id="sourceStatus" role="status"></p><div id="matches"></div>
+</details>
 <div class="columns">
 <section class="panel">
 <h2>練習設定</h2>
@@ -34,6 +48,10 @@
 <textarea id="resume" rows="4" aria-label="履歷內容" placeholder="Experience, projects, achievements…" maxlength="24000" spellcheck="false" autocomplete="off"></textarea>
 <label>職缺 JD<input id="jdFile" type="file" accept=".pdf,.docx,.txt"></label>
 <textarea id="jd" rows="4" aria-label="JD 內容" placeholder="Responsibilities, requirements…" maxlength="24000" spellcheck="false" autocomplete="off"></textarea>
+<p id="scope"></p>
+<button id="gaps">核對 JD 與專案證據</button>
+<div class="bar"><label>英文自我介紹<select id="seconds"><option>30</option><option>60</option><option>90</option></select></label><button id="intro">產生草稿</button></div>
+<div id="evidence"></div>
 </details>
 <label>練習名稱<input id="title" maxlength="80" placeholder="職缺或會議名稱"></label>
 <button id="beginCourse" class="primary" disabled>用履歷和 JD 開始七階段面試</button>
@@ -45,6 +63,13 @@
 </section>
 <section class="panel">
 <div class="bar"><label>本機模型 · LM Studio / llama.cpp / Ollama<select id="model"></select></label><button id="refresh">重新整理模型</button></div>
+<div class="bar"><button id="auto">自動管理推論服務</button><span id="gpu" role="status"></span></div>
+<details id="reviewTakes"><summary>面試錄音與發音複習</summary>
+<label><input type="checkbox" id="capture"> 保留接下來的面試回答錄音</label>
+<p>開啟後用免按鍵回答。錄音暫存至本場結束，按儲存後以未加密音訊留在瀏覽器。逐段分析以 42 秒內為限。回放前請關閉麥克風。</p>
+<button id="forgetAudio">清除本場所有錄音</button>
+<p id="takeStatus" role="status"></p><div id="clips"></div><div id="compare"></div>
+</details>
 <details><summary>本機推論測速</summary>
 <p>只送出模擬題。暖機後測三題，比較首段文字和完整回覆中位數。建議一次只載入一份對話模型，為語音合成保留顯存。</p>
 <button id="probe">測試所選模型</button><div id="benchmarks" role="status"></div></details>

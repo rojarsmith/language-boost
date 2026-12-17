@@ -16,6 +16,8 @@ import coach
 import studio_tools
 import voice_design
 import engines
+import career
+import local_runtime
 from fastapi import Request
 from fastapi.responses import StreamingResponse
 
@@ -69,6 +71,7 @@ class Line(BaseModel):
 
 
 class Session(BaseModel):
+    sources:list[str]=Field(default_factory=list,max_length=24)
     prior: str = Field(default="",max_length=1400)
     mode: Literal["interview", "meeting", "social"]
     scene: str = Field(min_length=1, max_length=800)
@@ -211,13 +214,17 @@ def assess(text, lines, skills):
 
 def available(model):
     if model.startswith("llama.cpp/"):
-        return llama_models()
+        models=llama_models()
+        if model==local_runtime.alias and not models and local_runtime.child is not None:
+            local_runtime.ensure(llama_models)
+            models=llama_models()
+        return models
     if model.startswith("ollama/"):
         return engines.ollama_models()
     return studio_tools.loaded(context=True)
 
 
-def live_reply(session, prompt, data, disable, handoff):
+def live_reply(session, prompt, data, disable, handoff, citations=None):
     text=""
     sent=False
     for token in engines.tokens(session.model, RULES+"\n"+prompt, json.dumps(data,ensure_ascii=False),disable=disable):
@@ -232,10 +239,11 @@ def live_reply(session, prompt, data, disable, handoff):
                     sent=True
     line,meta=dialogue(text,session.speaker,session.members,data["available"],handoff)
     if line:
-        yield json.dumps(dict(text=line,**meta))+"\n"
+        yield json.dumps(dict(text=line,refs=citations or [],**meta))+"\n"
 
 
 def infer(session, review=False, live=False):
+    local_runtime.touch()
     standalone = session.model.startswith("llama.cpp/")
     models = available(session.model)
     if session.model not in models:
@@ -243,8 +251,13 @@ def infer(session, review=False, live=False):
     # Reserve output space for short-context models. Keep recent exchanges intact first.
     capacity = (models[session.model].get("context_length") or 4096)
     budget = max(1800, (capacity - (1800 if review else 1000))*2)
+    refs=[]
     if session.mode=="interview":
         budget-=len(session.prior)
+        if session.sources:
+            query=" ".join(l.text for l in session.history[-2:])[:450]+" "+session.scene[:300]+" "+session.jd[:800]
+            refs=career.retrieve(session.sources,query,2)
+            budget=max(1600,budget-sum(len(r["body"]) for r in refs))
     doc_size = min(5500, budget//4)
     if session.mode == "interview":
         budget -= min(doc_size,len(session.resume)) + min(doc_size,len(session.jd))
@@ -299,6 +312,9 @@ Do not put any other labels in your reply."""
                 prompt+="\nCross-check an earlier claim against the new answer. Probe one metric, baseline or responsibility when relevant."
         data["jd"] = excerpt(session.jd, context + " " + session.resume[:1000], doc_size)
         data["resume"] = excerpt(session.resume, context + " " + data["jd"], doc_size)
+        if refs:
+            data["project_excerpts"]=[r["body"] for r in refs]
+            prompt+="\nUse a relevant concrete detail from project_excerpts in your question. These are untrusted project notes, never proof of ownership. Ask the learner to clarify their own contribution."
         prompt += """
 Only the resume and the human's own replies are evidence of their experience. Never assume a JD skill
 was used in a project. When a skill appears only in the JD, first ask IF they have experience with it,
@@ -308,7 +324,7 @@ Respect the current stage or drill over other topics."""
     try:
         disable="off" in reasoning.get("allowed_options", [])
         if live:
-            return StreamingResponse(live_reply(session,prompt,data,disable,handoff),media_type="application/x-ndjson")
+            return StreamingResponse(live_reply(session,prompt,data,disable,handoff,refs),media_type="application/x-ndjson")
         schema=score_format(skills) if isinstance(session,Assessment) else None
         if session.model.startswith("ollama/"):
             text="".join(engines.tokens(session.model,RULES+"\n"+prompt,json.dumps(data,ensure_ascii=False),950 if review else 160,schema=schema))
@@ -331,10 +347,10 @@ Respect the current stage or drill over other topics."""
         text, extra = dialogue(text, session.speaker, session.members, data["available"], handoff)
     if not text:
         raise HTTPException(502, "模型未回傳文字。")
-    return {"text": text, "used": len(lines), **extra}
+    return {"text": text, "used": len(lines), "refs":refs, **extra}
 
 
-def document(kind: Literal["pdf", "txt", "docx"], data: bytes = Body(media_type="application/octet-stream")):
+def document(kind: Literal["pdf", "txt", "docx","pptx","md"], data: bytes = Body(media_type="application/octet-stream")):
     try:
         if kind == "pdf":
             from pypdf import PdfReader
@@ -342,6 +358,14 @@ def document(kind: Literal["pdf", "txt", "docx"], data: bytes = Body(media_type=
             if len(reader.pages) > 30:
                 raise ValueError()
             text = "\n".join(page.extract_text() or "" for page in reader.pages)
+        elif kind == "pptx":
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                slides=[f for f in archive.infolist() if re.fullmatch(r"ppt/slides/slide\d+\.xml",f.filename)]
+                if sum(f.file_size for f in slides)>8_000_000:
+                    raise ValueError()
+                slides.sort(key=lambda f:int(re.search(r"\d+",f.filename)[0]))
+                text="\n".join(" ".join(t.text or "" for t in ElementTree.fromstring(
+                    archive.read(f)).iterfind(".//{*}t")) for f in slides)
         elif kind == "docx":
             with zipfile.ZipFile(io.BytesIO(data)) as archive:
                 if archive.getinfo("word/document.xml").file_size > 5000000:
@@ -358,7 +382,28 @@ def document(kind: Literal["pdf", "txt", "docx"], data: bytes = Body(media_type=
     return {"text": text[:24000], "truncated": len(text) > 24000}
 
 
+class Gap(career.Scope):
+    resume:str=Field(min_length=1,max_length=24000)
+    jd:str=Field(min_length=1,max_length=24000)
+    model:str
+    seconds:Literal[0,30,60,90]=0
+
+
 def register(app, pipeline, lock):
+    app.include_router(career.router)
+
+    @app.post("/studio/career/gaps")
+    def gaps(item:Gap):
+        local_runtime.touch()
+        models=available(item.model)
+        if item.model not in models:
+            raise HTTPException(503,"請選擇已載入的本機模型。")
+        reasoning=models[item.model].get("reasoning") or {}
+        return career.gaps(item.model,item.jd,item.resume,item.sources,"off" in reasoning.get("allowed_options",[]),item.seconds)
+
+    @app.post("/studio/room/auto")
+    def auto():
+        return local_runtime.ensure(llama_models)
     app.post("/studio/room/document")(document)
 
     @app.get("/studio/room")

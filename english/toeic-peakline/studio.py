@@ -26,6 +26,8 @@ from listening import router as listening_router
 import materials
 import listening
 import room
+import base64
+import local_runtime
 import pronunciation
 import studio_tools
 import voice_design
@@ -47,6 +49,8 @@ async def local_only(request: Request, call_next):
         return Response(status_code=403)
     if request.method == "POST" and request.headers.get("x-peakline") != "studio":
         return Response(status_code=403)
+    if request.url.path.startswith('/studio/room/') and request.method=='POST':
+        local_runtime.touch()
     limit = materials.LIMIT if request.url.path == '/studio/material' else 3_000_000
     if int(request.headers.get("content-length", 0)) > limit:
         return Response(status_code=413)
@@ -392,6 +396,42 @@ def shadow(library: str, line: int, data: bytes = Body(media_type='application/o
     with speech_lock:
         return pronunciation.analyze(np.frombuffer(raw,'<f4'),np.frombuffer(data,'<f4'),
                                      lesson['lines'][line]['en'],recognizer())
+
+
+class Recording(BaseModel):
+    text:str=Field(min_length=1,max_length=2000)
+    pcm:str=Field(max_length=1800000)
+
+
+@app.post("/studio/room/warm-asr")
+def warm_asr():
+    local_runtime.touch()
+    with preview_lock:
+        preview_recognizer()
+    return {"ready":True}
+
+
+@app.post("/studio/room/acoustics")
+def acoustics(item:Recording):
+    from scipy.signal import resample_poly
+    local_runtime.touch()
+    try:
+        take=np.frombuffer(base64.b64decode(item.pcm,validate=True),"<i2").astype("float32")/32768
+    except ValueError as exc:
+        raise HTTPException(422,"無法讀取錄音。") from exc
+    if not 3200<=len(take)<=42*16000 or not 1<=len(pronunciation.words(item.text))<=150:
+        raise HTTPException(422,"請選擇 42 秒、150 字以內的片段。")
+    with speech_lock,preview_lock:
+        parts=[r.audio.numpy() for r in pipeline("a")(item.text,voice="af_heart") if r.audio is not None]
+        if not parts:
+            raise HTTPException(422,"無法合成示範語音。")
+        ref=resample_poly(np.concatenate(parts),2,3).astype("float32")
+        result=pronunciation.analyze(ref,take,item.text,preview_recognizer())
+        result["demo"]=base64.b64encode((np.clip(ref,-1,1)*32767).astype("<i2").tobytes()).decode()
+        result["fillers"]=len(re.findall(r"\b(?:um+|uh+|erm+|hmm+)\b",item.text,re.I))
+        spans=[r["take"] for r in result["rows"] if r.get("take")]
+        result["pauses"]=sum(b["start"]-a["end"]>=.8 for a,b in zip(spans,spans[1:]))
+        return result
 
 
 app.mount("/", StaticFiles(directory=Path(__file__).parent / "dist", html=True))

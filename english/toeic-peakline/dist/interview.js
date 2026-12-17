@@ -32,6 +32,7 @@ const interview=(()=>{
   function enter(){
     stop();closeMic();lines=[];round=0;report='';$('answer').value='';
     resetTiming();
+    takes.discard();takes.release();
     $('answer').disabled=false;
     const drill=state.weak[state.drill];
     const [name,team,goal]=stages[state.stage];
@@ -139,14 +140,17 @@ const interview=(()=>{
     for(const h of history.slice().reverse()){
       const item=el('details','');
       item.append(el('summary',h.day+' · '+(h.drill?'特訓 '+labels[h.drill]:stages[h.stage][0])));
-      for(const l of h.lines)item.append(el('p',l.speaker+'　'+l.text));
+      for(const l of h.lines){
+        item.append(el('p',l.speaker+'　'+l.text));
+        if(l.refs?.length)item.append(career.citations(l.refs));
+      }
       for(const r of h.scores)item.append(el('strong',labels[r.id]+' '+r.score),el('blockquote',r.answer),el('p',r.why+' '+r.tip));
       item.append(el('p',h.revision),el('p',h.next));$('archive').append(item);
     }
   }
   document.getElementById('beginCourse').onclick=begin;document.getElementById('advance').onclick=advance;
-  function due(course){
-    return Object.values(course?.weak||{}).filter(w=>w.due&&w.due<=day()).length;
+  function due(course,audio=[]){
+    return Object.values(course?.weak||{}).filter(w=>w.due&&w.due<=day()).length+audio.filter(d=>d<=day()).length;
   }
   return {render,prior,record,due,get state(){return state;},restore(s){state=s||null;$('answer').disabled=false;}};
 })();
