@@ -280,6 +280,30 @@ def speak(speech: Speech):
 async def stream(speech: Speech):
     if speech.engine != "fixed":
         raise HTTPException(400)
+    return pcm_response(speech)
+
+
+class PanelSpeech(BaseModel):
+    speaker: str
+    text: str = Field(min_length=1, max_length=600)
+    mood: Literal["role", "warm", "happy", "concern", "firm"] = "role"
+    accent: str = "role"
+    strength: str = "light"
+
+    @property
+    def voice(self):
+        return room.voice_key(self.speaker)
+
+
+@app.post("/studio/room/stream")
+async def panel_stream(item: PanelSpeech):
+    if item.speaker not in room.ROLES or item.accent != "role" or item.strength != "light":
+        raise HTTPException(400)
+    studio_tools.touch()
+    return pcm_response(item)
+
+
+def pcm_response(speech):
     # Keep CUDA iteration on one thread. Cancellation stops it at the next chunk,
     # even if the browser disconnects while the model is warming up.
     loop = asyncio.get_running_loop()
@@ -298,6 +322,12 @@ async def stream(speech: Speech):
                     loop.call_soon_threadsafe(queue.put_nowait, b"")
                     return
                 parts = []
+                if isinstance(speech, PanelSpeech):
+                    import torch
+                    minimum = 768 if voice_design.fixed_model.cache_info().currsize else 4608
+                    if not torch.cuda.is_available() or torch.cuda.mem_get_info()[0] < minimum * 2**20:
+                        loop.call_soon_threadsafe(queue.put_nowait, b"")
+                        return
                 for samples in stream_voice(speech.text, speech.voice, speech.mood, speech.accent, speech.strength):
                     if cancelled.is_set():
                         return

@@ -17,7 +17,9 @@ const presets=[
 const key='peakline.rooms.v1.';
 const audio=new Audio();
 ambience.attach(audio);
-let roles={},members=[],lines=[],report='',saved='',busy=null,round=0;
+let roles={},accents={},members=[],lines=[],report='',saved='',busy=null,round=0;
+const regions={us:'美國',ca:'加拿大',uk:'英國',au:'澳洲',in:'印度',jp:'日本',sg:'新加坡',de:'德國',fr:'法國',ie:'愛爾蘭',north:'英格蘭北部'};
+const feelings={warm:'溫和',happy:'愉快',concern:'關切',firm:'堅定',role:'自然'};
 const status=msg=>$('status').textContent=msg;
 const mode=()=>presets[$('preset').selectedIndex][1];
 const button=(text,click)=>{
@@ -48,6 +50,8 @@ function controls(){
   $('replay').disabled=!lines.some(l=>l.speaker!=='You');
   $('save').disabled=!!busy||!members.length;
   $('model').disabled=$('refresh').disabled=!!busy;
+  $('flow').disabled=$('engine').disabled=!!busy;
+  $('warm').disabled=!!busy||!members.length||$('engine').value==='cpu';
   $('remove').disabled=!saved;
   $('preset').disabled=!!lines.length;
 }
@@ -66,7 +70,7 @@ function panel(count=Number($('count').value)||2){
   }
   members.forEach((name,i)=>{
     $('next').add(new Option(name,name));$('count').add(new Option(i+1,i+1));
-    const b=button((i?'':'主持 · ')+name+' ▶',()=>replay([{speaker:name,text:"Hi, I'm "+name+". It's good to meet you."}]));
+    const b=button((i?'':'主持 · ')+name+' · '+(regions[accents[name]]||'英語')+' ▶',()=>replay([preview(name)]));
     b.title='試聽 '+name;b.dataset.name=name;$('stage').append(b);
   });
   $('count').value=Math.min(count,members.length);
@@ -87,7 +91,7 @@ function draw(){
     const box=document.createElement('div'),en=document.createElement('span');
     en.lang='en';en.textContent=line.text;
     if(line.speaker==='You'){box.className='mine';box.append('你');}
-    else box.append(button(line.speaker+' ▶',()=>replay([line])));
+    else box.append(button(line.speaker+' ▶',()=>replay([line])), ' '+(feelings[line.mood]||'自然'));
     box.append(document.createElement('br'),en);$('log').append(box);
   }
   $('log').scrollTop=$('log').scrollHeight;
@@ -170,17 +174,94 @@ for(const [input,target] of [['cvFile','resume'],['jdFile','jd']]){
 async function refresh(){
   try{
     const info=await request('room'),previous=$('model').value;
-    roles=info.roles;
+    roles=info.roles;accents=info.accents||{};
     $('model').replaceChildren(...info.models.map(m=>new Option(m,m)));
+    if(info.models.length&&info.models.every(m=>m.startsWith('llama.cpp/'))){
+      $('model').prepend(new Option('請選擇信任的本機模型',''));
+      $('model').value='';
+    }
     if(info.models.includes(previous))$('model').value=previous;
     else if(info.models.includes('qwen/qwen3.5-9b'))$('model').value='qwen/qwen3.5-9b';
     if(!members.length){preset();try{list();}catch{status('瀏覽器不允許本機儲存，可繼續臨時練習。');return;}}
-    status(info.models.length?'已連接本機模型。點選成員可試聽。':'請啟動 LM Studio 本機伺服器並載入模型，再重新整理模型。');
+    status(!info.models.length?'請啟動 LM Studio 或 llama-server 並載入模型，再重新整理模型。':
+      $('model').value?'已連接本機模型。點選成員可試聽。':'請先確認並選擇本機 llama-server 模型。');
   }catch(e){status(e.message);}
 }
 $('refresh').onclick=refresh;
-async function play(line,signal){
+let output;
+function unlock(){
+  ambience.beforePlay();
+  if($('engine').value==='auto'){
+    output??=new AudioContext();
+    output.resume().catch(()=>{});
+  }
+}
+const preview=speaker=>({speaker,text:"Hi, I'm "+speaker+". It's good to meet you."});
+function prepare(line,signal){
+  if($('engine').value==='cpu')return null;
+  const start=performance.now();
+  return fetch('/studio/room/stream',{method:'POST',headers:{'Content-Type':'application/json','X-Peakline':'studio'},
+    body:JSON.stringify(line),signal}).then(async response=>{
+      if(!response.ok)return null;
+      const reader=response.body.getReader(),first=await reader.read();
+      if(first.done)return null;
+      return {reader,first,latency:Math.round(performance.now()-start)};
+    }).catch(()=>null);
+}
+$('engine').onchange=controls;
+$('warm').onclick=()=>run(async signal=>{
+  for(const name of members){
+    status('預熱 '+name+'…');
+    const job=await prepare(preview(name),signal);
+    if(!job)throw Error('GPU 語音暫時無法使用，可用 Kokoro 繼續。');
+    while(!(await job.reader.read()).done)signal.throwIfAborted();
+    signal.throwIfAborted();
+  }
+  status('已預熱本場聲線，可開始對話。');
+});
+async function streamAudio(job,signal){
+  if(!job)return false;
+  const reader=job.reader,sources=new Set();
+  let next=0,odd,finish;
+  const ended=new Promise(resolve=>{finish=resolve;});
+  const halt=()=>{for(const s of sources)s.stop();finish();};
+  signal.addEventListener('abort',halt,{once:true});
+  const sink=ambience.start(output);
+  try{
+    while(true){
+      const {done,value}=job.first||await reader.read();
+      job.first=null;
+      signal.throwIfAborted();
+      if(done)break;
+      const bytes=new Uint8Array(value.length+(odd===undefined?0:1));
+      if(odd!==undefined)bytes[0]=odd;
+      bytes.set(value,bytes.length-value.length);
+      odd=bytes.length%2?bytes.at(-1):undefined;
+      const pcm=new Int16Array(bytes.buffer,0,bytes.length>>1);
+      if(!pcm.length)continue;
+      const buf=output.createBuffer(1,pcm.length,24000),data=buf.getChannelData(0);
+      for(let i=0;i<data.length;i++)data[i]=pcm[i]/32768;
+      const s=output.createBufferSource();s.buffer=buf;s.connect(sink);
+      s.onended=()=>sources.delete(s);sources.add(s);
+      if(!next)$('perf').textContent='Qwen3-TTS · 合成請求至首段音訊 '+job.latency+' ms';
+      next=Math.max(next,output.currentTime+.025);s.start(next);next+=buf.duration;
+    }
+    if(sources.size){
+      const last=[...sources].at(-1);
+      last.onended=finish;
+      await ended;
+    }
+    signal.throwIfAborted();
+    return !!next;
+  }catch(e){halt();if(next||signal.aborted)throw e;return false;}
+  finally{signal.removeEventListener('abort',halt);ambience.stop();}
+}
+async function play(line,signal,prepared){
   active(line.speaker);status(line.speaker+' 正在發言…');
+  const job=await (prepared||prepare(line,signal));
+  signal.throwIfAborted();
+  if(await streamAudio(job,signal))return;
+  $('perf').textContent=$('engine').value==='cpu'?'Kokoro · CPU':'Qwen3-TTS 暫時無法使用，已改用 Kokoro · CPU';
   const blob=await request('room/speak',line,signal);
   const url=URL.createObjectURL(blob);
   try{
@@ -196,7 +277,7 @@ async function play(line,signal){
   }finally{URL.revokeObjectURL(url);}
 }
 function replay(items){
-  ambience.beforePlay();
+  unlock();
   run(async signal=>{
     for(const line of items)await play(line,signal);
     status('播放完畢。');
@@ -212,14 +293,33 @@ function ready(){
   if(!$('model').value){status('請載入本機模型並重新整理清單。');return false;}
   return true;
 }
+function specialist(text){
+  const topics=[
+    [/\b(board|voltage|oscilloscope|hardware)\b/i,['Grace','Rachel']],
+    [/\b(firmware|spi|uart|interrupts?|embedded|driver)\b/i,['Chloe','Rachel']],
+    [/\b(regression|test cases?|reproduce|qa)\b/i,['Mia','Zoe']],
+    [/\b(architecture|scalability|latency|database)\b/i,['Nora','Rachel']],
+    [/\b(code|refactor|function|api|software)\b/i,['Lily','Rachel']],
+    [/\b(deadline|schedule|deliverables?)\b/i,['Ella','Victoria']],
+    [/\b(conflict|teamwork|disagreement)\b/i,['Olivia','Victoria']],
+    [/\b(salary|recruitment|motivation)\b/i,['Sophie','Olivia']]
+  ];
+  for(const [pattern,names] of topics){
+    const name=names.find(n=>members.includes(n));
+    if(name&&pattern.test(text))return name;
+  }
+}
 function respond(answer=''){
   if(!ready())return;
-  if($('sound').checked)ambience.beforePlay();
+  if($('sound').checked)unlock();
   const previous=lines.findLast(l=>l.speaker!=='You');
   const named=answer.match(new RegExp('\\b('+members.join('|')+')\\b','i'))?.[0];
   const target=$('next').value||members.find(m=>m.toLowerCase()===named?.toLowerCase());
-  const first=target?members.indexOf(target):members.indexOf(previous?.speaker)+1;
-  const group=Array.from({length:+$('count').value},(_,i)=>members[(first+i)%members.length]);
+  const natural=$('flow').value==='natural';
+  const expert=natural&&answer?specialist(answer):null;
+  const first=target||expert?members.indexOf(target||expert):members.indexOf(previous?.speaker)+1;
+  const limit=+$('count').value;
+  const group=Array.from({length:natural?members.length:limit},(_,i)=>members[(first+i)%members.length]);
   $('next').value='';round++;report='';
   if(answer){
     lines.push({speaker:'You',text:answer,round});
@@ -228,20 +328,27 @@ function respond(answer=''){
   run(async signal=>{
     draw();
     let failed=false;
-    const ask=speaker=>request('room/turn',{...session(),speaker},signal);
-    let pending=ask(group[0]);
+    const ask=i=>request('room/turn',{...session(),speaker:group[i],natural,remaining:i+1>=limit?[]:group.slice(i+1)},signal)
+      .then(reply=>{
+        const line={speaker:group[i],text:reply.text,mood:reply.mood||'role',round};
+        return {line,next:reply.next,prepared:$('sound').checked?prepare(line,signal):null};
+      });
+    let pending=ask(0);
     for(const [i,speaker] of group.entries()){
       active(speaker);status(speaker+' 正在思考…');
-      const {text}=await pending;
+      const {line,next,prepared}=await pending;
       signal.throwIfAborted();
-      const line={speaker,text,round};
       lines.push(line);draw();
+      if(natural){
+        if(next==='You'||i>=2||i+1>=limit)group.length=i+1;
+        else if(group.indexOf(next)>i)group.splice(i+1,0,...group.splice(group.indexOf(next),1));
+      }
       if(group[i+1]){
-        pending=ask(group[i+1]);
+        pending=ask(i+1);
         pending.catch(()=>{}); // May reject during audio, before the next await.
       }
       if($('sound').checked){
-        try{await play(line,signal);}catch{signal.throwIfAborted();failed=true;}
+        try{await play(line,signal,prepared);}catch{signal.throwIfAborted();failed=true;}
       }
     }
     status(failed?'語音未完整播放，可點名字重播。':'輪到你了。');

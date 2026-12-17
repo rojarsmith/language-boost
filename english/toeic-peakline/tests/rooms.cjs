@@ -78,5 +78,25 @@ test('panel rotation, targeting, interruption, reports and private practice slot
   await p.click('#remove');
   assert.equal(await p.inputValue('#resume'),'');
   assert.equal(await p.locator('#saved option').count(),1);
+  await p.selectOption('#preset','4');
+  await p.check('#sound');
+  const clips=[];
+  await p.route('**/studio/room/stream',r=>{
+    clips.push(r.request().postDataJSON());
+    return r.fulfill({body:Buffer.alloc(96000),contentType:'application/octet-stream'});
+  });
+  await p.route('**/studio/room/turn',r=>{
+    const {speaker}=r.request().postDataJSON();
+    return r.fulfill({json:{text:'Check the clock.',mood:'firm',next:speaker==='Chloe'?'Mia':'You'}});
+  });
+  await p.fill('#answer','We changed the SPI clock.');
+  await p.click('#send');
+  await p.waitForFunction(()=>document.querySelector('#perf').textContent.includes('ms'));
+  await p.waitForFunction(()=>document.querySelectorAll('#log div').length===3);
+  assert.deepEqual(clips.map(c=>c.speaker),['Chloe','Mia']);
+  assert.equal(clips[0].mood,'firm');
+  await p.click('#stop');
+  await p.waitForFunction(()=>!busy);
+  assert.ok(await p.isDisabled('#stop'));
   assert.deepEqual(errors,[]);
 });

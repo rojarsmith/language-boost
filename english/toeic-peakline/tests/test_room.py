@@ -39,6 +39,36 @@ class PanelTests(unittest.TestCase):
         self.assertEqual(room.document("docx", data.getvalue())["text"], "Test")
         self.assertIn("debugging",room.excerpt("a "*4000+"debugging", "debugging", 2000))
 
+    def test_voices(self):
+        from pathlib import Path
+        import hashlib
+        anchors = set()
+        for name in room.ROLES:
+            key = room.voice_key(name)
+            args = room.voice_design.voice_options("Testing", key, "happy")
+            self.assertEqual(args["ref_audio"],room.voice_design.voice_options("Testing", key, "firm")["ref_audio"])
+            anchors.add(hashlib.sha256(Path(args["ref_audio"]).read_bytes()).digest())
+        self.assertEqual(len(anchors),16)
+
+    @patch("room.llama_api")
+    def test_local_chat_completions(self, api):
+        self.item.model = "llama.cpp/local"
+        self.item.remaining = ["Grace"]
+        api.side_effect = [{"data":[{"id":"local"}]},
+                           {"choices":[{"message":{"content":"Rachel: Grace, any ideas?\n[concern|Grace]"}}]}]
+        result = room.infer(self.item)
+        self.assertEqual(result["mood"],"concern")
+        self.assertEqual(result["next"],"Grace")
+        self.assertEqual(result["text"],"Grace, any ideas?")
+        self.assertEqual(api.call_args.args[1]["model"],"local")
+
+    def test_malformed_direction(self):
+        text, meta = room.dialogue("I agree. Chloe, can you verify it?\n[firm|Chloe]", "Grace", ["Grace","Chloe"], [], True)
+        self.assertEqual((text,meta["next"]),("I agree. Can you verify it?","You"))
+        text, meta = room.dialogue("What timing margin?\n[mood|firm]You","Grace",["Chloe","Grace"],[])
+        self.assertEqual(text,"What timing margin?")
+        self.assertEqual(meta,{"mood":"firm","next":"You"})
+
     def test_panel(self):
         with self.assertRaises(ValidationError):
             room.Turn(**{**self.item.model_dump(),"members":["Rachel","Rachel"]})

@@ -42,10 +42,16 @@
 <p id="locked" hidden>本場設定已固定。另開新練習即可更換職缺或成員。</p>
 </section>
 <section class="panel">
-<div class="bar"><label>本機 LM Studio<select id="model"></select></label><button id="refresh">重新整理模型</button></div>
+<div class="bar"><label>本機模型 · LM Studio / llama.cpp<select id="model"></select></label><button id="refresh">重新整理模型</button></div>
+<div class="bar">
+<label>發言方式<select id="flow"><option value="natural">自然接話</option><option value="order">依序發言</option></select></label>
+<label>語音引擎<select id="engine"><option value="auto">Qwen3-TTS 自動</option><option value="cpu">Kokoro 節省顯存</option></select></label>
+<button id="warm">預熱聲線</button>
+</div>
+<p id="perf" role="status">自動模式會在顯存不足時改用 CPU。點成員可試聽。</p>
 <div id="stage"></div>
 <div class="bar">
-<label>每輪發言人數<select id="count"></select></label>
+<label>每輪最多人數<select id="count"></select></label>
 <label>下一位<select id="next"></select></label>
 <label><input type="checkbox" id="sound" checked> 播放語音</label>
 </div>
@@ -61,7 +67,7 @@
 </div>
 <label>你的英文回答<textarea id="answer" rows="3" maxlength="2000" lang="en" placeholder="Rachel, could you clarify…"></textarea></label>
 <div class="bar"><button id="mic" aria-pressed="false">開啟免按鍵</button><button class="primary" id="send">送出回答</button><button id="report" disabled>結束並產生報告</button></div>
-<p>可說出成員名字點名。開啟免按鍵後，說話可插話，停頓後自動送出。建議戴耳機。輸入文字可按 Ctrl + Enter 送出。</p>
+<p>自然接話每輪最多三人，會視問題提早交還給你。想讓所有成員回答可選依序發言。說出成員名字即可點名。免按鍵模式支援插話，建議戴耳機。輸入文字可按 Ctrl + Enter 送出。</p>
 <section id="result" hidden><h2>練習報告</h2><div id="feedback"></div></section>
 </section>
 </div>

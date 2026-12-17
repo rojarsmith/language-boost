@@ -23,6 +23,26 @@ PROFILES = {
     "bf_emma": (692, "uk", "A mature female project manager with a lower pitch and a rich, composed voice. Use crisp consonants, measured pauses and decisive sentence endings.",
                 "Businesslike and assertive, calmly expecting a specific answer."),
 }
+# Original synthetic panel voices. Generate their anchors once, outside the live path.
+PANEL = {
+    "Sophie": (201, "us", "Bright upper middle register, airy smile, brisk, welcoming recruiter.", "What made you interested in joining our team this year?"),
+    "Olivia": (302, "ca", "Rounded low alto, softly textured and patient, with a slow reflective cadence.", "Tell me about a time you helped two colleagues reach an agreement."),
+    "Rachel": (403, "us", "Mature mid-low voice, slight vocal fry, analytical with sharp precise consonants.", "How did you measure the impact of that design change?"),
+    "Grace": (504, "sg", "Rich clear mezzo voice, compact phrasing with a confident steady rhythm.", "Let's check the voltage on the new board before we proceed."),
+    "Chloe": (605, "jp", "Light high clear tone, deliberate phrasing and gentle question endings.", "Could we check the timing of the first signal again?"),
+    "Mia": (706, "in", "A bright forward ringing voice, quick and articulate with melodic emphasis.", "Can we reproduce this issue on the previous software release?"),
+    "Nora": (807, "au", "Deep relaxed contralto with a dry grain and unhurried delivery.", "What would happen if our traffic doubled over the weekend?"),
+    "Ava": (908, "uk", "Crisp mid-high voice, energetic, decisive and polished.", "Which feature would make the biggest difference to our customers?"),
+    "Lily": (1009, "ie", "Clear youthful mezzo, lilting rhythm and informal quick delivery.", "I can update the code and send you the changes today."),
+    "Emma": (1110, "fr", "Mature, soft smoky low register, careful pauses with fluid phrasing.", "Our customers need a reliable solution by the end of this week."),
+    "Zoe": (1211, "de", "Firm focused medium register, precise consonants with even measured pacing.", "Please restart the device and tell me what you see."),
+    "Ella": (1312, "north", "Mature strong bright voice with a clipped rhythmic delivery.", "Let's agree on the next steps before we finish today."),
+    "Lucy": (1413, "ca", "Playful high airy soprano with a little laugh and lively pitch changes.", "Why don't we try that new restaurant around the corner?"),
+}
+for name, (seed, accent, voice, line) in PANEL.items():
+    REFERENCES[name] = (name, line)
+    PROFILES[name] = (seed, accent, "Adult female voice. " + voice, "Natural conversational English.")
+
 ACCENTS = {
     "us": "General American English with natural rhotic vowels",
     "uk": "Contemporary standard Southern British English, non-rhotic",
@@ -128,3 +148,16 @@ def stream_voice(text, voice, mood, accent="role", strength="light"):
         if rate != 24000:
             raise ValueError("Unexpected speech sample rate")
         yield samples
+
+
+if __name__ == "__main__":
+    import soundfile as sf
+    for name, (_, _, _, line) in PANEL.items():
+        path = Path(__file__).with_name("voices") / (name + ".wav")
+        if not path.exists():
+            samples, rate, device = design(line, name, "role", "role", "strong")
+            if not 1 < len(samples)/rate < 10:
+                raise ValueError(name)
+            sf.write(path.with_suffix(".tmp"), samples, rate, format="WAV")
+            path.with_suffix(".tmp").replace(path)
+            print(name, device, len(samples)/rate, flush=True)
