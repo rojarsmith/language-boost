@@ -45,6 +45,7 @@ def analyze(ref,own,query):
     path=align(x,y)
     units=[]
     previous=None
+    voiceless=[]
     for phrase in query["accent_phrases"]:
         for mora in phrase["moras"]+[phrase.get("pause_mora")]:
             if mora:
@@ -52,6 +53,7 @@ def analyze(ref,own,query):
                 if name in ("ア","イ","ウ","エ","オ") and previous==mora["vowel"]:
                     name="ー"
                 previous=mora["vowel"]
+                voiceless.append(mora.get("vowel") in ("I","U"))
                 units.append((name,(mora.get("consonant_length") or 0)+mora["vowel_length"]))
     if not units:
         raise HTTPException(422,"找不到跟讀音拍")
@@ -64,8 +66,12 @@ def analyze(ref,own,query):
         kind={"ッ":"促音","ン":"撥音","ー":"長音","、":"停頓"}.get(name,"短音")
         if i and name in ("ア","イ","ウ","エ","オ") and name==units[i-1][0]:
             kind="長音"
+        if any(c in name for c in "ャュョ"):
+            kind="拗音"
+        elif voiceless[i] and kind=="短音":
+            kind="無聲化"
         delta=round(20*((v-u)-(r-l)*len(y)/len(x)))
-        rows.append(dict(name=name,kind=kind,delta=delta,
+        rows.append(dict(name=name,kind=kind,delta=delta,unvoiced=voiceless[i],
                          ref=[int(a+l)*.02,int(a+r)*.02],own=[int(b+u)*.02,int(b+v)*.02]))
     return dict(units=rows,rate=round(len(units)/(.02*len(y)),1),
                 referenceRate=round(len(units)/(.02*len(x)),1))

@@ -1,0 +1,59 @@
+@media(min-width:761px){
+  main nav{gap:4px;flex-wrap:nowrap;overflow:auto}
+  main nav button{padding-inline:8px;flex:none;font-size:15px}
+}
+#course45{display:flex;flex-direction:column;gap:12px}
+#course45>.row{align-items:flex-end}
+#course45 p,#career45 p,#tts45 p,#coach45 p{padding:0;max-width:none;background:transparent}
+#path45 p[lang=ja]{padding:10px 0 10px 14px;border-left:3px solid #438874;font-size:19px}
+#tts45>.row{margin-bottom:12px}
+#call p{background:transparent;color:white;margin:6px auto;padding:5px}
+#call #callTools45 button{color:#183c38;background:#fffefa}
+#modes45{margin:0 0 14px;align-items:end}
+#modes45 label{margin-right:auto}
+#io45,#course45,#coach45:not(:empty){padding:18px;border-radius:18px;background:#eff5ef;margin-bottom:16px}
+#career45,#path45,#timbre45,#io45{min-width:0;overflow-wrap:anywhere}
+#io45 label{min-width:0;flex:1}
+#io45 select,#timbre45 select,#modes45 select{max-width:100%}
+#jobs45{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:16px;margin:20px 0}
+#jobs45 article{display:flex;flex-direction:column;gap:8px;padding:20px;border:1px solid #d3e3d9;border-radius:20px;background:#fffefa}
+#jobs45 h3,#jobs45 p,#path45 h3,#path45 p{margin:2px 0 8px}
+#jobs45 .row{margin-top:auto;justify-content:space-between}
+#jobs45 .row button:last-child,#call #hang{background:#18594e;color:white}
+#jobs45 small,#career45>small{letter-spacing:.09em;color:#31705a}
+#path45 .row,#notebook45>div,#callTools45{margin-top:14px}
+#notebook45>div{border-top:1px solid #ccd9d4;padding-top:12px}
+#notebook45{max-height:480px;overflow:auto}
+#notebook45 :is(textarea,select),#timbre45 input{display:block;width:100%;margin-bottom:8px}
+#timbre45 output,#timbre45 small,#notebook45 small,#coach45 small{display:block;margin:10px 0}
+.moras45{display:flex;gap:5px;overflow:auto;margin:12px 0}
+.moras45 button{flex:none}
+.moras45 button small{margin:3px 0;font-size:12px}
+#call[open]{padding:20px 12px;overflow:auto}
+#call>div{max-width:680px;width:100%;min-width:0;margin:auto}
+#call #stage{margin:auto;max-width:100%}
+#camera45{margin:auto;max-width:580px}
+#callTools45{justify-content:center}
+#call #hang{background:#a44332}
+#call #waves45{width:94%;height:66px;max-width:530px}
+#call #sub45,#gloss45{max-height:18vh;overflow:auto;line-height:1.65}
+#sub45 .word{color:#fff;background:transparent}
+#sub45 .word.reading{background:#ffd7a0;color:#27362f}
+#call #sub45 .row{justify-content:center}
+#talk.blind45 :is(#advice,#hint,#help,#show,#draft,#caption,#cueInfo){display:none!important}
+body.night45{background:#10221f;color:#e8f0e9;color-scheme:dark}
+.night45 :is(main,article,aside,section,footer,nav,details,#log,#io45,#course45,#coach45,#jobs45 article,#engineResult,#lanPanel,#caption,.feedback,.plot,#talk.inSession footer){background-color:#192f2b;color:#e6eee9;border-color:#37524b}
+.night45 :is(button,input,select,textarea,#log p,#log p.mine,.word){background:#263f39;color:#f1f6f2;border-color:#506e62}
+.night45 :is(h1,h2,h3,b,strong,label,small,p,summary,#status,#empty,#jobs45 small,.tip){color:#c6ddd3}
+.night45 :is(button[aria-pressed=true],.primary,.reading){background:#92d8bc;color:#112e23}
+.night45 a{color:#b5e5d1}
+@media(max-width:720px){
+  #io45 .row{display:grid;grid-template-columns:minmax(0,1fr)}
+  #modes45 label{flex:1 1 100%}
+  #modes45 button,#callTools45 button{flex:1;padding:8px}
+  #call #caller{font-size:20px;margin:10px}
+  #callTools45{position:sticky;bottom:64px;background:#123b36;padding:6px;border-radius:16px}
+  #call #hang{position:sticky;bottom:8px;min-width:150px}
+  #call #waves45{height:45px}
+  #path45 .row{gap:4px}
+}

@@ -33,6 +33,17 @@ async def detect(ws, host):
     detector = Detector((await asyncio.to_thread(get_vad_model)).session)
     await ws.accept()
     pause={"quick":14,"normal":24,"relaxed":45}.get(ws.query_params.get("pause"),24)
+    adaptive=ws.query_params.get("pause")=="adaptive"
+    lang="en" if ws.query_params.get("lang")=="en" else "ja"
+    partial=None
+    def transcribe(raw):
+        import runtime,time
+        start=time.perf_counter()
+        try:
+            value=runtime.recognize(np.frombuffer(raw,dtype="<f4"),lang)
+            return value,round((time.perf_counter()-start)*1000)
+        except Exception:
+            return "",0
     lead = deque(maxlen=11)
     speech = []
     loud = quiet = 0
@@ -60,6 +71,23 @@ async def detect(ws, host):
                 continue
             speech.append(packet)
             quiet = quiet+1 if probability<.32 else 0
+            if adaptive:
+                if quiet==0:
+                    partial=None
+                if quiet==4 and len(speech)>=12:
+                    partial=asyncio.create_task(asyncio.to_thread(transcribe,b"".join(speech)))
+                text,ms=partial.result() if partial and partial.done() else ("",0)
+                import re
+                hesitating=bool(re.search(r"(えっと|えーと|あの|その|うーん|それで|けど|から|は|を|が|and|um|well)[、。,.… ]*$",text,re.I))
+                pause=46 if hesitating else (11 if text else 20)
+                if hesitating and quiet==20:
+                    await ws.send_text("thinking")
+                if quiet>=pause and text:
+                    await ws.send_json(dict(final=text,pause=quiet*32,asr=ms))
+                    speech=[]
+                    quiet=loud=0
+                    partial=None
+                    continue
             if len(speech) % 96 == 0 and quiet < 5:
                 await ws.send_text("preview")
                 await ws.send_bytes(b"".join(speech))
@@ -67,6 +95,7 @@ async def detect(ws, host):
             if quiet>=pause or (len(speech)>830 and quiet>=12) or len(speech)>=937:
                 await ws.send_bytes(b"".join(speech))
                 speech = []
+                partial=None
                 quiet = loud = 0
     except WebSocketDisconnect:
         pass

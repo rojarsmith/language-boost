@@ -83,6 +83,9 @@ def database():
                 id TEXT PRIMARY KEY, created TEXT, role TEXT, lang TEXT, level TEXT,
                 scene TEXT, lines TEXT, report TEXT, memory TEXT)""")
             con.executescript("""
+        CREATE TABLE IF NOT EXISTS recall45(role TEXT,lang TEXT,enabled INTEGER,PRIMARY KEY(role,lang));
+        CREATE TABLE IF NOT EXISTS notes45(id INTEGER PRIMARY KEY AUTOINCREMENT,role TEXT,lang TEXT,
+            kind TEXT,body TEXT,sid TEXT);
         CREATE TABLE IF NOT EXISTS minutes(sid TEXT PRIMARY KEY,body TEXT);
         CREATE TABLE IF NOT EXISTS outcomes(day TEXT,axis INTEGER,points REAL,total INTEGER);
         CREATE TABLE IF NOT EXISTS feedback(sid TEXT,idx INTEGER,detail TEXT,PRIMARY KEY(sid,idx));
@@ -125,7 +128,53 @@ def record(sid):
     return result
 
 
+def enabled45(con,role,lang):
+    state=con.execute("SELECT enabled FROM recall45 WHERE role=? AND lang=?",(role,lang)).fetchone()
+    return not state or bool(state[0])
+
+
+class Note45(BaseModel):
+    kind:Literal["個人","事件","學習","待續","心情"]="個人"
+    body:str=Field(default="",max_length=180)
+    id:int=0
+    enabled:bool|None=None
+
+
+@router.get("/notes45/{role}/{lang}")
+def notes45(role:str,lang:Literal["ja","en"]):
+    if role not in ROLES:
+        raise HTTPException(404)
+    with database() as db:
+        pair=(role,lang)
+        rows=db.execute("SELECT id,kind,body FROM notes45 WHERE role=? AND lang=? ORDER BY id DESC",pair)
+        count=db.execute("""SELECT COUNT(*) FROM sessions WHERE role=? AND lang=? AND memory IS NOT NULL
+            AND NOT EXISTS(SELECT 1 FROM rooms WHERE rooms.sid=sessions.id)""",pair).fetchone()[0]
+        return dict(enabled=enabled45(db,*pair),notes=[dict(r) for r in rows],count=count)
+
+
+@router.post("/notes45/{role}/{lang}")
+def change45(role:str,lang:Literal["ja","en"],note:Note45):
+    if role not in ROLES:
+        raise HTTPException(404)
+    with database() as db:
+        pair=(role,lang)
+        if note.enabled is not None:
+            db.execute("INSERT OR REPLACE INTO recall45 VALUES(?,?,?)",(*pair,int(note.enabled)))
+        elif note.id:
+            args=(note.id,*pair)
+            if note.body.strip():
+                db.execute("UPDATE notes45 SET kind=?,body=? WHERE id=? AND role=? AND lang=?",(note.kind,note.body.strip(),*args))
+            else:
+                db.execute("DELETE FROM notes45 WHERE id=? AND role=? AND lang=?",args)
+        elif note.body.strip():
+            db.execute("INSERT INTO notes45(role,lang,kind,body) VALUES(?,?,?,?)",(*pair,note.kind,note.body.strip()))
+    return notes45(role,lang)
+
+
 def memories(role, lang, topic=""):
+    with database() as db:
+        if not enabled45(db,role,lang):
+            return []
     with database() as con:
         rows = con.execute("""SELECT memory FROM sessions WHERE role=? AND lang=?
             AND memory IS NOT NULL AND NOT EXISTS (SELECT 1 FROM rooms WHERE sid=sessions.id) ORDER BY rowid DESC""", (role, lang))
@@ -167,6 +216,14 @@ def instructions(row, lines, hint=False):
     topic = row["scene"] + " " + (lines[-1] if lines else "")
     data = dict(scene=row["scene"], prior=memories(row["role"],row["lang"],topic),
                 profile=profile, conversation=context(lines))
+    recall=notes45(row["role"],row["lang"])
+    if not recall["enabled"]:
+        data["profile"]={}
+    elif recall["notes"]:
+        data["personal_notes"]=[[n["kind"],n["body"][:100]] for n in recall["notes"][:6]]
+        prompt+=" Refer to one relevant saved plan or feeling naturally, without assuming its current status."
+    if not hint and row["lang"]=="ja":
+        prompt+=" Use simple familiar words for beginners, contractions and idioms for advanced learners. Vary reactions, sometimes use えっと or そうですね. Ask for clarification if speech seems incomplete."
     if not row.get("members") and data["prior"]:
         with database() as db:
             count=db.execute("""SELECT count(*) FROM sessions WHERE role=? AND lang=? AND memory IS NOT NULL
@@ -230,7 +287,8 @@ def begin(data: Setup):
     role = ROLES[data.role]
     sid = uuid4().hex
     past = memories(data.role, data.lang)
-    fixed = data.lang == "ja" and data.level == "beginner" and data.scene == role[1][0]
+    recall=notes45(data.role,data.lang)
+    fixed = not (recall["enabled"] and recall["notes"]) and data.lang == "ja" and data.level == "beginner" and data.scene == role[1][0]
     if data.mission in journey.DAYS:
         scene = journey.DAYS[data.mission]
         with database() as con:
@@ -269,7 +327,9 @@ def spoken_tokens(source, members):
 
 def room_prompt(row, lines, speaker, previous, ask):
     members = row["members"]
-    style = learning.profile(speaker,"ja")["style"]
+    with database() as con:
+        enabled=enabled45(con,speaker,"ja")
+    style = learning.profile(speaker,"ja")["style"] if enabled else ""
     direction = ("他の参加者を名指しせず、学習者本人に短い質問を一つだけしてください。" if ask else
                  "質問や依頼は禁止。自分の立場から具体的な意見を一つ、言い切りで述べてください。")
     prompt = (f"あなたは{alias(speaker)}。{ROLES[speaker][3]} "
@@ -283,6 +343,8 @@ def room_prompt(row, lines, speaker, previous, ask):
         else:
             history.extend([alias(t["role"]),t["text"][:120]] for t in row["turns"][i//2])
     history.extend([alias(t["role"]),t["text"]] for t in previous)
+    if row["scene"].startswith("職場｜"):
+        prompt+=["具体的な制約を確認する。","根拠を疑い、具体的に反論する。","急な仕様変更を提示する。","期限と責任者について合意を求める。"][(len(lines)//2+len(previous))%4]
     return prompt, dict(scene=row["scene"], speakers=[ROLES[k][0] for k in members],
                         style=style, conversation=history[-10:])
 
@@ -430,14 +492,30 @@ def finish(sid: str):
         prompt = """你是語言教練。依據學員回答，以繁體中文寫簡短學習報告，例句沿用練習語言。
 列出具體優點、引用一句原話並給自然改寫與理由、下次練習題。若原話自然，明確肯定，僅給替代表達。不可臆測發音、流暢度或杜撰錯誤。
 語音辨識可能有誤。遇到不通順的詞，請標為「請確認辨識文字」，不要推測詞義或據此糾錯。"""
+        if row["scene"].startswith("職場｜"):
+            prompt+=" 分別評估技術說明、敬語，給更自然的職場日語例句。"
         result = generate(prompt, dict(scene=row["scene"], language=row["lang"], answers=sample), 520)
         report += "\n\n" + result
         memory = row["scene"][:40] + " · 練習原文 " + " / ".join(s[:50] for s in answers[-2:])
     else:
         report += "\n尚無回答，下一次試著先用一句話回應。"
     with database() as con:
-        con.execute("UPDATE sessions SET report=?,memory=? WHERE id=? AND lines=? AND report IS NULL",
-                    (report, memory, sid, row["lines"]))
+        keep=enabled45(con,row["role"],row["lang"])
+        updated=con.execute("UPDATE sessions SET report=?,memory=? WHERE id=? AND lines=? AND report IS NULL",
+                    (report, memory if keep else None, sid, row["lines"])).rowcount
+        if updated and keep and answers and not row.get("members"):
+            for kind,pattern in [("心情","嬉し|悲し|楽し|緊張|心配|疲れ|不安"),("待續","明日|来週|予定|つもり|今度|next week|tomorrow"),
+                                 ("個人","趣味|好き|住ん|出身|仕事は"),("事件","昨日|先週|行きました|yesterday")]:
+                hit=next((s for s in reversed(answers) if re.search(pattern,s,re.I)),None)
+                if hit:
+                    con.execute("INSERT INTO notes45(role,lang,kind,body,sid) VALUES(?,?,?,?,?)",
+                                (row["role"],row["lang"],kind,hit[:180],sid))
+            for item in con.execute("SELECT detail FROM feedback WHERE sid=? ORDER BY idx DESC LIMIT 4",(sid,)):
+                detail=json.loads(item[0])
+                if detail.get("severity") in ("major","minor") and detail.get("topic"):
+                    con.execute("INSERT INTO notes45(role,lang,kind,body,sid) VALUES(?,?,?,?,?)",
+                                (row["role"],row["lang"],"學習",detail["topic"][:180],sid))
+                    break
     saved = record(sid)
     if not saved["report"]:
         raise HTTPException(409, "對話已有新回答，請重試")
@@ -466,6 +544,7 @@ def read(sid: str):
 @router.post("/forget/{sid}")
 def forget(sid: str):
     with database() as con:
+        con.execute("DELETE FROM notes45 WHERE sid=?",(sid,))
         con.execute("DELETE FROM minutes WHERE sid=?",(sid,))
         con.execute("DELETE FROM feedback WHERE sid=?",(sid,))
         con.execute("DELETE FROM rooms WHERE sid=?",(sid,))

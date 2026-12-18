@@ -9,12 +9,12 @@ function interrupt(){
   player.dispatchEvent(new Event('cancelqueue'));
 }
 function speechData(text){
-  return {role:ui.role.value,voice:ui.voice.value,mood:ui.mood.value,text};
+  return {role:ui.role.value,voice:ui.voice.value,mood:ui.mood.value,text,pitch:ui.lang.value==='ja'?voice45(ui.role.value).tone:0};
 }
 function timing(){
   const m=metrics.at(-1);
   if(!m) return;
-  ui.timing.textContent=[['辨識',m.asr],['首字',m.token],['首段合成',m.tts],['首段播放',m.audio],['含停頓估計',m.total]]
+  ui.timing.textContent=[[m.overlap?'停頓期間辨識':'辨識',m.asr],['首字',m.token],['首段合成',m.tts],['首段播放',m.audio],['含停頓估計',m.total]]
     .filter(([,t])=>t!=null).map(([k,t])=>k+' '+Math.round(t)+' ms').join(' · ');
 }
 function playBlob(blob,rate){
@@ -22,7 +22,7 @@ function playBlob(blob,rate){
   player.src=url=URL.createObjectURL(blob);
   playingClip(blob,blob.speech);
   audioKey=null;
-  player.playbackRate=rate;
+  player.playbackRate=speed45(blob.speech?.role,rate);
   return player.play();
 }
 function waitEnded(){
@@ -34,14 +34,14 @@ function waitEnded(){
     for(const ev of ['ended','cancelqueue','error']) player.addEventListener(ev,done);
   });
 }
-async function send(asr){
+async function send(asr,overlap=false){
   const text=ui.answer.value.trim();
   if(!text) throw Error('請錄音或輸入回答');
   interrupt();
   const ticket=generation;
   const turnIndex=lines.length+1;
   status('正在思考…');
-  const mark=performance.now(), sample={asr,endpoint:mic?.auto?endpointDelay:0};
+  const mark=performance.now(), sample={asr,overlap,endpoint:mic?.auto?endpointDelay:0};
   metrics.push(sample);
   if(metrics.length>30) metrics.shift();
   timing();
@@ -62,7 +62,7 @@ async function send(asr){
     if(!part.trim()||ticket!==generation) return;
     // Synthesize one part ahead while the previous part plays.
     const key=speaker;
-    const data=key?{role:key,voice:'voicevox',text:part.trim()}:speechData(part.trim());
+    const data=key?castSpeech45(key,part.trim()):speechData(part.trim());
     const ready=synthesis=synthesis.then(async()=>{
       if(ticket!==generation) return;
       const before=performance.now();
@@ -81,7 +81,7 @@ async function send(asr){
       await playBlob(blob,parseFloat(ui.rate.value));
       if(sample.audio==null){
         sample.audio=performance.now()-mark;
-        sample.total=asr!=null?sample.audio+asr+sample.endpoint:null;
+        sample.total=asr!=null?sample.audio+(overlap?0:asr)+sample.endpoint:null;
         timing();
         if(mic?.auto) mic.node.port.postMessage('resume');
       }
@@ -145,7 +145,7 @@ async function send(asr){
 
 function openVad(){
   return new Promise((resolve,reject)=>{
-    const socket=new WebSocket((remoteDevice?'wss://':'ws://')+location.host+'/vad?pause='+ui.pause.value);
+    const socket=new WebSocket((remoteDevice?'wss://':'ws://')+location.host+'/vad?pause='+ui.pause.value+'&lang='+ui.lang.value);
     socket.binaryType='arraybuffer';
     const timer=setTimeout(()=>{socket.close();reject(Error('timeout'));},9000);
     socket.onopen=()=>{clearTimeout(timer);resolve(socket);};
@@ -157,7 +157,7 @@ async function capture(auto,callback){
   if(!auto) interrupt();
   let stream,context,ws;
   try{
-    stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true}});
+    stream=await navigator.mediaDevices.getUserMedia({audio:{...(ui.input45.value?{deviceId:{ideal:ui.input45.value}}:{}),channelCount:1,echoCancellation:true,noiseSuppression:true}});
     context=new AudioContext({sampleRate:16000});
     await context.resume();
     await context.audioWorklet.addModule('/capture.js');
@@ -168,10 +168,22 @@ async function capture(auto,callback){
       ws=await openVad();
     }
     mic={stream,context,node,auto,ws,lab:!!callback};
+    if(auto){mic.meter=context.createAnalyser();mic.meter.fftSize=256;source.connect(mic.meter);}
     stream.getAudioTracks()[0].onended=()=>{if(mic?.node===node) closeMic();};
     let partial=false,previewing=false,utterance=0;
     function process(data){
       if(mic?.node!==node) return;
+      if(data==='thinking'){
+        ui.draft.textContent='還在聽，請繼續…';
+        if(!busy&&ui.lang.value==='ja'&&ui.voice.value==='voicevox'&&!grouped()){
+          const n=utterance;
+          api('speak',{voice:'voicevox',role:ui.role.value,text:'うん。'}).then(blob=>{
+            if(n===utterance&&mic?.node===node&&player.paused) playBlob(blob,1).catch(()=>{});
+          }).catch(()=>{});
+        }
+        return;
+      }
+      if(typeof data==='string'&&data.startsWith('{')) data=JSON.parse(data);
       if(data==='preview'){partial=true;return;}
       if(partial){
         partial=false;
@@ -193,7 +205,7 @@ async function capture(auto,callback){
       }
       utterance++;
       ui.draft.textContent='';
-      endpointDelay={quick:448,normal:768,relaxed:1440}[ui.pause.value];
+      endpointDelay=data.pause||{quick:448,normal:768,relaxed:1440,adaptive:640}[ui.pause.value];
       node.port.postMessage('hold');
       speaking=false;
       if(busy){
@@ -206,9 +218,13 @@ async function capture(auto,callback){
           if(callback) return await callback(data);
           status('正在辨識…');
           const start=performance.now();
-          ui.answer.value=(await api('listen/'+ui.lang.value,data)).text;
-          if(auto&&mic?.node===node) await send(performance.now()-start);
+          ui.answer.value=data.final||(await api('listen/'+ui.lang.value,data)).text;
+          if(auto&&mic?.node===node) await send(data.asr??performance.now()-start,!!data.final);
         }catch(e){
+          if(auto&&!ui.answer.value&&ui.lang.value==='ja'&&mic?.node===node){
+            const retry=await api('speak',{voice:'voicevox',role:ui.role.value,text:'ごめんなさい、もう一度お願いします。'}).catch(()=>null);
+            if(retry&&mic?.node===node) await playBlob(retry,1);
+          }
           if(ui.answer.value) closeMic();
           if(callback) ui.labState.textContent=e.message;
           throw e;

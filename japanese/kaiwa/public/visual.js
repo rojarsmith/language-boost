@@ -82,7 +82,8 @@ function portrait(tile,t,active,mouth,mood){
   const suit=[1,2,8,11].includes(venue);
   const jacket=suit?['#293c53','#504857','#3c5258'][i%3]:wardrobe[i];
   oval(g,157,375,210,101,jacket);
-  g.save();g.translate(0,nod);
+  g.save();g.translate(active?1.5*Math.sin(phase*1.2):0,nod);
+  g.translate(157,anchors[i][2]);g.rotate((active ? .012 : .005)*Math.sin(phase*.9));g.translate(-157,-anchors[i][2]);
   const size=sheet.width/4;
   g.drawImage(sheet,(i%4)*size+1,Math.floor(i/4)*size+3,size-2,sheet.height/4-6,0,0,314,314);
   const [x,y,eye]=anchors[i];
@@ -123,7 +124,7 @@ function portrait(tile,t,active,mouth,mood){
 }
 function animateStage(t){
   requestAnimationFrame(animateStage);
-  if(document.hidden||ui.talk.hidden||!tiles.length||ui.call.open||t-lastFrame<30) return;
+  if(document.hidden||ui.talk.hidden||!tiles.length||ui.call.open&&ui.camera45.hidden||t-lastFrame<30) return;
   if(t-lastFrame>500){frameStart=t;frames=0;}
   lastFrame=t;
   if(t-frameStart>1000){fps=Math.round(frames*1000/(t-frameStart));frames=0;frameStart=t;}

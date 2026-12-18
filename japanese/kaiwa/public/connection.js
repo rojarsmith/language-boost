@@ -72,6 +72,7 @@ async function refreshEngines(){
   if(remoteDevice) return;
   const [data,network]=await Promise.all([api('engines'),api('lan')]);
   paintServices(data);paintLan(network);
+  await ttsTable45();
 }
 async function engineAction(action){
   const key=ui.provider.value;

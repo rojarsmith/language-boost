@@ -80,6 +80,7 @@ def update(sid: str,note: Note):
                 AND NOT EXISTS (SELECT 1 FROM rooms WHERE sid=sessions.id)""",
                 (note.text.strip() or None,sid)).rowcount:
             raise HTTPException(404,"只能修改一對一已結束的練習")
+        db.execute("DELETE FROM notes45 WHERE sid=?",(sid,))
     return {"ok":True}
 
 

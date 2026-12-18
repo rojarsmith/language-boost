@@ -39,9 +39,11 @@ async function compareBeats(){
   tag('small','波形上方是示範，下方是跟讀。相對節奏差達 80 ms 或音高差達 3 個半音時標橘色，供重聽參考。音拍位置為估計，漏字或多讀時可能偏移。',ui.beats);
   const clips=tag('div','',ui.beats);
   let difference=0,matched=0;
+  const details45=[];
   for(const unit of result.units){
     const a=contour(reference,unit.ref),b=contour(own,unit.own);
     const tone=a==null||b==null?null:Math.round(b-a);
+    details45.push({...unit,tone,a,b});
     const button=tag('button',unit.name+' '+unit.kind,ui.beats);
     difference=Math.max(difference,Math.abs(unit.delta));
     if(Math.abs(unit.delta)>=80||Math.abs(tone)>=3) button.className='flag';
@@ -54,6 +56,7 @@ async function compareBeats(){
       tag('button','停止',clips).onclick=()=>source?.stop();
     };
   }
+  analyze45(details45,result);
   logOutcome(2,matched/result.units.length);
   writeLocal('speech',[...readLocal('speech',[]),{example:Number(ui.example.value),pauses:own.pauses,difference}].slice(-30));
 }

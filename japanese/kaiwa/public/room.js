@@ -17,7 +17,7 @@ function primeVoice(role){
     if(!busy&&!mic&&player.paused){
       try{
         if(!(await api('prime/'+role+'/'+index,{})).ready) return;
-        if(++index===4){primed.add(role);return;}
+        if(++index===6){primed.add(role);return;}
       }catch{return;}
     }
     if(ui.role.value===role) primeTimer=setTimeout(tick,1200);
@@ -80,7 +80,8 @@ function roster(){
     const b=tag('button','▷ '+roles[key].name,ui.cast);
     b.dataset.role=key;
     b.title='試聽固定聲線';
-    tag('small','VOICEVOX:'+(roles[key].speaker||'未連線'),b);
+    const v=voice45(key).voice;
+    tag('small',v==='voicevox'?'VOICEVOX:'+(roles[key].speaker||'未連線'):v==='qwen'?'Qwen3-TTS':voices.ja[v],b);
     b.onclick=()=>run(()=>preview(key));
     ui.target.add(new Option(roles[key].name,key));
   }
@@ -121,7 +122,7 @@ async function replayParts(parts){
   interrupt();
   const ticket=generation;
   for(const part of parts){
-    const blob=await api('speak',{voice:'voicevox',...part});
+    const blob=await api('speak',castSpeech45(part.role,part.text));
     if(ticket!==generation) return;
     highlight(part.role);
     await playBlob(blob,parseFloat(ui.rate.value));

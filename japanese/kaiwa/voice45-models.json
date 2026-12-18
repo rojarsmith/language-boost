@@ -1,0 +1,30 @@
+{
+  "sb": {
+    "model": "litagin/style_bert_vits2_jvnv",
+    "files": {
+      "jvnv-F1-jp/config.json": "d310da5c1e9b095a833591b4bc07209631d6edece263da88e597aaf7f9984d3d",
+      "jvnv-F1-jp/jvnv-F1-jp_e160_s14000.safetensors": "a90fa6c9444d9235c9ec4db99daf7c5c6a21cc26ca141b4c48455d66a3257d01",
+      "jvnv-F1-jp/style_vectors.npy": "1f959bb45ed0922efc31ff24e9147253814f42cb1d2d1e2bb10391a9df368489"
+    }
+  },
+  "bert": {
+    "model": "ku-nlp/deberta-v2-large-japanese-char-wwm",
+    "files": {
+      "config.json": "8f387ab4c6b36e47c7071327c7a42099002781279b00a7e6a7fe88f3da237a3f",
+      "model.safetensors": "2630f547d018524a7b03506a42c700cbac49e29bdc441845b0615bfb3b5d74d2",
+      "special_tokens_map.json": "b6d346be366a7d1d48332dbc9fdf3bf8960b5d879522b7799ddba59e76237ee3",
+      "tokenizer_config.json": "1cc5203f09ecac12bb7a98a05cb9c2e39a9e37a113a7d85d12542ef29190583b",
+      "vocab.txt": "902cbd7e218aaf23a72955533293ceac12fcc4e010ad98c0c14757b94ce7abb6"
+    }
+  },
+  "gpt": {
+    "model": "lj1995/GPT-SoVITS",
+    "files": {
+      "chinese-hubert-base/config.json": "c3e5060a1277e0f078cc6be9da4528a605dba6ece93018981fe2c820e5c7b103",
+      "chinese-hubert-base/preprocessor_config.json": "dcd684124d06722947939d41ea6ae58dbf10968c60a11a29f23ddc602c64a29b",
+      "chinese-hubert-base/pytorch_model.bin": "24164f129c66499d1346e2aa55f183250c223161ec2770c0da3d3b08cf432d3c",
+      "gsv-v2final-pretrained/s1bert25hz-5kh-longer-epoch=12-step=369668.ckpt": "732f94e63b148066e24c7f9d2637f3374083e637635f07fbdb695dee20ddbe1f",
+      "gsv-v2final-pretrained/s2G2333k.pth": "924fdccaa3c574bf139c25c9759aa1ed3b3f99e19a7c529ee996c2bc17663695"
+    }
+  }
+}

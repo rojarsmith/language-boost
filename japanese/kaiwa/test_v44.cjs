@@ -12,7 +12,7 @@ const post=async(path,data={})=>{
   assert.deepEqual(info.ips,['127.0.0.1']);
   if(!info.url) info=await post('/lan/start',{ip:'127.0.0.1'});
   const crypto=require('node:crypto');
-  const cert=new crypto.X509Certificate(require('node:fs').readFileSync(require('node:path').join(__dirname,'../../.tmp/kaiwa-tls/127.0.0.1.pem')));
+  const cert=new crypto.X509Certificate(require('node:fs').readFileSync(require('node:path').join(process.env.KAIWA_TEST_DIR||require('node:path').resolve(__dirname,'../../.tmp'),'kaiwa-tls/127.0.0.1.pem')));
   const pin=crypto.createHash('sha256').update(cert.publicKey.export({format:'der',type:'spki'})).digest('base64');
   const browser=await chromium.launch({channel:'chrome',args:['--ignore-certificate-errors-spki-list='+pin,'--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']});
   const errors=[];

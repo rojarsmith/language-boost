@@ -8,6 +8,8 @@ let roles, sid, lines=[], finished=false, busy=false, revealed=-1;
 let mic, speaking=false, audioKey, url, error='', progress='';
 function controls(){
   const active=sid&&!finished;
+  ui.focus45.disabled=busy||!!mic||!!active;
+  for(const el of [ui.hear45,ui.store45,ui.reset45,ui.devices45])el.disabled=busy||!!mic;
   ui.talk.classList.toggle("inSession",!!active);
   const manual=mic&&!mic.auto;
   for(const id of ['role','lang','scene','level','start','mission']) ui[id].disabled=busy||!!active;
@@ -83,6 +85,10 @@ function configure(){
   if(ui.lang.value==='ja'&&role.speaker) options.unshift(['voicevox','固定聲線 · '+role.speaker]);
   if(ui.lang.value==='ja') options.push(['qwen','Qwen3-TTS · 情感']);
   ui.voice.replaceChildren(...options.map(([k,v])=>new Option(v,k)));
+  ui.actor45.value=ui.role.value;
+  editVoice45();
+  if(ui.lang.value==='ja') applyVoice45();
+  ui.notebook45.hidden=true;
   credit();
   primeVoice(ui.role.value);
   ui.past.replaceChildren();
@@ -90,6 +96,7 @@ function configure(){
 }
 function credit(){
   ui.moodLabel.hidden=ui.voice.value!=='qwen';
+  if(['style','gpt'].includes(ui.voice.value)){ui.credit.textContent=ui.voice.selectedOptions[0].textContent;return;}
   ui.credit.textContent=ui.voice.value==='qwen'?'情感模式 · 首次合成較慢':ui.voice.value==='voicevox'?'VOICEVOX:'+roles[ui.role.value].speaker:'Kokoro · 本機語音';
 }
 function clearSession(){
@@ -169,7 +176,7 @@ async function play(){
   }
   playingClip(lastVoice,data);
   player.currentTime=0;
-  player.playbackRate=parseFloat(ui.rate.value);
+  player.playbackRate=speed45(data.role,parseFloat(ui.rate.value));
   try{await player.play();}catch{throw Error('請點「重播」播放聲音');}
 }
 function closeMic(){
@@ -197,7 +204,7 @@ async function startPractice(day,branch=null){
   clearSession();
   status('準備對話…');
   const group=grouped();
-  if(!day&&ui.adapt.checked) await adaptLevel();
+  if(!day&&ui.adapt.checked&&!group) await adaptLevel();
   if(ui.place.value==='auto'&&!day&&ui.environment.value==='quiet') sceneSound(venues[chooseVenue()][1]);
   const row=await api('begin',{branch,role:group?members[0]:ui.role.value,members:group?members:[],lang:ui.lang.value,level:ui.level.value,mission:day||ui.mission.value,scene});
   sid=row.id;
@@ -251,7 +258,7 @@ ui.forget.onclick=()=>run(async()=>{
 });
 ui.send.onclick=()=>run(send);
 ui.answer.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing) ui.send.click();};
-ui.rate.onchange=()=>player.playbackRate=parseFloat(ui.rate.value);
+ui.rate.onchange=()=>player.playbackRate=speed45(activeClip?.role,parseFloat(ui.rate.value));
 ui.lang.onchange=ui.role.onchange=()=>{ui.mission.value='';clearSession();configure();};
 ui.scene.oninput=ui.level.onchange=clearSession;
 ui.mood.onchange=ui.voice.onchange=()=>{credit();if(sid) run(play);};
@@ -262,6 +269,7 @@ ui.help.onclick=()=>run(async()=>{status('正在準備提示…');ui.hint.textCo
 run(async()=>{
   roles=await api('roles');
   setupConnection();
+  setup45();
   setupVisual();
   setupCaption();
   setupMaterial();

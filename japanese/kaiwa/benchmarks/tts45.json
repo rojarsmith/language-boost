@@ -1,0 +1,602 @@
+{
+  "voicevox": {
+    "engine": "voicevox",
+    "hardware": {
+      "name": "NVIDIA GeForce RTX 5070 Ti",
+      "total": 16303,
+      "used": 8959,
+      "load": 21
+    },
+    "rows": [
+      {
+        "text": "今日はいい天気ですね。",
+        "ms": 295,
+        "seconds": 1.6,
+        "rtf": 0.184,
+        "device": "cpu",
+        "used": 8959,
+        "heard": "今日はいい天気ですね。",
+        "match": 1.0
+      },
+      {
+        "text": "駅までどうやって行きますか。",
+        "ms": 335,
+        "seconds": 1.963,
+        "rtf": 0.171,
+        "device": "cpu",
+        "used": 8959,
+        "heard": "駅までどうやって行きますか?",
+        "match": 1.0
+      },
+      {
+        "text": "一緒にお茶を飲みませんか。",
+        "ms": 361,
+        "seconds": 1.952,
+        "rtf": 0.185,
+        "device": "cpu",
+        "used": 8959,
+        "heard": "一緒にお茶を飲みませんか。",
+        "match": 1.0
+      },
+      {
+        "text": "明日は何時に出発しますか。",
+        "ms": 428,
+        "seconds": 2.251,
+        "rtf": 0.19,
+        "device": "cpu",
+        "used": 8959,
+        "heard": "明日は何時に出発しますか?",
+        "match": 1.0
+      },
+      {
+        "text": "もう一度お願いします。",
+        "ms": 332,
+        "seconds": 1.717,
+        "rtf": 0.193,
+        "device": "cpu",
+        "used": 8959,
+        "heard": "もう一度お願いします。",
+        "match": 1.0
+      }
+    ],
+    "cold": {
+      "text": "こんにちは。今日は駅の近くにある小さな喫茶店で、一緒に日本語の練習をしましょう。",
+      "ms": 1361,
+      "seconds": 6.795,
+      "rtf": 0.2,
+      "device": "cpu",
+      "used": 8959,
+      "heard": "こんにちは。今日は駅の近くにある小さな喫茶店で、一緒に日本語の練習をしましょう。",
+      "match": 1.0
+    },
+    "median_ms": 335,
+    "median_rtf": 0.185,
+    "p95_ms": 414.6,
+    "matches": 5
+  },
+  "vv_cuda": {
+    "engine": "vv_cuda",
+    "hardware": {
+      "name": "NVIDIA GeForce RTX 5070 Ti",
+      "total": 16303,
+      "used": 8667,
+      "load": 1
+    },
+    "rows": [
+      {
+        "text": "今日はいい天気ですね。",
+        "ms": 65,
+        "seconds": 1.6,
+        "rtf": 0.041,
+        "device": "cuda",
+        "used": 8879,
+        "heard": "今日はいい天気ですね。",
+        "match": 1.0
+      },
+      {
+        "text": "駅までどうやって行きますか。",
+        "ms": 62,
+        "seconds": 1.963,
+        "rtf": 0.032,
+        "device": "cuda",
+        "used": 8879,
+        "heard": "駅までどうやって行きますか?",
+        "match": 1.0
+      },
+      {
+        "text": "一緒にお茶を飲みませんか。",
+        "ms": 73,
+        "seconds": 1.952,
+        "rtf": 0.037,
+        "device": "cuda",
+        "used": 8879,
+        "heard": "一緒にお茶を飲みませんか。",
+        "match": 1.0
+      },
+      {
+        "text": "明日は何時に出発しますか。",
+        "ms": 72,
+        "seconds": 2.251,
+        "rtf": 0.032,
+        "device": "cuda",
+        "used": 8879,
+        "heard": "明日は何時に出発しますか",
+        "match": 1.0
+      },
+      {
+        "text": "もう一度お願いします。",
+        "ms": 68,
+        "seconds": 1.717,
+        "rtf": 0.04,
+        "device": "cuda",
+        "used": 8879,
+        "heard": "もう一度お願いします。",
+        "match": 1.0
+      }
+    ],
+    "cold": {
+      "text": "こんにちは。今日は駅の近くにある小さな喫茶店で、一緒に日本語の練習をしましょう。",
+      "ms": 17990,
+      "seconds": 6.795,
+      "rtf": 2.648,
+      "device": "cuda",
+      "used": 8884,
+      "heard": "こんにちは。今日は駅の近くにある小さな喫茶店で、一緒に日本語の練習をしましょう。",
+      "match": 1.0
+    },
+    "median_ms": 68,
+    "median_rtf": 0.037,
+    "p95_ms": 72.8,
+    "matches": 5
+  },
+  "vv_dml": {
+    "engine": "vv_dml",
+    "hardware": {
+      "name": "NVIDIA GeForce RTX 5070 Ti",
+      "total": 16303,
+      "used": 7894,
+      "load": 2
+    },
+    "rows": [
+      {
+        "text": "今日はいい天気ですね。",
+        "ms": 123,
+        "seconds": 1.6,
+        "rtf": 0.077,
+        "device": "directml",
+        "used": 8331,
+        "heard": "今日はいい天気ですね。",
+        "match": 1.0
+      },
+      {
+        "text": "駅までどうやって行きますか。",
+        "ms": 215,
+        "seconds": 1.963,
+        "rtf": 0.11,
+        "device": "directml",
+        "used": 8327,
+        "heard": "駅までどうやって行きますか?",
+        "match": 1.0
+      },
+      {
+        "text": "一緒にお茶を飲みませんか。",
+        "ms": 69,
+        "seconds": 1.952,
+        "rtf": 0.035,
+        "device": "directml",
+        "used": 8321,
+        "heard": "一緒にお茶を飲みませんか。",
+        "match": 1.0
+      },
+      {
+        "text": "明日は何時に出発しますか。",
+        "ms": 79,
+        "seconds": 2.251,
+        "rtf": 0.035,
+        "device": "directml",
+        "used": 8321,
+        "heard": "明日は何時に出発しますか。",
+        "match": 1.0
+      },
+      {
+        "text": "もう一度お願いします。",
+        "ms": 70,
+        "seconds": 1.717,
+        "rtf": 0.041,
+        "device": "directml",
+        "used": 8321,
+        "heard": "もう一度お願いします。",
+        "match": 1.0
+      }
+    ],
+    "cold": {
+      "text": "こんにちは。今日は駅の近くにある小さな喫茶店で、一緒に日本語の練習をしましょう。",
+      "ms": 3017,
+      "seconds": 6.795,
+      "rtf": 0.444,
+      "device": "directml",
+      "used": 8324,
+      "heard": "こんにちは。今日は駅の近くにある小さな喫茶店で、一緒に日本語の練習をしましょう。",
+      "match": 1.0
+    },
+    "median_ms": 79,
+    "median_rtf": 0.041,
+    "p95_ms": 196.6,
+    "matches": 5
+  },
+  "kokoro_cuda": {
+    "engine": "kokoro_cuda",
+    "hardware": {
+      "name": "NVIDIA GeForce RTX 5070 Ti",
+      "total": 16303,
+      "used": 8332,
+      "load": 3
+    },
+    "rows": [
+      {
+        "text": "今日はいい天気ですね。",
+        "ms": 300,
+        "seconds": 2.425,
+        "rtf": 0.124,
+        "device": "cuda:0",
+        "used": 10154,
+        "heard": "今日は良い天気ですね。",
+        "match": 0.9
+      },
+      {
+        "text": "駅までどうやって行きますか。",
+        "ms": 110,
+        "seconds": 2.65,
+        "rtf": 0.042,
+        "device": "cuda:0",
+        "used": 10164,
+        "heard": "駅までどうやって行きますか?",
+        "match": 1.0
+      },
+      {
+        "text": "一緒にお茶を飲みませんか。",
+        "ms": 108,
+        "seconds": 2.625,
+        "rtf": 0.041,
+        "device": "cuda:0",
+        "used": 10164,
+        "heard": "一緒にお茶を飲みませんか。",
+        "match": 1.0
+      },
+      {
+        "text": "明日は何時に出発しますか。",
+        "ms": 100,
+        "seconds": 2.825,
+        "rtf": 0.035,
+        "device": "cuda:0",
+        "used": 10121,
+        "heard": "明日は何時に出発しますか",
+        "match": 1.0
+      },
+      {
+        "text": "もう一度お願いします。",
+        "ms": 90,
+        "seconds": 2.375,
+        "rtf": 0.038,
+        "device": "cuda:0",
+        "used": 10109,
+        "heard": "もう一度お願いします。",
+        "match": 1.0
+      }
+    ],
+    "cold": {
+      "text": "こんにちは。今日は駅の近くにある小さな喫茶店で、一緒に日本語の練習をしましょう。",
+      "ms": 17725,
+      "seconds": 7.8,
+      "rtf": 2.272,
+      "device": "cuda:0",
+      "used": 9858,
+      "heard": "今日は京和駅の近くにある小さな喫茶店で一緒に日本語の練習をしましょう",
+      "match": 0.901
+    },
+    "median_ms": 108,
+    "median_rtf": 0.041,
+    "p95_ms": 262.0,
+    "matches": 4
+  },
+  "jf_alpha": {
+    "engine": "jf_alpha",
+    "hardware": {
+      "name": "NVIDIA GeForce RTX 5070 Ti",
+      "total": 16303,
+      "used": 8963,
+      "load": 20
+    },
+    "rows": [
+      {
+        "text": "今日はいい天気ですね。",
+        "ms": 718,
+        "seconds": 2.425,
+        "rtf": 0.296,
+        "device": "cpu",
+        "used": 8962,
+        "heard": "今日はいい天気ですね。",
+        "match": 1.0
+      },
+      {
+        "text": "駅までどうやって行きますか。",
+        "ms": 796,
+        "seconds": 2.65,
+        "rtf": 0.3,
+        "device": "cpu",
+        "used": 8962,
+        "heard": "駅までどうやって行きますか?",
+        "match": 1.0
+      },
+      {
+        "text": "一緒にお茶を飲みませんか。",
+        "ms": 819,
+        "seconds": 2.625,
+        "rtf": 0.312,
+        "device": "cpu",
+        "used": 8961,
+        "heard": "一緒にお茶を飲みませんか",
+        "match": 1.0
+      },
+      {
+        "text": "明日は何時に出発しますか。",
+        "ms": 820,
+        "seconds": 2.825,
+        "rtf": 0.29,
+        "device": "cpu",
+        "used": 8963,
+        "heard": "明日は何時に出発しますか",
+        "match": 1.0
+      },
+      {
+        "text": "もう一度お願いします。",
+        "ms": 702,
+        "seconds": 2.375,
+        "rtf": 0.296,
+        "device": "cpu",
+        "used": 8963,
+        "heard": "もう一度お願いします。",
+        "match": 1.0
+      }
+    ],
+    "cold": {
+      "text": "こんにちは。今日は駅の近くにある小さな喫茶店で、一緒に日本語の練習をしましょう。",
+      "ms": 11300,
+      "seconds": 7.8,
+      "rtf": 1.449,
+      "device": "cpu",
+      "used": 8962,
+      "heard": "今日は京和駅の近くにある小さな喫茶店で一緒に日本語の練習をしましょう",
+      "match": 0.901
+    },
+    "median_ms": 796,
+    "median_rtf": 0.296,
+    "p95_ms": 819.8,
+    "matches": 5
+  },
+  "qwen": {
+    "engine": "qwen",
+    "hardware": {
+      "name": "NVIDIA GeForce RTX 5070 Ti",
+      "total": 16303,
+      "used": 8172,
+      "load": 30
+    },
+    "rows": [
+      {
+        "text": "今日はいい天気ですね。",
+        "ms": 5253,
+        "seconds": 1.76,
+        "rtf": 2.985,
+        "device": "cuda:0",
+        "used": 13591,
+        "heard": "今日はいい天気ですね。",
+        "match": 1.0
+      },
+      {
+        "text": "駅までどうやって行きますか。",
+        "ms": 10387,
+        "seconds": 3.6,
+        "rtf": 2.885,
+        "device": "cuda:0",
+        "used": 13647,
+        "heard": "駅までどうやって行きますか?",
+        "match": 1.0
+      },
+      {
+        "text": "一緒にお茶を飲みませんか。",
+        "ms": 9575,
+        "seconds": 3.52,
+        "rtf": 2.72,
+        "device": "cuda:0",
+        "used": 13653,
+        "heard": "一緒にお茶を飲みませんか?",
+        "match": 1.0
+      },
+      {
+        "text": "明日は何時に出発しますか。",
+        "ms": 12033,
+        "seconds": 4.48,
+        "rtf": 2.686,
+        "device": "cuda:0",
+        "used": 13685,
+        "heard": "明日は何時に出発しますか?",
+        "match": 1.0
+      },
+      {
+        "text": "もう一度お願いします。",
+        "ms": 4084,
+        "seconds": 1.52,
+        "rtf": 2.687,
+        "device": "cuda:0",
+        "used": 13672,
+        "heard": "もう一度お願いします",
+        "match": 1.0
+      }
+    ],
+    "cold": {
+      "text": "こんにちは。今日は駅の近くにある小さな喫茶店で、一緒に日本語の練習をしましょう。",
+      "ms": 48861,
+      "seconds": 9.52,
+      "rtf": 5.132,
+      "device": "cuda:0",
+      "used": 13124,
+      "heard": "こんにちは。今日は駅の近くにある小さな喫茶店で、一緒に日本語の練習をしましょう。",
+      "match": 1.0
+    },
+    "median_ms": 9575,
+    "median_rtf": 2.72,
+    "p95_ms": 11703.8,
+    "matches": 5
+  },
+  "style": {
+    "engine": "style",
+    "hardware": {
+      "name": "NVIDIA GeForce RTX 5070 Ti",
+      "total": 16303,
+      "used": 8962,
+      "load": 20
+    },
+    "rows": [
+      {
+        "text": "今日はいい天気ですね。",
+        "ms": 545,
+        "seconds": 1.463,
+        "rtf": 0.373,
+        "device": "cuda",
+        "used": 8368,
+        "heard": "今日はいい天気ですね。",
+        "match": 1.0
+      },
+      {
+        "text": "駅までどうやって行きますか。",
+        "ms": 277,
+        "seconds": 1.765,
+        "rtf": 0.157,
+        "device": "cuda",
+        "used": 8370,
+        "heard": "駅までどうやって行きますか?",
+        "match": 1.0
+      },
+      {
+        "text": "一緒にお茶を飲みませんか。",
+        "ms": 552,
+        "seconds": 1.707,
+        "rtf": 0.323,
+        "device": "cuda",
+        "used": 8380,
+        "heard": "一緒にお茶を飲みませんか?",
+        "match": 1.0
+      },
+      {
+        "text": "明日は何時に出発しますか。",
+        "ms": 300,
+        "seconds": 2.043,
+        "rtf": 0.147,
+        "device": "cuda",
+        "used": 8381,
+        "heard": "明日は何時に出発しますか?",
+        "match": 1.0
+      },
+      {
+        "text": "もう一度お願いします。",
+        "ms": 153,
+        "seconds": 1.498,
+        "rtf": 0.102,
+        "device": "cuda",
+        "used": 8382,
+        "heard": "もう一度お願いします",
+        "match": 1.0
+      }
+    ],
+    "cold": {
+      "text": "こんにちは。今日は駅の近くにある小さな喫茶店で、一緒に日本語の練習をしましょう。",
+      "ms": 17361,
+      "seconds": 6.037,
+      "rtf": 2.876,
+      "device": "cuda",
+      "used": 8377,
+      "heard": "こんにちは。今日は駅の近くにある小さな喫茶店で一緒に日本語の練習をしましょう。",
+      "match": 1.0
+    },
+    "median_ms": 300,
+    "median_rtf": 0.157,
+    "p95_ms": 550.6,
+    "matches": 5
+  },
+  "gpt": {
+    "engine": "gpt",
+    "hardware": {
+      "name": "NVIDIA GeForce RTX 5070 Ti",
+      "total": 16303,
+      "used": 8569,
+      "load": 20
+    },
+    "rows": [
+      {
+        "text": "今日はいい天気ですね。",
+        "ms": 614,
+        "seconds": 1.64,
+        "rtf": 0.374,
+        "device": "cuda",
+        "used": 10012,
+        "heard": "今日はいい天気ですね。",
+        "match": 1.0
+      },
+      {
+        "text": "駅までどうやって行きますか。",
+        "ms": 891,
+        "seconds": 1.88,
+        "rtf": 0.474,
+        "device": "cuda",
+        "used": 10003,
+        "heard": "駅までどうやって行きますか?",
+        "match": 1.0
+      },
+      {
+        "text": "一緒にお茶を飲みませんか。",
+        "ms": 584,
+        "seconds": 1.76,
+        "rtf": 0.332,
+        "device": "cuda",
+        "used": 10013,
+        "heard": "一緒にお茶を飲みませんか?",
+        "match": 1.0
+      },
+      {
+        "text": "明日は何時に出発しますか。",
+        "ms": 790,
+        "seconds": 2.16,
+        "rtf": 0.366,
+        "device": "cuda",
+        "used": 10014,
+        "heard": "明日は何時に出発しますか?",
+        "match": 1.0
+      },
+      {
+        "text": "もう一度お願いします。",
+        "ms": 514,
+        "seconds": 1.64,
+        "rtf": 0.313,
+        "device": "cuda",
+        "used": 10014,
+        "heard": "もう一度お願いします。",
+        "match": 1.0
+      }
+    ],
+    "cold": {
+      "text": "こんにちは。今日は駅の近くにある小さな喫茶店で、一緒に日本語の練習をしましょう。",
+      "ms": 15168,
+      "seconds": 8.44,
+      "rtf": 1.797,
+      "device": "cuda",
+      "used": 9997,
+      "heard": "こんにちは。今日は駅の近くにある小さな喫茶店で、一緒に日本語の練習をしましょう。",
+      "match": 1.0
+    },
+    "median_ms": 614,
+    "median_rtf": 0.366,
+    "p95_ms": 870.8,
+    "matches": 5
+  }
+}

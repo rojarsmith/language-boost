@@ -4,6 +4,7 @@ function clearLab(){
   demoSamples=reference=own=recorded=null;
   ui.wave.getContext('2d').clearRect(0,0,960,160);
   ui.beats.replaceChildren();
+  ui.coach45.replaceChildren();
   if(source){source.stop();source=null;}
   if(ctx){ctx.close();ctx=null;}
   ui.samples.replaceChildren();

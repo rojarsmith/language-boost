@@ -63,7 +63,7 @@ async function reportReviews(){
   }
 }
 function engineState(r){
-  ui.engine.textContent='Whisper · '+r.device.toUpperCase()+' '+r.fallback+'　情感語音 · '+(r.emotion?'已載入':'待機')+'　固定聲線快取 · '+r.voice.currsize+' 段，命中 '+r.voice.hits+' 次';
+  ui.engine.textContent='VOICEVOX · '+r.voiceEngine+'　Whisper · '+r.device.toUpperCase()+' '+r.fallback+'　情感語音 · '+(r.emotion?'已載入':'待機')+'　固定聲線快取 · '+r.voice.currsize+' 段，命中 '+r.voice.hits+' 次';
   ui.models.replaceChildren(...r.models.map(m=>new Option(m,m)));
   ui.bench.disabled=!r.models.length;
 }
@@ -84,6 +84,7 @@ async function roleHistory(){
         const text=action==='更新'?field.value:'';
         await api('memory/'+row.id,{text});
         if(sid===row.id) ui.memo.textContent=text||'已清除';
+        ui.notebook45.hidden=true;
         await roleHistory();
       });
     }
@@ -120,6 +121,7 @@ function setupTutor(){
     const start=Date.now();
     ui.caller.textContent=grouped()?members.map(nickname).join(' · '):roles[ui.role.value].name;
     ui.call.showModal();
+    showCall45();
     let wake;
     const wakeCall=async()=>{
       if(!document.hidden&&ui.call.open&&navigator.wakeLock){
@@ -134,10 +136,10 @@ function setupTutor(){
       ui.elapsed.textContent=Math.floor(s/60)+' 分 '+s%60+' 秒';
       ui.pulse.classList.toggle('lit',speaking||!player.paused);
       ui.lineState.textContent=error||(speaking?'正在聽你說…':!player.paused?'對方說話中 · 可插話':progress||'已接通 · 請說話');
-      ui.live.textContent=ui.draft.textContent||ui.advice.querySelector('.feedback div')?.textContent||'';
+      ui.live.textContent=ui.subs.value==='blind'?'':ui.draft.textContent||ui.advice.querySelector('.feedback div')?.textContent||'';
       if(!mic) ui.call.close();
     },150);
-    ui.call.onclose=()=>{document.removeEventListener('visibilitychange',wakeCall);wake?.release();clearInterval(timer);closeMic();interrupt();};
+    ui.call.onclose=()=>{hideCall45();document.removeEventListener('visibilitychange',wakeCall);wake?.release();clearInterval(timer);closeMic();interrupt();};
     ui.hang.onclick=()=>ui.call.close();
   });
 }
@@ -148,6 +150,7 @@ function writeLocal(key,value){
   try{localStorage.setItem('kaiwa42-'+key,JSON.stringify(value));}catch{}
 }
 async function dailyPlan(){
+  await course45();
   const data=await api('lesson'),done=readLocal('plan',{});
   const timings=readLocal('reactions',[]),speech=readLocal('speech',[]);
   const weak=Object.keys(data.topics)[0]||'日常用詞';

@@ -4,6 +4,7 @@ import json
 import os
 import sys
 import threading
+import subprocess
 import urllib.request
 import urllib.parse
 from practice import router, ROLES
@@ -11,6 +12,7 @@ import wave
 import learning
 import audio_tools
 import emotion
+import voices45
 import accents
 import coach
 import runtime
@@ -44,7 +46,40 @@ app.include_router(router)
 app.include_router(coach.router)
 app.include_router(learning.router)
 lock = threading.Lock()
-ENGINE = "http://127.0.0.1:50021"
+CPU_ENGINE="http://127.0.0.1:50021"
+CUDA_ENGINE="http://127.0.0.1:50146"
+ENGINE=CPU_ENGINE
+
+
+def prepare_tts():
+    """Prefer the local NVIDIA binary when installed, retaining the original CPU listener."""
+    global ENGINE
+    import time
+    exe=voices45.BASE/"vv/windows-nvidia/run.exe"
+    if os.getenv("KAIWA_VV","auto")=="cpu" or not exe.is_file():
+        return
+    def ready():
+        try:
+            with urllib.request.urlopen(CUDA_ENGINE+"/supported_devices",timeout=1) as r:
+                return json.load(r).get("cuda")
+        except (OSError,ValueError):
+            return False
+    if not ready():
+        mem=audio_tools.telemetry()
+        if mem.get("total",0)-mem.get("used",0)<1100:
+            return
+        with (voices45.BASE/"cuda.log").open("ab") as log:
+            proc=subprocess.Popen([str(exe),"--host","127.0.0.1","--port","50146","--use_gpu",
+                "--disable_mutable_api"],cwd=exe.parent,stdout=log,stderr=log,
+                creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+        for _ in range(30):
+            if proc.poll() is not None:
+                return
+            if ready():
+                break
+            time.sleep(.3)
+    if ready():
+        ENGINE=CUDA_ENGINE
 
 
 @lru_cache
@@ -66,8 +101,14 @@ def roles():
 def voice_query(role, text):
     _, _, _, _, style, speed, intonation = ROLES[role]
     query = urllib.parse.urlencode(dict(text=text, speaker=style))
-    with urllib.request.urlopen(ENGINE + "/audio_query?" + query, data=b"", timeout=15) as res:
-        params = json.load(res)
+    try:
+        with urllib.request.urlopen(ENGINE+"/audio_query?"+query,data=b"",timeout=15) as res:
+            params=json.load(res)
+    except OSError:
+        if ENGINE!=CUDA_ENGINE:
+            raise
+        with urllib.request.urlopen(CPU_ENGINE+"/audio_query?"+query,data=b"",timeout=15) as res:
+            params=json.load(res)
     params.update(speedScale=speed, intonationScale=intonation)
     return params
 
@@ -78,8 +119,15 @@ def voicevox(role,text):
     params=voice_query(role,text)
     req = urllib.request.Request(f"{ENGINE}/synthesis?speaker={style}", json.dumps(params).encode(),
                                  {"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=45) as res:
-        return res.read()
+    try:
+        with urllib.request.urlopen(req, timeout=45) as res:
+            return res.read()
+    except OSError:
+        if ENGINE!=CUDA_ENGINE:
+            raise
+        req.full_url=req.full_url.replace(CUDA_ENGINE,CPU_ENGINE)
+        with urllib.request.urlopen(req,timeout=45) as res:
+            return res.read()
 
 host = "127.0.0.1:" + os.getenv("KAIWA_PORT", "8766")
 
@@ -106,10 +154,11 @@ async def local(request: Request, call_next):
 
 class Speech(BaseModel):
     role: str = "teacher"
+    pitch:int=Field(default=0,ge=-4,le=4)
     accent: str = ""
     strength: Literal["light","strong"] = "strong"
     mood: Literal["warm","firm","happy","concern"] = "warm"
-    voice: Literal["qwen","voicevox", "jf_alpha", "jf_tebukuro", "jf_gongitsune", "jf_nezumi",
+    voice: Literal["style","gpt","qwen","voicevox", "jf_alpha", "jf_tebukuro", "jf_gongitsune", "jf_nezumi",
                    "af_heart", "af_bella", "bf_emma"]
     text: str = Field(min_length=1, max_length=400)
 
@@ -119,7 +168,7 @@ def pipeline(code):
     import torch
     from kokoro import KPipeline
     torch.set_num_threads(4)
-    return KPipeline(lang_code=code, device="cpu", repo_id="hexgrad/Kokoro-82M",
+    return KPipeline(lang_code=code, device=os.getenv("KAIWA_KOKORO","cpu"), repo_id="hexgrad/Kokoro-82M",
                      model=True if code == "j" else pipeline("j").model)
 
 
@@ -130,6 +179,26 @@ def accent_list():
 
 @app.post("/speak")
 def speak(data: Speech):
+    response=render45(data)
+    if not data.pitch:
+        return response
+    with wave.open(io.BytesIO(response.body)) as w:
+        rate=w.getframerate()
+    ratio=2**(data.pitch/12)
+    try:
+        pcm=subprocess.run(["ffmpeg","-loglevel","error","-i","pipe:0","-af",
+            f"asetrate={round(rate*ratio)},aresample={rate},atempo={1/ratio}",
+            "-ac","1","-f","s16le","pipe:1"],input=response.body,capture_output=True,timeout=15,
+            creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0),check=True).stdout
+    except (OSError,subprocess.SubprocessError) as exc:
+        raise HTTPException(503,"音高調整需要 FFmpeg") from exc
+    result=wav_response(np.frombuffer(pcm,"<i2").astype(float)/32768,rate,response.headers.get("x-device","cpu"))
+    if "x-mouth" in response.headers:
+        result.headers["X-Mouth"]=response.headers["x-mouth"]
+    return result
+
+
+def render45(data: Speech):
     if data.role not in ROLES:
         raise HTTPException(400)
     if data.accent:
@@ -139,6 +208,12 @@ def speak(data: Speech):
             return Response(accents.sample(data.accent,data.text,data.strength),media_type="audio/wav")
         except (OSError,RuntimeError,ValueError,ImportError) as exc:
             raise HTTPException(503,"口音合成失敗，請確認 Qwen3-TTS 或改選標準日語") from exc
+    if data.voice in ("style","gpt"):
+        try:
+            data45,device=voices45.synth(data.voice,data.text)
+            return Response(data45,media_type="audio/wav",headers={"X-Device":device})
+        except (OSError,RuntimeError,ValueError) as exc:
+            raise HTTPException(503,"請檢查本機 VITS 模型或改選角色原聲") from exc
     if data.voice == "qwen":
         role = ROLES[data.role]
         try:
@@ -158,10 +233,11 @@ def speak(data: Speech):
     code = data.voice[0]
     voice = str(CACHE / "ja-voices" / (data.voice + ".pt")) if code == "j" else data.voice
     with lock:
-        audio = [part.audio.numpy() for part in pipeline(code)(data.text, voice=voice)]
+        pipe=pipeline(code)
+        audio = [part.audio.cpu().numpy() for part in pipe(data.text, voice=voice)]
     if not audio:
         raise HTTPException(422, "無法朗讀這句話")
-    return wav_response(np.concatenate(audio),24000,"cpu")
+    return wav_response(np.concatenate(audio),24000,str(next(pipe.model.parameters()).device))
 
 
 def wav_response(audio,rate,device):
@@ -187,14 +263,26 @@ def analyze(request: Request, data: bytes=Body(media_type="application/octet-str
         raise HTTPException(502,"無法取得示範音訊") from exc
 
 
+@app.get("/engines/tts45")
+def tts_report():
+    src=ROOT/"benchmarks/tts45.json"
+    if not src.exists():
+        return []
+    data=json.loads(src.read_text("utf8"))
+    return sorted([dict(key=k,cold=v["cold"]["ms"],median=v["median_ms"],tail=v["p95_ms"],
+                        rtf=v["median_rtf"],matches=v["matches"],count=len(v["rows"]))
+                   for k,v in data.items()],key=lambda r:r["median"])
+
+
 @app.get("/runtime")
 def performance():
-    return dict(device=runtime.device,fallback=runtime.fallback,models=runtime.loaded(),
+    return dict(voiceEngine="NVIDIA" if ENGINE==CUDA_ENGINE else "CPU",device=runtime.device,fallback=runtime.fallback,models=runtime.loaded(),
                 voice=voicevox.cache_info()._asdict(),emotion=emotion._model is not None)
 
 
 @app.post("/release")
 def release():
+    voices45.release()
     runtime.release()
     if emotion._model is not None:
         emotion.release()
@@ -252,11 +340,11 @@ def warm():
 
 @app.post("/prime/{key}/{index}")
 def prime(key: str,index: int):
-    if key not in ROLES or index not in range(4):
+    if key not in ROLES or index not in range(6):
         raise HTTPException(404)
     # A browser issues these one at a time only while idle.
     try:
-        voicevox(key,(ROLES[key][2],"はい、","なるほど、","そうですね、")[index])
+        voicevox(key,(ROLES[key][2],"はい、","なるほど、","そうですね、","うん。","ごめんなさい、もう一度お願いします。")[index])
         return {"ready":True}
     except (OSError,ValueError):
         return {"ready":False}
@@ -302,4 +390,6 @@ if __name__ == "__main__":
     import sys
     if "--prepare" in sys.argv:
         providers.prepare()
+    if "--prepare" in sys.argv or os.getenv("KAIWA_VV")=="cuda":
+        prepare_tts()
     uvicorn.run(app, proxy_headers=False, host="127.0.0.1", port=int(host.split(":")[1]))

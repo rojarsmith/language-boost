@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#18594e">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/kaiwa-192.png">
-<title>聲日和 V4.4 · 口說練習</title>
+<title>聲日和 V4.5 · 口說練習</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f6f4ee;color:#183c38;font:16px/1.6 "Microsoft JhengHei",sans-serif}
@@ -56,11 +56,13 @@ footer{border-top:1px solid #e2e4db;padding-top:15px}
 <link rel="stylesheet" href="tutor.css">
 <link rel="stylesheet" href="studio.css">
 <link rel="stylesheet" href="/mobile.css">
+<link rel="stylesheet" href="/session45.css">
 <main>
-<header><h1>聲日和 <small>KAIWA / 04.4</small></h1><small>● 本機練習　保存文字與報告，不保存錄音</small></header>
+<header><h1>聲日和 <small>KAIWA / 04.5</small></h1><small>● 本機練習　保存文字與報告，不保存錄音</small></header>
 <nav aria-label="練習工具">
 <button data-page="talk" aria-pressed="true">對話練習</button>
 <button data-page="daily">今日課程</button>
+<button data-page="career45">職場實戰</button>
 <button data-page="life">日本生活 RPG</button>
 <button data-page="ear">聽力訓練</button>
 <button data-page="material">教材跟讀</button>
@@ -71,7 +73,7 @@ footer{border-top:1px solid #e2e4db;padding-top:15px}
 <button id="engineNav" data-page="engines">引擎與裝置</button>
 </nav>
 <div id="connection" class="row"><span id="linkState" role="status">本機連線中…</span><button id="resume44" hidden>續練上一場</button><button id="fullscreen">全螢幕</button><button id="install44" hidden>安裝聲日和</button></div>
-<article id="engines" class="page" hidden><small>LOCAL AI　/　04.4</small><h2>對話引擎</h2>
+<article id="engines" class="page" hidden><small>LOCAL AI　/　04.5</small><h2>對話引擎</h2>
 <div id="engineTiles"></div><div class="row engineFields">
 <label>主要服務<select id="provider"><option value="lm">LM Studio</option><option value="cpp">llama.cpp</option><option value="ollama">Ollama</option></select></label>
 <label>對話模型<select id="model44"></select></label>
@@ -81,6 +83,9 @@ footer{border-top:1px solid #e2e4db;padding-top:15px}
 <label><input type="checkbox" id="fail44">失敗時切換本機備援</label></div>
 <div class="row"><button id="apply44" class="primary">儲存並切換</button><button id="probe44">測試連線</button><button id="load44">載入並切換</button><button id="unload44">卸載</button><button id="compare44">實測五輪</button><button id="reload44">更新</button></div>
 <div id="engineResult" role="status"></div><div id="bench44"></div><div id="history44"></div>
+<details><summary>語音合成效能與試聽</summary>
+<p>RTX 5070 Ti 本機測試紀錄。每組五句，單位為毫秒，包含整句音檔生成。試聽使用現行配置。可在此裝置記下主觀感受。</p>
+<div id="tts45"></div></details>
 <small>顯存比例為載入時的請求值，已載入的模型須重新載入才會更新。只卸載本次由聲日和啟動的模型。30 秒後重試主要服務。串流已開始時中斷會保留上一輪，請確認回答後重送。</small>
 <h2>手機連線</h2><p>僅在信任的私人網路啟動。配對裝置可讀寫全部練習紀錄，有效 24 小時或至服務重新啟動。模型管理限本機操作。</p>
 <div class="row"><select id="lanIP" aria-label="網路位址"></select><button id="startLan">開啟 HTTPS</button><button id="stopLan">關閉連線</button><button id="revokeLan">撤銷全部配對</button></div>
@@ -120,7 +125,15 @@ footer{border-top:1px solid #e2e4db;padding-top:15px}
 </div>
 <div class="row"><small id="earHistory"></small><button id="resetEar">清除聽力成績</button></div>
 </article>
+<article id="career45" class="page" hidden>
+<small>BUSINESS JAPANESE　/　50</small><h2>日本職場實戰</h2>
+<p>每場由不同立場的同事提問。練習提出證據、處理臨時變更、協調期限，結束後可整理雙語筆記。</p>
+<div class="row"><select id="sector45" aria-label="職場領域"></select><input type="search" id="find45" placeholder="搜尋情境或日文詞彙" aria-label="搜尋職場任務"></div>
+<div id="jobs45"></div></article>
 <div id="talk" class="page">
+<div class="row" id="modes45"><label>練習模式<select id="focus45"><option value="custom">自由設定</option><option value="coach">私人家教</option><option value="video">視訊通話</option><option value="board">商務會議</option><option value="blind">全日語沉浸</option></select></label>
+<button id="night45" aria-pressed="false">夜間</button><button id="devices45">音訊裝置</button></div>
+<div id="io45" hidden><div class="row"><label>麥克風<select id="input45"></select></label><label>播放裝置<select id="output45"></select></label></div><small id="ioStatus45">藍牙耳機請先由系統配對，裝置名稱可能需要麥克風權限。</small></div>
 <section>
 <aside>
 <label class="wide">對話模式<select id="mode"><option value="solo">一對一</option><option value="group">多人日語 · 2～5 位 AI</option></select></label>
@@ -135,7 +148,7 @@ footer{border-top:1px solid #e2e4db;padding-top:15px}
 <label>練習任務<select id="mission"><option value="">自由對話</option></select></label>
 <label>對話角色<select id="role"></select></label>
 <label>日語教學<select id="tutor"><option value="natural">自然對話 · 重要錯誤</option><option value="strict">嚴格老師 · 逐句批改</option><option value="immersive">沉浸 · 課後檢討</option></select></label>
-<label>思考停頓<select id="pause"><option value="normal">一般 · 0.77 秒</option><option value="relaxed">從容 · 1.44 秒</option><option value="quick">快速 · 0.45 秒</option></select></label>
+<label>思考停頓<select id="pause"><option value="normal">一般 · 0.77 秒</option><option value="relaxed">從容 · 1.44 秒</option><option value="adaptive">自適應 · 邊聽邊辨識</option><option value="quick">快速 · 0.45 秒</option></select></label>
 <label>女聲與口音<select id="voice"></select></label>
 <label id="moodLabel" hidden>情緒<select id="mood"><option value="warm">溫柔</option><option value="happy">開心</option><option value="concern">關心</option><option value="firm">嚴肅</option></select></label>
 <label>難度<select id="level"><option value="beginner">初級</option><option value="intermediate">中級</option><option value="advanced">進階</option></select></label>
@@ -143,10 +156,19 @@ footer{border-top:1px solid #e2e4db;padding-top:15px}
 <button id="start" class="primary">開始新對話</button>
 <small id="credit"></small><button id="preview">▷ 試聽固定聲線</button>
 <details class="wide"><summary>角色記憶與互動方式</summary>
+<button id="notes45">管理記憶與關係</button><div id="notebook45" hidden></div>
 <label>長期記憶<textarea id="note" placeholder="我在學日語，平常寫程式…" maxlength="240"></textarea></label>
 <label>說話風格<textarea id="style" placeholder="先肯定，再糾正一個錯誤" maxlength="120"></textarea></label>
 <button id="save">儲存設定</button><small id="saved"></small>
 <p class="tip">依角色及語言分開保存。清空後儲存可移除設定。</p><button id="recall">查看互動歷史</button><div id="past"></div></details>
+<details class="wide" id="timbre45"><summary>每位角色的聲音</summary>
+<label>設定對象<select id="actor45"></select></label>
+<label>引擎與聲線<select id="synth45"></select></label>
+<label>情緒<select id="mood45"></select></label>
+<label>語速<input id="speed45" type="range" min="75" max="125" value="100" step="5"></label>
+<label>音高<input id="tone45" type="range" min="-4" max="4" value="0"></label>
+<output id="tuning45"></output><div class="row"><button id="store45">儲存聲線</button><button id="hear45">試聽</button><button id="reset45">還原</button></div>
+<small>情緒適用 Qwen。音高以半音調整，語速和音高對話時生效。儲存在這台裝置。Style-Bert-VITS2 使用 JVNV F1，GPT-SoVITS 使用合成參考音。</small></details>
 </aside>
 <article>
 <div class="row"><label><input type="checkbox" id="hide" checked> 先聽，隱藏原文</label>
@@ -195,7 +217,7 @@ footer{border-top:1px solid #e2e4db;padding-top:15px}
 <small>橫軸為各自的發聲進度，縱軸為相對各自中位音高的半音數。斷線表示無穩定音高。音拍依示範時長和聲譜估計，曲線僅供比較。</small>
 </div>
 <canvas id="wave" width="960" height="160" aria-label="示範和跟讀音訊波形"></canvas>
-<div id="beats"></div><div id="diagnosis"></div>
+<div id="coach45"></div><div id="beats"></div><div id="diagnosis"></div>
 <details><summary>比較日語語音引擎</summary>
 <p class="tip">用上方短句測試 VOICEVOX 冥鳴ひまり、Qwen3-TTS 溫柔與開心。首次載入可能超過半分鐘。</p>
 <button id="compare">合成並比較</button><div id="samples"></div></details>
@@ -211,8 +233,12 @@ footer{border-top:1px solid #e2e4db;padding-top:15px}
 <div id="engine"></div><div class="row"><select id="models" aria-label="已載入的模型"></select><button id="bench">比較回覆</button><button id="free">釋放語音模型</button></div>
 <small>以同一個延期請求比較 LM Studio 已載入的模型，每次最多 160 tokens，長回覆可能截斷。釋放 Whisper、情感模型與示範快取後，下次使用會重新載入。</small>
 <div id="results"></div><div id="speed"></div><small>顯存為整張顯卡的用量，每五秒更新。延遲取自本分頁近期的實際對話。</small></div></article>
-<article id="daily" class="page" hidden><small>DAILY / 30 MIN</small><h2>今天練什麼？</h2><p id="focus"></p><progress id="minutes" max="30" value="0"></progress><div id="plan"></div><h3>工程師商務日語</h3><div id="tech"></div></article>
-<dialog id="call"><div><small>語音通話 · <span id="elapsed"></span></small><h2 id="caller"></h2><div id="pulse">あ</div><p id="lineState"></p><p id="live"></p><button id="hang">結束通話</button></div></dialog>
+<article id="daily" class="page" hidden><small>DAILY / 30 MIN</small><h2>今天練什麼？</h2><section id="course45">
+<div class="row"><label>課程分級<select id="jlpt45"></select></label><button id="launch45" class="primary">開始分級會話</button></div><div id="path45"></div>
+<small>使用 JLPT 級別安排詞彙和文法。口說依練習紀錄獨立追蹤，無法換算正式檢定成績。</small></section><p id="focus"></p><progress id="minutes" max="30" value="0"></progress><div id="plan"></div><h3>工程師商務日語</h3><div id="tech"></div></article>
+<dialog id="call"><div><small>語音通話 · <span id="elapsed"></span></small><h2 id="caller"></h2><div id="pulse">あ</div><div id="camera45"></div><canvas id="waves45" width="600" height="100" aria-label="上方為我的音量，下方為角色音量"></canvas>
+<div id="sub45"></div><div id="gloss45"></div>
+<div class="row" id="callTools45"><button id="audio45">純語音</button><button id="again45">重聽</button><button id="slow45">慢速</button><button id="translate45">翻譯</button></div><p id="lineState"></p><p id="live"></p><button id="hang">結束通話</button></div></dialog>
 <article id="material" class="page" hidden>
 <small>SHADOWING　/　LOCAL</small><h2>逐句聽，逐句說</h2>
 <label>選影音、字幕或文字檔，可同時選一份影音與一份字幕<input type="file" id="imports" multiple accept=".mp3,.wav,.mp4,.webm,.srt,.vtt,.txt"></label>
@@ -252,5 +278,7 @@ footer{border-top:1px solid #e2e4db;padding-top:15px}
 <script src="material.js"></script>
 <script src="growth.js"></script>
 <script src="connection.js"></script>
+<script src="academy45.js"></script>
+<script src="session45.js"></script>
 <script src="app.js"></script>
 </html>
