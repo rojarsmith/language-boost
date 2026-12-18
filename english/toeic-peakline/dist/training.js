@@ -24,6 +24,9 @@ const training=(()=>{
     header.append(el('h2','每日英文特訓'),budget,job);
     bar.setAttribute('aria-label','今日已完成分鐘');
     panel.append(header,summary,bar,list,note);
+    const links=el('div'),skills=el('a','能力成長與每週基準測驗 →'),world=el('a','進入英文生活圈 →');
+    skills.href='journey.html';world.href='journey.html#circle';
+    skills.className=world.className='action light';links.append(skills,world);panel.append(links);
     const checked=settings.day===day()?settings.checked||{}:{};
     function save(){
       try{localStorage.setItem(store,JSON.stringify({minutes:+budget.value,job:job.value,day:day(),checked}));}

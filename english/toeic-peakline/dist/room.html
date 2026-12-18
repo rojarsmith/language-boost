@@ -13,6 +13,7 @@
 <script defer src="takes.js"></script>
 <script defer src="interview.js"></script>
 <script defer src="prep.js"></script>
+<script defer src="circle.js"></script>
 <script defer src="room.js"></script>
 <script type="module" src="interview-log.js"></script>
 </head>
@@ -20,6 +21,15 @@
 <header class="site-head"><div class="wrap nav-inner"><a class="brand" href="./#home">Peakline</a><a href="studio.html">一對一會話 →</a></div></header>
 <main class="wrap">
 <h1>多人英語練習室</h1>
+<a href="journey.html#circle">英文生活圈與能力成長 →</a>
+<section class="tech" id="circleCard" hidden>
+<h2 id="circleTitle"></h2><p id="circleGoal"></p><strong id="circleProgress"></strong>
+<p id="circleMessage" role="status"></p>
+<div class="bar"><label>故事的下一步<select id="circleChoice"></select></label>
+<label>下次由誰提起<select id="circleFriend"></select></label></div>
+<label>可選填一句英文，供該角色下次在場時提起，其他在場角色也會看到<input id="circleNote" maxlength="100" autocomplete="off"></label>
+<small>完成後只保存選擇、提示、回合和語音統計。若要保留對話或報告，請先另按儲存。</small>
+<button id="circleFinish" class="primary" disabled>完成這一站，回生活圈</button></section>
 <div class="bar">
 <label>本機練習紀錄<select id="saved"><option value="">新練習</option></select></label>
 <button id="save">儲存到此瀏覽器</button><button id="remove" disabled>刪除紀錄</button>

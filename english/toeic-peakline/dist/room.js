@@ -92,6 +92,7 @@ function controls(){
   interview.render();
   prep.update();
   $('stylePreset').disabled=$('expressive').disabled=!!busy;
+  circle.update();
 }
 function panel(count=Number($('count').value)||2){
   $('people').replaceChildren();$('stage').replaceChildren();
@@ -157,6 +158,7 @@ function list(){
   $('saved').value=saved;
 }
 function load(id){
+  circle.leave();
   stop();closeMic();clearDocuments();
   takes.reset();career.restore();
   resetTiming();
@@ -177,6 +179,7 @@ function load(id){
     members=item.members;lines=item.lines;report=item.report;round=lines.at(-1)?.round||0;
     $('profile').hidden=mode()!=='interview';panel(item.count);
     prep.restore(item.preparation);
+    if(item.circleSession&&mode()!=='interview')circle.enter(item.circleSession);
   }else preset();
   draw();status(id?'已載入，可直接接續練習。':'已開新練習。');
   try{list();}catch{status('瀏覽器不允許本機儲存，可繼續臨時練習。');}
@@ -189,7 +192,7 @@ $('save').onclick=async()=>{
     const {history,model,...data}=session();
     const audio=takes.count();
     const dueAudio=takes.due();
-    const snapshot=JSON.stringify({...data,audio,dueAudio,bestAnswers:takes.best(),course:interview.state,preparation:prep.save(),title,preset:$('preset').value,count:+$('count').value,lines,report},
+    const snapshot=JSON.stringify({...data,circleSession:circle.checkpoint(),audio,dueAudio,bestAnswers:takes.best(),course:interview.state,preparation:prep.save(),title,preset:$('preset').value,count:+$('count').value,lines,report},
       (k,v)=>k==='refs'?undefined:v);
     if(audio||saved&&JSON.parse(localStorage.getItem(saved)||'{}').audio)await takes.save(id);
     localStorage.setItem(id,snapshot);
@@ -489,7 +492,7 @@ function respond(answer='',fromMic=false){
     pauseAt=0;
     prep.answered();
     takes.commit(lines.findLast(l=>l.speaker!=='You')?.text||'',answer);
-    lines.push({speaker:'You',text:answer,round,duration:spokenDuration||undefined,wait:waitTime});
+    lines.push({speaker:'You',text:answer,round,date:circle.day(),duration:spokenDuration||undefined,wait:waitTime});
     waitTime=undefined;lastAudio=0;
     spokenDuration=0;
     $('answer').value='';
@@ -744,7 +747,8 @@ Promise.all([career.init(),refresh()]).then(()=>{
   try{
     const id=sessionStorage.getItem('peakline.training.open');
     sessionStorage.removeItem('peakline.training.open');
-    if(id?.startsWith(key)&&localStorage.getItem(id)&&!busy&&!lines.length){
+    if(location.hash==='#circle'&&members.length&&!busy&&!lines.length)circle.enter();
+    else if(id?.startsWith(key)&&localStorage.getItem(id)&&!busy&&!lines.length){
       load(id);
       if(JSON.parse(localStorage[id]).dueAudio?.length)$('reviewTakes').open=true;
       $('prep').scrollIntoView({block:'start'});

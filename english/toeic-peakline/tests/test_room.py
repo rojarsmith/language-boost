@@ -31,6 +31,11 @@ class PanelTests(unittest.TestCase):
         self.assertNotIn("jd", data)
         self.assertIn("action items", prompt)
 
+    def test_social_self_address(self):
+        self.item.mode="social"
+        text,_=room.panel_reply("That's fine, Rachel, what next?",self.item,{"available":[]},False)
+        self.assertEqual(text,"That's fine, what next?")
+
     def test_documents(self):
         self.assertEqual(room.document("txt", b"demo")["text"], "demo")
         data = io.BytesIO()

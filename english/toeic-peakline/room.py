@@ -257,8 +257,8 @@ def available(model):
 
 def panel_reply(text,session,data,handoff):
     line,meta=dialogue(text,session.speaker,session.members,data["available"],handoff)
-    if session.mode=="interview":
-        line=re.sub(r",\s*"+re.escape(session.speaker)+r"(?=[.!?])","",line,flags=re.I)
+    # A speaker's own name is not the learner's name, even in casual scenes.
+    line=re.sub(r",\s*"+re.escape(session.speaker)+r"(?=[,.!?])","",line,flags=re.I)
     if session.expressive and meta["mood"]=="role":
         if re.search(r"\b(?:sorry|frustrating|difficult|challenging|tricky|stressful)\b",line,re.I):
             meta["mood"]="concern"
@@ -361,6 +361,8 @@ def infer(session, review=False, live=False):
         data.update(speaker=session.speaker, focus=ROLES[session.speaker][1])
         context += " " + data["focus"]
         prompt = ACT
+        if session.mode!="interview":
+            prompt+="\nNever call the learner by a speaker's name. Respect what they already decided. Do not ask for a detail they just provided. Respond in character, not as a job interviewer."
         data["available"] = {n: ROLES[n][1] for n in session.remaining if n in session.members and n != session.speaker}
         prompt += """
 Respond to the learner's specific evidence. If their answer lacks detail, probe one missing detail.

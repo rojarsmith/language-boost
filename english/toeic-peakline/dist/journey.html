@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>能力成長與英文生活圈｜Peakline</title>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="journey.css">
+<script defer src="bank.js"></script><script defer src="focus-bank.js"></script><script defer src="mock-bank.js"></script>
+<script defer src="coach-plan.js"></script><script defer src="growth.js"></script>
+<script defer src="ability.js"></script><script defer src="circle.js"></script>
+<script defer src="journey.js"></script><script defer src="benchmark.js"></script>
+</head>
+<body>
+<header class="site-head"><div class="wrap nav-inner"><a class="brand" href="./">Peakline</a>
+<a href="#skills">能力成長</a><a href="#weekly">週測</a><a href="#circle">英文生活圈</a></div></header>
+<main class="wrap">
+<section id="skills" class="panel">
+<p class="kicker">MY ENGLISH · 01</p><h1>我的英文能力</h1>
+<div class="row"><label>比較區間 <select id="period"><option value="7">近 7 天</option><option value="30" selected>近 30 天</option><option value="90">近 90 天</option></select></label>
+<button id="goals">調整目標</button></div>
+<p id="advice" role="status">讀取本機練習進度…</p><div id="recommend"></div>
+<div id="goalsForm" hidden></div><div id="skillsGrid"></div>
+<p id="sourceNote"></p><small>每張卡片顯示本期、前一期與最初有紀錄的一週。點開查看來源與樣本量。目標可自訂，分數不等同正式多益或 CEFR 檢定。</small>
+</section>
+<section id="weekly" class="panel">
+<p class="kicker">WEEKLY CHECK · 02</p><h2>每週基準練習</h2>
+<p>三題英文聽辨，接著跟讀一句。每週一換題，只記錄首次完成的成績。語音送至本機辨識，不保存原音。</p>
+<div id="challenge"></div><div id="weekHistory"></div>
+</section>
+<section id="circle" class="panel">
+<p class="kicker">A DAY IN TOWN · 03</p><h2>英文生活圈</h2>
+<p>和 16 位角色一起籌辦社區科技展。從早晨邀約到晚餐回顧，每站至少用英文回答兩次。選擇如何處理當下的問題，下一站就會接著聊。</p>
+<div id="mission"></div><div id="map"></div>
+<details><summary>故事日誌與角色提示</summary><div id="events"></div>
+<button id="clear">重設生活圈</button></details>
+<p id="warning" role="alert"></p>
+<small>進度與選填提示以明文存在目前瀏覽器。提示會帶入該角色參與的下一場對話，請勿填入敏感資料。生活圈不會自動分享面試履歷或一對一記憶。</small>
+</section>
+</main>
+</body></html>
