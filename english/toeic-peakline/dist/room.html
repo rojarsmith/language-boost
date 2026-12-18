@@ -14,6 +14,7 @@
 <script defer src="interview.js"></script>
 <script defer src="prep.js"></script>
 <script defer src="circle.js"></script>
+<script defer src="life.js"></script>
 <script defer src="room.js"></script>
 <script type="module" src="interview-log.js"></script>
 </head>
@@ -22,6 +23,18 @@
 <main class="wrap">
 <h1>多人英語練習室</h1>
 <a href="journey.html#circle">英文生活圈與能力成長 →</a>
+<a href="journey.html#life">每日新情境與角色記憶 →</a>
+<section class="tech" id="lifeCard" hidden>
+<h2>今天的英文插曲</h2>
+<div class="bar"><label>夥伴<select id="pair"></select></label><button id="newPlot">重新生成</button></div>
+<p id="plot" role="status"></p><label>這次的共同決定<select id="decision"></select></label>
+<details><summary>角色關係與記憶</summary>
+<p>只在這台瀏覽器保存。各角色只讀取自己的記憶，在場夥伴能聽見說出口的內容。生活、工作分開，面試不讀取。完成的約定不再提醒。</p>
+<div id="profiles"></div></details>
+<p>回答後可整理記憶。勾選要記住的內容，確認時會一併保存共同決定、練習統計與關係進度。</p>
+<button id="extract">從我的回答整理記憶</button><div id="drafts"></div>
+<button class="primary" id="lifeFinish">確認並結束這次練習</button>
+<p id="lifeStatus" role="status"></p></section>
 <section class="tech" id="circleCard" hidden>
 <h2 id="circleTitle"></h2><p id="circleGoal"></p><strong id="circleProgress"></strong>
 <p id="circleMessage" role="status"></p>
@@ -151,6 +164,7 @@
 <label><input type="checkbox" id="expressive" checked> 情緒表達與自然停頓</label>
 <label><input type="checkbox" id="backchannel"> 思考時輕聲附和（建議使用耳機）</label>
 <p id="partial" lang="en"></p><small id="distribution"></small>
+<small id="synthesisStats"></small><small id="gpuLive"></small>
 <div class="bar">
 <label>每輪最多人數<select id="count"></select></label>
 <label>下一位<select id="next"></select></label>

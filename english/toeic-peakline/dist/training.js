@@ -47,6 +47,12 @@ const training=(()=>{
         ['job-'+id,'面試特訓',[date&&date>=day()?date+' 面試':'',weak[0]?.[1].tip||'用具體例子交代個人貢獻',audio?audio+' 段錄音到期':''].filter(Boolean).join(' · '),
           2+Math.min(3,weak.length+audio)+(urgent?4:0),'room.html']
       ];
+      const priority=read('peakline.priority.v1');
+      if(priority.day===day()&&tasks[priority.task]){
+        const task=tasks[priority.task];
+        task[3]+=3;
+        task[2]='成效回顧建議加強'+priority.label+' · '+task[2];
+      }
       tasks.sort((a,b)=>b[3]-a[3]);
       const weight=tasks.reduce((n,t)=>n+t[3],0),minutes=+budget.value;
       let spent=0;

@@ -7,6 +7,7 @@
 <script defer src="bank.js"></script><script defer src="focus-bank.js"></script><script defer src="mock-bank.js"></script>
 <script defer src="coach-plan.js"></script><script defer src="growth.js"></script>
 <script defer src="ability.js"></script><script defer src="circle.js"></script>
+<script defer src="insights.js"></script>
 <script defer src="journey.js"></script><script defer src="benchmark.js"></script>
 </head>
 <body>
@@ -26,6 +27,15 @@
 <p>三題英文聽辨，接著跟讀一句。每週一換題，只記錄首次完成的成績。語音送至本機辨識，不保存原音。</p>
 <div id="challenge"></div><div id="weekHistory"></div>
 </section>
+<section class="panel" id="insights"><h2>每週與每月學習回顧</h2>
+<div id="patterns"></div>
+<label>自動分析與調整今日特訓 <select id="analyst"><option value="">關閉</option></select></label>
+<button id="scanAnalyst">載入本機模型清單</button> <button id="analyse">重新分析</button>
+<p>選擇信任的本機模型後，每次開啟本頁會檢查新紀錄。只傳送統計與技能代號。</p>
+<div id="analysis" role="status"></div><a href="#weekly">用每週新題驗證 →</a></section>
+<section class="panel" id="life"><h2>每日英文插曲</h2>
+<p>與 16 位夥伴輪流碰面。延續上次的決定，練習今天最需要的英文。可在房間裡選人、調整語速與管理記憶。</p>
+<a class="go" href="room.html#life">進入今日情境 →</a></section>
 <section id="circle" class="panel">
 <p class="kicker">A DAY IN TOWN · 03</p><h2>英文生活圈</h2>
 <p>和 16 位角色一起籌辦社區科技展。從早晨邀約到晚餐回顧，每站至少用英文回答兩次。選擇如何處理當下的問題，下一站就會接著聊。</p>

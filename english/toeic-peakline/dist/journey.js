@@ -33,7 +33,7 @@ const journey=(()=>{
     }catch{}
     const data=ability.collect({sessions:read('peakline-toeic-v1',{}).history||[],
       exams:read('peakline-timed-mock-v1',{}).results||[],archive,shadow:read('peakline:shadow:v1',{}),
-      rooms,events:world.events,weeks:read(weekKey,[]),ids,papers});
+      rooms,events:world.events.concat(read('peakline.life.v1',{}).events||[]),weeks:read(weekKey,[]),ids,papers});
     const days=+$('period').value,now=ability.snapshot(data,date(1-days),date()),
       old=ability.snapshot(data,date(1-days*2),date(-days));
     const grid=$('skillsGrid');grid.replaceChildren();
@@ -64,6 +64,8 @@ const journey=(()=>{
     const gaps=ability.priorities(now,goals);
     const rec=growth.recommend(archive);
     level=rec.level;focus=activities[gaps[0]||'weekly'][2];
+    localStorage.setItem('peakline.focus.v1',JSON.stringify({level,focus}));
+    queueMicrotask(()=>insights.update(data,archive,goals));
     $('advice').textContent='生活圈建議難度 '+level+' · '+rec.reason;
     $('sourceNote').textContent=archiveNote+' · 多人練習 '+rooms.length+' 場 · 生活圈 '+world.events.length+' 站。';
     const links=$('recommend');links.replaceChildren(el('strong',gaps.length?'依目標差距建議先練　':'建立新紀錄　'));

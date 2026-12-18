@@ -9,6 +9,17 @@ import room
 
 
 class PanelTests(unittest.TestCase):
+    @patch("room.studio_tools.loaded", return_value={"fixture":{"context_length":4096}})
+    @patch("room.coach.generate", return_value="Rachel: What happened?")
+    def test_relationship_scope(self, generate, loaded):
+        self.item.relationship=room.Relationship(speaker="Rachel",lane="meeting",visits=3,memories=["promise: bring coffee"])
+        for mode,speaker,expected in [("interview","Rachel",False),("social","Rachel",False),
+                                      ("meeting","Grace",False),("meeting","Rachel",True)]:
+            self.item.mode=mode
+            self.item.speaker=speaker
+            room.infer(self.item)
+            self.assertEqual("relationship" in generate.call_args.args[1],expected)
+
     def setUp(self):
         self.item = room.Turn(mode="interview", scene="Debug a sensor", members=["Rachel", "Grace"],
                               speaker="Rachel", history=[{"speaker":"You","text":"I used UART."}],

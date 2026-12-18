@@ -13,6 +13,7 @@ from fastapi import Body, HTTPException, Response
 from pydantic import BaseModel, Field, model_validator
 
 import coach
+import companion
 import studio_tools
 import voice_design
 import interview_logs
@@ -122,7 +123,17 @@ class Reconstruction(Session):
     question:str=Field(default="",max_length=2000)
 
 
+class Relationship(BaseModel):
+    speaker: str
+    lane: Literal["social","meeting"]
+    visits: int = Field(ge=0, le=100000)
+    kept: int = Field(default=0, ge=0, le=100000)
+    memories: list[str] = Field(default_factory=list,max_length=4)
+    mood: Literal["role","warm","firm","concern","happy"]="role"
+
+
 class Turn(Session):
+    relationship: Relationship | None = None
     speaker: str
     natural: bool = False
     remaining: list[str] = Field(default_factory=list, max_length=5)
@@ -268,6 +279,8 @@ def panel_reply(text,session,data,handoff):
             meta["mood"]="warm"
         elif session.mode=="interview" and session.pressure>=4:
             meta["mood"]="firm"
+        elif "relationship" in data:
+            meta["mood"]=data["relationship"]["mood"]
     if not session.expressive:
         meta["mood"]="role"
     if any(s.startswith("@@ Peakline ") for s in data.get("project_excerpts",[])):
@@ -298,7 +311,7 @@ def live_reply(session, prompt, data, disable, handoff, citations=None):
         text+=token
         # Only speak complete sentences, never partial metadata or decimal fragments.
         if not sent:
-            match=re.match(r"^([^\[\n]+?[.!?;])\s+\w",text.strip())
+            match=re.match(r"^([^\[\n]+?[.!?;])(?:\s+\w|\s*\[)",text.strip())
             if match and (len(match[1].split())>=4 or match[1].strip().lower() in {"i see.","right.","fair enough.","that makes sense."}):
                 first, meta=panel_reply(match[1],session,data,handoff)
                 if first:
@@ -362,6 +375,13 @@ def infer(session, review=False, live=False):
         context += " " + data["focus"]
         prompt = ACT
         if session.mode!="interview":
+            rel=session.relationship
+            if rel and rel.speaker==session.speaker and rel.lane==session.mode:
+                data["relationship"]=dict(visits=rel.visits,kept=rel.kept,mood=rel.mood,
+                    memories=[m[:156] for m in rel.memories])
+                prompt+="\nOnly your own relationship is provided. Refer to at most one relevant shared memory or follow up on an open promise. Never invent history. Stay professional at work. Your focus describes YOU, never assign your job to the learner. Gently redirect unrelated remarks to the scene. More kept promises mean greater trust, so offer the learner more responsibility. Never mention internal counts."
+                if session.expressive:
+                    prompt+=" Let prior mood soften or shift with the news. With familiar friends use contractions, occasional gentle humor or a brief hesitation. With strangers be polite. Begin with a short complete reaction when natural."
             prompt+="\nNever call the learner by a speaker's name. Respect what they already decided. Do not ask for a detail they just provided. Respond in character, not as a job interviewer."
         data["available"] = {n: ROLES[n][1] for n in session.remaining if n in session.members and n != session.speaker}
         prompt += """
@@ -484,6 +504,7 @@ class Gap(career.Scope):
 
 
 def register(app, pipeline, lock):
+    companion.register(app, available)
     app.include_router(career.router)
     app.include_router(interview_logs.router)
 

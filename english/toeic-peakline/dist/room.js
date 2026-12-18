@@ -93,6 +93,7 @@ function controls(){
   prep.update();
   $('stylePreset').disabled=$('expressive').disabled=!!busy;
   circle.update();
+  life.update();
 }
 function panel(count=Number($('count').value)||2){
   $('people').replaceChildren();$('stage').replaceChildren();
@@ -159,6 +160,7 @@ function list(){
 }
 function load(id){
   circle.leave();
+  life.leave();
   stop();closeMic();clearDocuments();
   takes.reset();career.restore();
   resetTiming();
@@ -258,7 +260,7 @@ async function refresh(){
 }
 let autoWarmed=false;
 let manualModel=false;
-$('model').addEventListener('change',()=>{manualModel=true;});
+$('model').addEventListener('change',()=>{manualModel=true;life.ready();});
 async function manage(){
   $('gpu').textContent='檢查本機服務…';
   try{
@@ -268,7 +270,7 @@ async function manage(){
     if(result.managed&&result.models.includes(alias)&&[...$('model').options].some(o=>o.value===alias)&&!manualModel&&!busy)$('model').value=alias;
     const free=result.gpu.free;
     $('gpu').textContent=(result.managed?'專用推論 · GPU '+result.layers+' 層':'沿用現有服務')+
-      (free!=null?' · 可用 '+free+' MiB':'')+(result.models.length>1?' · 已有多個模型，建議避免重複載入':'');
+      (free!=null?' · 可用 '+free+' MiB':'')+(result.gpu.temperature!=null?' · '+result.gpu.temperature+' °C':'')+(result.models.length>1?' · 已有多個模型，建議避免重複載入':'');
     if(!autoWarmed&&!busy&&members.length){
       autoWarmed=true;
       const asr=await request('room/warm-asr',{});
@@ -308,10 +310,7 @@ function heard(){
   if(originTime){
     const ms=Math.round(performance.now()-originTime);
     $('latency').textContent='最後語音至開始播放約 '+ms+' ms';
-    timings.push(ms);
-    if(timings.length>50)timings.shift();
-    const sorted=[...timings].sort((a,b)=>a-b),at=p=>sorted[Math.ceil(sorted.length*p)-1];
-    $('distribution').textContent='最近 '+sorted.length+' 輪 · P50 '+at(.5)+' ms · P95 '+at(.95)+' ms';
+    measure(timings,ms,'distribution','接話','輪');
     originTime=0;
   }
 }
@@ -350,7 +349,7 @@ $('warm').onclick=()=>run(async signal=>{
   }
   status('已預熱本場聲線，可開始對話。');
 });
-async function streamAudio(job,signal){
+async function streamAudio(job,signal,rate=1){
   if(!job)return false;
   const reader=job.reader,sources=new Set();
   let next=0,odd,finish;
@@ -374,8 +373,12 @@ async function streamAudio(job,signal){
       for(let i=0;i<data.length;i++)data[i]=pcm[i]/32768;
       const s=output.createBufferSource();s.buffer=buf;s.connect(sink);
       s.onended=()=>sources.delete(s);sources.add(s);
-      if(!next)$('perf').textContent='Qwen3-TTS · 合成請求至首段音訊 '+job.latency+' ms';
-      next=Math.max(next,output.currentTime+.025);s.start(next);heard();next+=buf.duration;
+      if(!next){
+        $('perf').textContent='Qwen3-TTS · 合成請求至首段音訊 '+job.latency+' ms';
+        measure(synthesis,job.latency,'synthesisStats','合成含排隊','段');
+      }
+      s.playbackRate.value=rate;
+      next=Math.max(next,output.currentTime+.025);s.start(next);heard();next+=buf.duration/rate;
     }
     if(sources.size){
       const last=[...sources].at(-1);
@@ -391,12 +394,14 @@ async function play(line,signal,prepared){
   active(line.speaker);status(line.speaker+' 正在發言…');
   const job=await (prepared||prepare(line,signal));
   signal.throwIfAborted();
-  if(await streamAudio(job,signal))return;
+  const rate=life.rate(line);
+  if(await streamAudio(job,signal,rate))return;
   $('perf').textContent=$('engine').value==='cpu'?'Kokoro · CPU':'Qwen3-TTS 暫時無法使用，已改用 Kokoro · CPU';
   const blob=await request('room/speak',line,signal);
   const url=URL.createObjectURL(blob);
   try{
     audio.src=url;
+    audio.playbackRate=rate;
     await new Promise((resolve,reject)=>{
       const cancel=()=>{audio.pause();reject(signal.reason);};
       const clear=()=>signal.removeEventListener('abort',cancel);
@@ -440,7 +445,13 @@ function specialist(text){
     if(name&&pattern.test(text))return name;
   }
 }
-const timings=[];
+const timings=[],synthesis=[];
+function measure(samples,ms,id,label,unit){
+  samples.push(ms);
+  if(samples.length>50)samples.shift();
+  const sorted=[...samples].sort((a,b)=>a-b),at=p=>sorted[Math.ceil(sorted.length*p)-1];
+  $(id).textContent=label+'最近 '+sorted.length+' '+unit+' · P50 '+at(.5)+' ms · P95 '+at(.95)+' ms';
+}
 let forecast=null;
 function cancelForecast(){
   forecast?.controller.abort();forecast=null;
@@ -463,6 +474,7 @@ function predict(answer){
   const {natural,limit,group}=rotation(answer),speaker=group[0],base=session();
   base.history=[...base.history,{speaker:'You',text:answer}].slice(-100);
   const payload={...base,speaker,natural,remaining:limit>1?group.slice(1):[]};
+  payload.relationship=life.relationship(speaker,answer);
   const controller=new AbortController(),signal=controller.signal;
   const job=forecast={controller,key:JSON.stringify(payload),started:performance.now()};
   const stage=part=>{
@@ -502,6 +514,7 @@ function respond(answer='',fromMic=false){
     let failed=false;
     const ask=async i=>{
       const speaker=group[i],payload={...session(),speaker,natural,remaining:i+1>=limit?[]:group.slice(i+1)};
+      payload.relationship=life.relationship(speaker,answer);
       const cached=!i&&early&&early.key===JSON.stringify(payload)&&$('ahead').checked;
       if(!i&&early&&!cached)early.controller.abort();
       const started=cached?early.started:performance.now();
@@ -641,12 +654,14 @@ function learnPause(){
 }
 let stream,ctx,node,recording=false,frames=[],pre=[],quiet=0,loud=0,version=0,micVersion=0,timer;
 function discard(){
+  cancelEarlyASR();
   silenceCue();
   cancelForecast();partialJob?.abort();partialJob=null;$('partial').textContent='';
   asrJob?.abort();asrJob=null;
   clearTimeout(timer);timer=null;carry=[];version++;frames=[];pre=[];quiet=loud=0;recording=false;
 }
 function closeMic(){
+  clearInterval(gpuTimer);$('gpuLive').textContent='';
   resetPace();
   micVersion++;discard();
   stream?.getTracks().forEach(t=>t.stop());stream=null;
@@ -656,6 +671,16 @@ function closeMic(){
   controls();
 }
 let partialJob=null;
+let gpuTimer;
+async function monitorGpu(){
+  const id=micVersion;
+  if(!stream||document.hidden)return;
+  try{
+    const {gpu}=await request('runtime',{});
+    if(id===micVersion&&gpu)$('gpuLive').textContent='GPU '+gpu.util+'% · 可用 '+gpu.free+' MiB'+
+      (gpu.temperature==null?'':' · '+gpu.temperature+' °C');
+  }catch{}
+}
 async function transcribe(samples,job){
   const pcm=new Float32Array(samples.length*samples[0].length);
   samples.forEach((f,i)=>pcm.set(f,i*f.length));
@@ -668,9 +693,9 @@ async function transcribe(samples,job){
   const {text}=await request('listen',buffer.getChannelData(0).buffer,job.signal,true);
   return {text,buffer};
 }
-async function recognize(id,samples){
-  const job=asrJob=new AbortController();
-  const {text,buffer}=await transcribe(samples,job);
+async function recognize(id,samples,early){
+  const job=asrJob=early?.job||new AbortController();
+  const {text,buffer}=await (early?.result||transcribe(samples,job));
   if(id!==version)return;
   carry=[];
   takes.capture(text,buffer.getChannelData(0));
@@ -680,7 +705,7 @@ async function recognize(id,samples){
   $('answer').value=answer;
   const delay=turnPolicy.delay(turnPolicy.classify(answer),$('tempo').value,extraPause);
   const elapsed=performance.now()-silenceStart;
-  $('pace').textContent='辨識耗時約 '+Math.max(0,Math.round(elapsed-tail*20))+' ms · '+(held||!Number.isFinite(delay)?'等待你說完':'停頓門檻 '+Math.round(delay)+' ms');
+  $('pace').textContent='辨識耗時約 '+Math.round(early?.duration??Math.max(0,elapsed-tail*20))+' ms · '+(held||!Number.isFinite(delay)?'等待你說完':'停頓門檻 '+Math.round(delay)+' ms');
   if(held||!Number.isFinite(delay)||answer.length>2000){
     if(!Number.isFinite(delay)&&answer.length<=2000)acknowledge(id);
     controls();status(answer.length>2000?'請將回答縮短至 2000 字元。':'我會等你說完，也可以按送出回答。');
@@ -693,7 +718,9 @@ async function recognize(id,samples){
   },Math.max(60,delay-elapsed));controls();
 }
 const tail=8;
-$('ahead').onchange=()=>{cancelForecast();partialJob?.abort();$('partial').textContent='';};
+let earlyASR=null;
+function cancelEarlyASR(){earlyASR?.job.abort();earlyASR=null;}
+$('ahead').onchange=()=>{cancelEarlyASR();cancelForecast();partialJob?.abort();$('partial').textContent='';};
 function frame({data}){
   let energy=0;for(const x of data)energy+=x*x;
   const voice=energy/data.length>.00045;
@@ -709,6 +736,14 @@ function frame({data}){
     stop();recording=true;frames=start;controls();status('正在聽…');return;
   }
   frames.push(data);quiet=voice?0:quiet+1;
+  if(voice)cancelEarlyASR();
+  if(quiet===3&&frames.length>=24&&$('ahead').checked&&!partialJob){
+    const job=new AbortController();
+    const result=transcribe(frames.slice(),job);
+    const started=performance.now(),pending=earlyASR={job,result};
+    result.then(()=>{pending.duration=performance.now()-started;},()=>{});
+    result.catch(()=>{if(earlyASR?.job===job)cancelEarlyASR();});
+  }
   if(!quiet&&frames.length%160===0&&!partialJob&&$('ahead').checked){
     const job=partialJob=new AbortController();
     transcribe(frames.slice(-320),job).then(({text})=>{
@@ -718,9 +753,10 @@ function frame({data}){
   if(quiet>=tail||frames.length>=2000){
     silenceStart=performance.now()-quiet*20;
     pauseAt=silenceStart;
+    const early=earlyASR;earlyASR=null;
     const samples=frames;discard();carry=samples.length<1900?samples:[];controls();status('正在辨識英文…');
     const id=version;
-    recognize(id,samples).catch(e=>{if(id===version){carry=[];status(e.message);}});
+    recognize(id,samples,early).catch(e=>{if(id===version){carry=[];status(e.message);}});
   }
 }
 $('mic').onclick=async()=>{
@@ -735,6 +771,8 @@ $('mic').onclick=async()=>{
     await ctx.audioWorklet.addModule('mic-worklet.js');
     if(id!==micVersion)return;
     node=new AudioWorkletNode(ctx,'mic-frames');node.port.onmessage=frame;
+    clearInterval(gpuTimer);gpuTimer=setInterval(monitorGpu,30000);
+    controls();
     ctx.createMediaStreamSource(stream).connect(node).connect(ctx.destination);
     $('mic').setAttribute('aria-pressed','true');$('mic').textContent='關閉免按鍵';
     status('麥克風已開啟，可直接說英文。');
@@ -747,12 +785,13 @@ Promise.all([career.init(),refresh()]).then(()=>{
   try{
     const id=sessionStorage.getItem('peakline.training.open');
     sessionStorage.removeItem('peakline.training.open');
-    if(location.hash==='#circle'&&members.length&&!busy&&!lines.length)circle.enter();
+    if(location.hash==='#life'&&members.length&&!busy&&!lines.length)life.enter();
+    else if(location.hash==='#circle'&&members.length&&!busy&&!lines.length)circle.enter();
     else if(id?.startsWith(key)&&localStorage.getItem(id)&&!busy&&!lines.length){
       load(id);
       if(JSON.parse(localStorage[id]).dueAudio?.length)$('reviewTakes').open=true;
       $('prep').scrollIntoView({block:'start'});
     }
   }catch{status('可從本機練習紀錄選擇職缺。');}
-  manage();
+  manage().then(life.ready);
 });

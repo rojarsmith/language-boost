@@ -108,10 +108,10 @@ def benchmark(item: Benchmark):
 
 def gpu_info():
     try:
-        values=subprocess.check_output(['nvidia-smi','-i','0','--query-gpu=name,memory.free,memory.total,utilization.gpu',
+        values=subprocess.check_output(['nvidia-smi','-i','0','--query-gpu=name,memory.free,memory.total,utilization.gpu,temperature.gpu',
                                         '--format=csv,noheader,nounits'],timeout=3,text=True).strip().split(', ')
-        name,free,total,util=values
-        return dict(name=name,free=int(free),total=int(total),util=int(util))
+        name,free,total,util,temp=values
+        return dict(name=name,free=int(free),total=int(total),util=int(util),temperature=round(float(temp)) if temp.replace('.','',1).isdigit() else None)
     except (OSError,ValueError,subprocess.SubprocessError):
         return None
 

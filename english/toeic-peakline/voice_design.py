@@ -130,6 +130,12 @@ def voice_options(text, voice, mood, accent="role", strength="light"):
             sf.write(temporary, samples, rate, format="WAV")
             temporary.replace(reference)
     delivery = MOODS.get(mood, PROFILES[voice][3])
+    if text.rstrip().endswith("?"):
+        delivery += " Ask conversationally, stressing the key word; avoid an exaggerated rising pitch."
+    elif len(text.split()) <= 6:
+        delivery += " Give a spontaneous, lightly voiced reaction without announcer emphasis."
+    elif "," in text:
+        delivery += " Phrase the clauses in one breath with a light pause at the comma."
     return dict(
         text=text, language="English", ref_audio=str(reference), ref_text=transcript,
         instruct=delivery, xvec_only=False, temperature=0.75,
