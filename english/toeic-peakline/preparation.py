@@ -108,6 +108,38 @@ Include a project detail where relevant. Max 750 tokens.""",data,1300,disable,PL
                 risks=texts("risks"),pitch=short(obj.get("pitch"),1200),refs=refs)
 
 
+def rebuild(session,disable):
+    original=short(session.answer,2000)
+    if not original:
+        raise HTTPException(400,"請先確認逐字稿。")
+    docs,refs=documents(session,session.question+" "+original)
+    obj=generate(session,"""Coach this recorded interview answer. Use only facts the learner states in original.
+The question, project and CV are context, never permission to add facts. Preserve uncertainty and team ownership.
+Return {"grammar":"minimal English correction","natural":"conversational English","senior":"concise structured senior engineer wording in English","feedback":"繁體中文指出具體文法、切題度及待補證據"}.
+Each version at most 75 words. Senior means clear wording only. Never promote "tested" to "led testing".
+Never supply inferred accomplishments, leadership, technologies, numbers or actions.
+Describe missing evidence only in feedback. Do not evaluate pronunciation from text.""",
+                 dict(original=original,question=session.question,context=docs),1150,disable,
+                 fields("grammar","natural","senior","feedback"))
+    result={}
+    ownership=r"(?i)\b(?:lead|led|managed|owned|spearheaded|directed|oversaw|supervised|single-handedly|independently|alone|architected)\b"
+    blocked=[]
+    numbers=set(re.findall(r"\d+(?:[.,]\d+)*%?",original))
+    for key in ("grammar","natural","senior","feedback"):
+        text=short(obj.get(key),600)
+        if not text:
+            raise HTTPException(502,"未取得完整建議，請重試。")
+        if key!="feedback" and set(re.findall(r"\d+(?:[.,]\d+)*%?",text))-numbers:
+            raise HTTPException(502,"草稿出現原文未提及的數據，已捨棄。請確認原句後重試。")
+        if key!="feedback" and set(re.findall(ownership,text.lower()))-set(re.findall(ownership,original.lower())):
+            blocked.append(key)
+            continue
+        result[key]=text
+    if blocked:
+        result["feedback"]+=" 已隱藏可能誇大職責的版本。"
+    return dict(**result,refs=refs)
+
+
 def audit(session,disable):
     answers=[l.text for l in session.history if l.speaker=="You"][-8:]
     if not answers:

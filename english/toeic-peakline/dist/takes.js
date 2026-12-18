@@ -29,7 +29,29 @@ const takes=(()=>{
     urls.forEach(u=>URL.revokeObjectURL(u));urls=[];
     field('compare').replaceChildren();
   }
-  function reset(){
+  let bank=[];
+  function showBank(){
+    const box=field('bestBank');box.replaceChildren();
+    if(bank.length)box.append(el('h3','最佳回答庫 · '+bank.length));
+    for(const [i,item] of bank.entries()){
+      const card=el('details','');
+      card.append(el('summary','★ '+(item.question||item.text.slice(0,60))),el('p',item.text),
+        button('聽最佳回答',()=>{if(!busy&&!stream)replay([{speaker:'Emily',text:item.text}]);}));
+      if(item.question)card.append(button('同題重練',()=>{
+        if(busy||stream||!ready()||interview.state?.done)return note('請先關閉麥克風，並在進行中的面試重練。');
+        const line={speaker:members[0],text:item.question,round:++round};
+        lines.push(line);draw();
+        if(field('sound').checked)replay([line]);
+        field('answer').focus();
+      }));
+      card.append(button('移出回答庫',()=>{
+        bank.splice(i,1);showBank();note('請再儲存練習以更新回答庫。');
+      }));
+      box.append(card);
+    }
+  }
+  function reset(items=[]){
+    bank=items;showBank();
     version++;release();clips=[];pending=[];loaded=true;
     field('capture').checked=false;field('clips').replaceChildren();note('');
   }
@@ -44,9 +66,19 @@ const takes=(()=>{
     if(!loaded||!field('capture').checked||mode()!=='interview')return;
     pending.push({text,pcm:Int16Array.from(pcm,x=>Math.round(Math.max(-1,Math.min(1,x))*32767))});
   }
-  function commit(){
+  function commit(question='',answer=''){
     if(!pending.length)return;
-    for(const part of pending)clips.push({...part,stage:interview.state?interview.state.stage+1:null});
+    const size=pending.reduce((n,c)=>n+c.pcm.length,0);
+    const stage=interview.state?interview.state.stage+1:null;
+    if(size>640000){
+      for(const part of pending)clips.push({...part,stage,question,day:today(0)});
+      pending=[];render();return;
+    }
+    const pcm=new Int16Array(size);
+    let offset=0;
+    for(const part of pending){pcm.set(part.pcm,offset);offset+=part.pcm.length;}
+    clips.push({text:answer||pending.map(c=>c.text).join(' '),pcm,question,day:today(0),
+      stage:interview.state?interview.state.stage+1:null});
     pending=[];render();
   }
   function to64(pcm){
@@ -93,6 +125,56 @@ const takes=(()=>{
     }
     return svg;
   }
+  function workshop(clip,input){
+    const box=el('section','');box.className='rebuild';
+    const versions=el('div',''),draft=el('textarea',''),msg=el('p','');
+    clip.uid??=crypto.randomUUID();
+    const key=clip.question||clip.uid;
+    draft.maxLength=600;draft.value=bank.find(item=>item.key===key)?.text||'';
+    draft.setAttribute('aria-label','我的最佳回答');
+    const listen=text=>{if(!busy&&!stream&&text.trim())replay([{speaker:'Emily',text:text.trim()}]);};
+    const paint=()=>{
+      versions.replaceChildren();
+      const result=clip.rebuilt;
+      if(!result)return;
+      versions.append(el('p',result.feedback));
+      for(const [k,label] of [['grammar','文法修正'],['natural','自然口語'],['senior','資深工程師表達']]){
+        if(!result[k])continue;
+        const card=el('article','');
+        card.append(el('strong',label),el('p',result[k]),button('聽示範',()=>listen(result[k])),
+          button('採用此版',()=>{draft.value=result[k];draft.focus();}));
+        versions.append(card);
+      }
+      if(result.refs?.length)versions.append(career.citations(result.refs));
+    };
+    const rebuild=button('重建三種回答',async()=>{
+      if(!input.value.trim()||busy||stream||!ready())return note('請確認逐字稿、模型及麥克風狀態。');
+      const token=version,signal=(controller=new AbortController()).signal;
+      rebuild.disabled=true;input.disabled=true;msg.textContent='正在本機分析回答…';
+      try{
+        const answer=input.value.trim();
+        const result=await request('room/rebuild',{...session(),history:[],answer,question:clip.question||''},signal);
+        if(signal.aborted||token!==version||!box.isConnected)return;
+        clip.text=answer;clip.rebuilt=result;clip.due=clip.due||today(1);
+        render();paint();msg.textContent='請自行核實事實及個人貢獻。';
+      }catch(e){if(!signal.aborted)msg.textContent=e.message;}
+      finally{rebuild.disabled=false;input.disabled=false;}
+    });
+    box.append(el('h3','回答覆盤'),el('p',clip.question||'自由回答'),rebuild,versions,
+      el('h3','我的最佳回答'),draft,button('試聽',()=>listen(draft.value)),
+      button('更新最佳回答',()=>{
+        if(!draft.value.trim())return;
+        bank=[{key,text:draft.value.trim(),question:clip.question},...bank.filter(item=>item.key!==key)];
+        showBank();msg.textContent='已更新。按「儲存到此瀏覽器」才會保留。';
+      }),msg);
+    if(clip.question){
+      const other=clips.filter(c=>c!==clip&&c.question===clip.question);
+      if(other.length)box.append(el('h3','同題歷次錄音'));
+      for(const c of other)box.append(el('p',(c.day||'')+' · '+c.text),player(c.pcm),el('p',c.metrics||'尚未分析'));
+    }
+    if(clip.attempts?.length)box.append(el('p','歷次跟讀'),...clip.attempts.map(s=>el('p',s)));
+    paint();return box;
+  }
   function show(clip){
     if(busy||stream)return note('請先停止對話並關閉麥克風。');
     release();
@@ -104,7 +186,7 @@ const takes=(()=>{
     }),el('p','請先把誤辨的字改成原本想說的英文，避免把辨識誤差當作發音問題。'),input);
     const details=el('div','');
     const check=button('逐字分析與示範',()=>analyze(clip.pcm,false));
-    out.append(check,details);out.scrollIntoView({block:'nearest'});
+    out.append(check,details,workshop(clip,input));out.scrollIntoView({block:'nearest'});
     async function analyze(pcm,retry){
       if(busy||stream||!input.value.trim())return note('請確認原句並先停止對話。');
       const token=version,signal=(controller=new AbortController()).signal;
@@ -113,7 +195,11 @@ const takes=(()=>{
       try{
         const r=await request('room/acoustics',{text:input.value.trim(),pcm:to64(pcm)},signal);
         if(token!==version||signal.aborted)return;
+        if(clip.text!==input.value.trim())delete clip.rebuilt;
         clip.text=input.value.trim();
+        const metrics=today(0)+' · '+Math.round(r.count*60*16000/pcm.length)+' 字/分 · 填充詞 '+r.fillers+' · 長停頓 '+r.pauses;
+        if(retry)clip.attempts=[...(clip.attempts||[]),metrics].slice(-10);
+        else clip.metrics=metrics;
         const issues=shadowPlan.assess(r);
         if(issues.length){clip.step=0;clip.due=today(1);}
         else if(retry&&clip.due&&r.rows.every(w=>w.take&&w.reference)){
@@ -181,7 +267,7 @@ const takes=(()=>{
   field('capture').onchange=()=>{pending=[];};
   field('forgetAudio').onclick=async()=>{
     if(!confirm('立即清除本場已儲存與暫存的原音？文字仍保留。'))return;
-    const id=saved;reset();
+    const id=saved;reset(bank);
     try{
       if(id){
         await store(id,'delete');
@@ -193,6 +279,7 @@ const takes=(()=>{
   };
   window.addEventListener('pagehide',release);
   return {capture,commit,release,reset,restore,discard(){pending=[];},count:()=>clips.length,due:()=>clips.filter(c=>c.due).map(c=>c.due),
+    best:()=>bank,
     save:async id=>{if(!loaded)throw Error('錄音尚未載入');await store(id,'put',clips);},
     remove:id=>store(id,'delete')};
 })();

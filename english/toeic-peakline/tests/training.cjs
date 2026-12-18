@@ -1,0 +1,60 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {chromium}=require(process.env.PLAYWRIGHT_PACKAGE||'playwright');
+test('adaptive daily training, technical panel, cancellation and best answer',{skip:!process.env.PEAKLINE_STUDIO},async t=>{
+  const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE});
+  t.after(()=>browser.close());
+  const p=await browser.newPage({viewport:{width:390,height:850}}),errors=[],turns=[];
+  p.setDefaultTimeout(8000);
+  p.on('pageerror',e=>errors.push(e.message));
+  p.on('dialog',d=>d.accept());
+  const root='http://127.0.0.1:8765/';
+  await p.goto(root);
+  await p.evaluate(()=>{
+    localStorage.setItem('peakline:coach:v1',JSON.stringify({past:{due:'2001-01-01',next:'Jessica'}}));
+    localStorage.setItem('peakline.rooms.v1.test',JSON.stringify({title:'Sensor',mode:'interview',scene:'Discuss UART',preset:'1',
+      members:['Rachel','Mia'],lines:[],course:null,preparation:{date:new Date(Date.now()+86400000).toISOString().slice(0,10)}}));
+  });
+  await p.reload();await p.waitForSelector('#training');
+  assert.match(await p.textContent('#training'),/Jessica/);
+  assert.match(await p.textContent('#training'),/Sensor/);
+  await p.selectOption('#training select:first-of-type','30');
+  assert.equal((await p.locator('#training strong').allTextContents()).reduce((s,x)=>s+Number(x.match(/\d+/)[0]),0),30);
+  await p.locator('#training input').first().check();await p.reload();
+  assert.ok(await p.locator('#training input').first().isChecked());
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  const mock=(path,json)=>p.route('**/studio/'+path,r=>r.fulfill({json}));
+  const hit={id:'sample',title:'Sensor',part:1,body:'@@ Peakline uart.c:L1 @ abcd\nGit: abcd implement UART\nvoid send(){}'};
+  await p.route('**/studio/room',async r=>r.fulfill({json:{...await (await r.fetch()).json(),models:['test']}}));
+  await mock('room/auto',{models:['test'],gpu:{free:0}});
+  await mock('room/warm-asr',{});await mock('room/speak',{});
+  await mock('career/project',hit);await mock('career/list',[hit]);await mock('career/search',[hit]);
+  await mock('room/rebuild',{grammar:'I tested UART.',natural:'I checked UART.',senior:'I tested UART timing.',feedback:'確認細節'});
+  await p.route('**/studio/room/turn',r=>{
+    turns.push(r.request().postDataJSON());
+    return r.fulfill({json:{text:'How did you test UART?',next:'You',mood:'warm',refs:[hit]}});
+  });
+  await p.click('#training a[href="room.html"]');await p.waitForFunction(()=>document.querySelector('#title')?.value==='Sensor');
+  assert.equal(await p.inputValue('#title'),'Sensor');
+  await p.uncheck('#sound');await p.click('#library summary');await p.click('#pickRepo');
+  await p.waitForFunction(()=>document.getElementById('sourceBody').value.includes('uart.c'));
+  await p.check('#sources input');await p.click('#codeDrill');await p.waitForSelector('#log details');
+  assert.deepEqual(turns[0].sources,['sample']);assert.match(turns[0].scene,/Code review/);
+  await p.click('#reviewTakes summary');await p.check('#capture');
+  await p.evaluate(()=>{
+    predict('I changed my mind.');cancelForecast();
+    takes.capture('I test UART.',new Float32Array(8000));
+  });
+  await p.fill('#answer','I test UART.');await p.click('#send');await p.waitForFunction(()=>!busy);
+  assert.equal(await p.locator('#log .mine').count(),1);
+  await p.locator('#clips button').first().click();await p.getByText('重建三種回答',{exact:true}).click();
+  await p.locator('.rebuild article').last().getByText('採用此版').click();
+  await p.getByText('更新最佳回答',{exact:true}).click();
+  await p.click('#save');await p.waitForFunction(()=>JSON.parse(localStorage[saved]).audio===1);
+  await p.reload();await p.waitForSelector('#stage button');
+  await p.selectOption('#saved','peakline.rooms.v1.test');await p.click('#reviewTakes summary');await p.waitForSelector('#bestBank summary');
+  assert.match(await p.textContent('#bestBank'),/I tested UART timing/);
+  await p.click('#forgetAudio');
+  assert.match(await p.textContent('#bestBank'),/I tested UART timing/);
+  assert.deepEqual(errors,[]);
+});

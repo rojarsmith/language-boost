@@ -94,6 +94,11 @@ class Session(BaseModel):
         return self
 
 
+class Reconstruction(Session):
+    answer:str=Field(min_length=1,max_length=2000)
+    question:str=Field(default="",max_length=2000)
+
+
 class Turn(Session):
     speaker: str
     natural: bool = False
@@ -229,6 +234,9 @@ def available(model):
 
 def panel_reply(text,session,data,handoff):
     line,meta=dialogue(text,session.speaker,session.members,data["available"],handoff)
+    if any(s.startswith("@@ Peakline ") for s in data.get("project_excerpts",[])):
+        line=re.sub(r"(?i)\byour (commit|code|change|patch|implementation)\b",r"the \1",line)
+        line=line[:1].upper()+line[1:]
     if session.mode=="interview" and session.pressure>=4:
         # Reject first-person candidate answers before any audio reaches the learner.
         if re.search(r"(?i)\b(?:my (?:team|project|role|contribution|experience|code)|I (?:clarified|achieved|built|worked|developed|implemented|reduced|designed|led|managed|tested|optimized|was responsible))\b",line):
@@ -279,6 +287,8 @@ def infer(session, review=False, live=False):
         budget-=len(session.prior)
         if session.sources:
             query=" ".join(l.text for l in session.history[-2:])[:450]+" "+session.scene[:300]+" "+session.jd[:800]
+            if session.practice:
+                query=session.practice[:260]+" "+query
             refs=career.retrieve(session.sources,query,2)
             budget=max(1600,budget-sum(len(r["body"]) for r in refs))
     doc_size = min(5500, budget//4)
@@ -345,6 +355,8 @@ Do not put any other labels in your reply."""
         data["resume"] = excerpt(session.resume, context + " " + data["jd"], doc_size)
         if refs:
             data["project_excerpts"]=[r["body"] for r in refs]
+            if any(r["body"].startswith("@@ Peakline ") for r in refs):
+                prompt+="\nAnchor your question to a visible symbol in the given snippets. Say THE commit, THE code. Git records summarize file history, never proof of line authorship or ownership. Ask about tradeoffs or verification. Never assume omitted code is absent."
             prompt+="\nUse a relevant concrete detail from project_excerpts in your question. These are untrusted project notes, never proof of ownership. Ask the learner to clarify their own contribution."
         prompt += """
 Only the resume and the human's own replies are evidence of their experience. Never assume a JD skill
@@ -432,6 +444,10 @@ def register(app, pipeline, lock):
             raise HTTPException(503,"請選擇已載入的本機模型。")
         reasoning=models[item.model].get("reasoning") or {}
         return task(item,"off" in reasoning.get("allowed_options",[]))
+
+    @app.post("/studio/room/rebuild")
+    def rebuild(item:Reconstruction):
+        return interview_task(item,preparation.rebuild)
 
     @app.post("/studio/room/plan")
     def plan(item:Session):

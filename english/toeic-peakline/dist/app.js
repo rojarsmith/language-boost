@@ -204,6 +204,7 @@ function render(){
   document.querySelectorAll('nav a').forEach(a=>{if(a.dataset.page===screen)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   const pages={home,route,review:reviewPage,mock:timedMock.page};
   main.innerHTML=pages[screen]();
+  if(screen==='home')training.mount();
   clearTimeout(midnightRefresh);
   if(screen==='home'){
     const midnight=new Date();

@@ -211,7 +211,23 @@ def recognizer():
 
 @lru_cache
 def preview_recognizer():
-    # Keep the GPU free for the dialogue and voice models. Manual dictation still uses turbo.
+    # Warm a small English model only with room left for speech synthesis.
+    import torch
+    from faster_whisper import WhisperModel
+    if (os.environ.get("PEAKLINE_LIVE_ASR","auto")!="cpu" and torch.cuda.is_available()
+            and torch.cuda.mem_get_info()[0]>6200*2**20):
+        try:
+            os.environ["PATH"]=str(Path(torch.__file__).parent/"lib")+os.pathsep+os.environ["PATH"]
+            model=WhisperModel(str(english_asr),device="cuda",compute_type="float16",local_files_only=True)
+            list(model.transcribe(np.zeros(8000,dtype=np.float32),language="en",beam_size=1,temperature=0)[0])
+            return model
+        except (RuntimeError,OSError,ValueError):
+            logging.warning("Live ASR warming failed, using CPU")
+    return preview_cpu()
+
+
+@lru_cache
+def preview_cpu():
     from faster_whisper import WhisperModel
     return WhisperModel(str(english_asr), device="cpu", cpu_threads=6,
                         compute_type="int8", local_files_only=True)
@@ -229,9 +245,17 @@ def listen(data: bytes = Body(media_type="application/octet-stream"),
             and all((english_asr / f).is_file() for f in ("model.bin", "config.json", "tokenizer.json", "vocabulary.txt")))
     with preview_lock if fast else speech_lock:
         model = preview_recognizer() if fast else recognizer()
-        segments, _ = model.transcribe(samples.copy(), language="en", beam_size=1,
-                                      vad_filter=True, temperature=0)
-        text = " ".join(segment.text.strip() for segment in segments).strip()
+        def decode(engine):
+            segments, _ = engine.transcribe(samples.copy(), language="en", beam_size=1,
+                                            vad_filter=True, temperature=0)
+            return " ".join(segment.text.strip() for segment in segments).strip()
+        try:
+            text=decode(model)
+        except (RuntimeError,OSError):
+            if not fast or model.model.device!="cuda":
+                raise
+            preview_recognizer.cache_clear()
+            text=decode(preview_cpu())
     if not text:
         raise HTTPException(422, "沒有辨識到英文，請再說一次。")
     return {"text": text}
@@ -407,8 +431,8 @@ class Recording(BaseModel):
 def warm_asr():
     local_runtime.touch()
     with preview_lock:
-        preview_recognizer()
-    return {"ready":True}
+        model=preview_recognizer()
+    return {"ready":True,"device":model.model.device}
 
 
 @app.post("/studio/room/acoustics")

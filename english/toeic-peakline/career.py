@@ -3,6 +3,9 @@ import json
 import os
 import re
 import sqlite3
+import subprocess
+import sys
+import project_evidence
 import threading
 import uuid
 from contextlib import closing
@@ -87,12 +90,43 @@ def documents():
             "SELECT doc,title,count(*) FROM chunks GROUP BY doc,title ORDER BY min(rowid) DESC")]
 
 
+class Project(BaseModel):
+    focus:str=Field(default="",max_length=160)
+
+
+picker=threading.Lock()
+
+
+@router.post("/project")
+def project(item:Project):
+    if not picker.acquire(blocking=False):
+        raise HTTPException(409,"請先完成已開啟的資料夾選擇。")
+    try:
+        # Keep the native picker on its own main thread. Only it chooses a path.
+        result=subprocess.run([sys.executable,"-B","-c",
+            "import project_evidence as p,sys;sys.stdout.buffer.write(p.choose().encode('utf8'))"],
+            cwd=Path(__file__).parent,stdout=subprocess.PIPE,timeout=150,check=True)
+        if not result.stdout:
+            return {}
+        return project_evidence.snapshot(result.stdout.decode('utf8'),item.focus)
+    except (OSError,ValueError,subprocess.SubprocessError) as exc:
+        raise HTTPException(400,"請選有提交紀錄的 Git 專案根目錄，或使用離線匯入指令。") from exc
+    finally:
+        picker.release()
+
+
 @router.post("/add")
 def add(source:Source):
     text=source.body.strip()
     if not text or not source.title.strip():
         raise HTTPException(400,"請輸入來源名稱與專案內容。")
     chunks=[]
+    if text.startswith(project_evidence.MARK):
+        blocks=re.split(r'\n(?=@@ Peakline )',text)
+        if len(blocks)>280 or any(len(b)>900 for b in blocks):
+            raise HTTPException(400,"請縮短專案片段，保留每段的檔名與行號。")
+        chunks=[b.strip() for b in blocks]
+        text=''
     while text:
         end=len(text) if len(text)<=620 else max(text.rfind('\n',300,620),text.rfind('. ',300,620))+1
         if not end:

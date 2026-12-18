@@ -73,6 +73,38 @@ const career=(()=>{
     field('sourceTitle').value=field('title').value||'面試逐字稿';
     note('請檢查角色與個人資訊後再加入。');
   };
+  field('pickRepo').onclick=async()=>{
+    if(field('sourceBody').value&&!confirm('使用專案預覽取代未加入的文字？'))return;
+    const token=epoch;
+    note('請在本機選擇 Git 根目錄，取消可關閉視窗。');
+    field('pickRepo').disabled=true;
+    try{
+      const data=await request('career/project',{focus:field('codeFocus').value});
+      if(token!==epoch)return;
+      if(!data.body)return note('已取消選擇。');
+      field('sourceTitle').value=data.title;field('sourceBody').value=data.body;
+      note('已擷取 '+data.count+' 段，請核對下方文字再加入。');
+      field('sourceBody').focus();
+    }catch(e){note(e.message);}finally{lock();}
+  };
+  field('codeDrill').onclick=async()=>{
+    if(lines.length||interview.state||busy||mode()!=='interview')return note('請先另開新面試，再選擇技術專案。');
+    const sources=selectedIds(),topic=field('codeMode').value,focus=field('codeFocus').value.trim();
+    if(!sources.length)return note('請先加入並勾選 Git 專案。');
+    if(!ready())return note('請確認模型與參與者。');
+    const token=epoch;
+    try{
+      const refs=await request('career/search',{sources,query:focus||topic});
+      if(token!==epoch||busy||lines.length)return;
+      const hit=refs.find(r=>r.body.startsWith('@@ Peakline '));
+      if(!hit)return note('請只勾選已匯入的 Git 專案並指定模組。');
+      field('preset').value='1';preset();
+      field('scene').value=topic+' interview about '+(focus||hit.body.split('\n')[0])+'. Use actual code and Git context. Ask about one concrete design choice, then follow up on the answer. Confirm personal role first.';
+      field('matches').replaceChildren(citations([hit]));
+      note('請在每則發言下展開檢索參考，核對原始碼與提交紀錄。');
+      respond();field('log').scrollIntoView({block:'center'});
+    }catch(e){note(e.message);}
+  };
   field('addSource').onclick=async()=>{
     const title=field('sourceTitle').value.trim(),body=field('sourceBody').value.trim();
     if(!title||!body)return note('請輸入來源名稱及內容。');

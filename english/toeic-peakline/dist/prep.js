@@ -223,7 +223,7 @@ const prep=(()=>{
     f('deadline').value=item?.date||'';f('pressure').value=item?.level||2;
     f('quota').value=item?.quota||5;render();
   }
-  return {update,restore,changed,answered,audit,daily,clearFocus(){practice='';activeCard=null;review=null;drawReview();},
+  return {update,restore,changed,answered,audit,daily,train,clearFocus(){practice='';activeCard=null;review=null;drawReview();},
     options:()=>({pressure:+f('pressure').value,practice:practice.slice(0,700)}),
     save:()=>({plan,review,level:+f('pressure').value,date:f('deadline').value,quota:f('quota').value})};
 })();

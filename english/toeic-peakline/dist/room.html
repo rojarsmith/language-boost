@@ -27,6 +27,14 @@
 <p id="privacy">預設不保存。手動儲存會包含履歷、JD、逐字稿和報告，以明文留在此瀏覽器。多人練習不讀寫一對一記憶。</p>
 <details id="library" class="panel">
 <summary>私人職涯知識庫 · 專案與技術文件</summary>
+<section class="tech">
+<h3>程式碼與 Git 技術面試</h3>
+<p>選擇專案根目錄後，先預覽最近一次提交的節錄和檔案提交摘要。請核對授權並刪除敏感資訊，再按下方「加入知識庫」。作者紀錄僅作線索。</p>
+<label>聚焦模組、路徑或函式<input id="codeFocus" maxlength="160" placeholder="UART driver、ring_buffer、parser.py"></label>
+<div class="bar"><button id="pickRepo">選擇本機 Git 專案</button>
+<label>面試方向<select id="codeMode"><option>Code review</option><option>Debugging</option><option>Architecture</option><option>Testing</option><option>Git history</option><option>Embedded systems</option><option>Technical leadership</option></select></label>
+<button id="codeDrill">用勾選的專案開場</button></div>
+<small>最多抽樣 48 個檔案，檢查最近 40 次提交。只讀取已提交版本，不含未提交修改。</small></section>
 <p>「加入知識庫」會把文字和向量存到這台電腦，供同一 Windows 帳號使用。請先去除機密、金鑰與聯絡資料。只勾選本次職缺可用的來源。</p>
 <label>匯入專案、履歷、規格書、簡報或筆記<input id="sourceFile" type="file" accept=".txt,.md,.docx,.pptx,.pdf"></label>
 <label>來源名稱<input id="sourceTitle" maxlength="120" autocomplete="off"></label>
@@ -89,7 +97,7 @@
 <label><input type="checkbox" id="capture"> 保留接下來的面試回答錄音</label>
 <p>開啟後用免按鍵回答。錄音暫存至本場結束，按儲存後以未加密音訊留在瀏覽器。逐段分析以 42 秒內為限。回放前請關閉麥克風。</p>
 <button id="forgetAudio">清除本場所有錄音</button>
-<p id="takeStatus" role="status"></p><div id="clips"></div><div id="compare"></div>
+<p id="takeStatus" role="status"></p><div id="bestBank"></div><div id="clips"></div><div id="compare"></div>
 </details>
 <details><summary>本機推論測速</summary>
 <p>只送出模擬題。暖機後測三題，比較首段文字和完整回覆中位數。建議一次只載入一份對話模型，為語音合成保留顯存。</p>
@@ -116,6 +124,8 @@
 <div class="bar"><label>等候節奏<select id="tempo"><option value="adaptive">依我的停頓調整</option><option value="patient">耐心等候</option><option value="quick">快速接話</option></select></label>
 <button id="hold" aria-pressed="false">我還在想</button></div>
 <p id="pace" role="status"></p>
+<label><input type="checkbox" id="ahead" checked> 提前準備回覆，續說時取消</label>
+<p id="partial" lang="en"></p><small id="distribution"></small>
 <div class="bar">
 <label>每輪最多人數<select id="count"></select></label>
 <label>下一位<select id="next"></select></label>

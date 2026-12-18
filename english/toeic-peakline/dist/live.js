@@ -94,10 +94,10 @@ doneSpeaking.onclick = () => {
 };
 
 // Network reads may split a little-endian PCM sample anywhere, including mid-byte.
-async function playStream(s,signal,line,tone,commit,started=0,pausedAt=null) {
+async function playStream(s,signal,line,tone,commit,started=0,pausedAt=null,staged=null) {
   if (!commit) statusLine.textContent = person.name+' 正在準備語音，首次載入約需半分鐘。';
   const delivery = mood.value==='auto' ? tone : mood.value;
-  const body = await post('stream',{engine:'fixed',voice:person.voice,text:line,mood:delivery,...s.accent},signal);
+  const body = await (staged||post('stream',{engine:'fixed',voice:person.voice,text:line,mood:delivery,...s.accent},signal));
   let next = 0, carry = null;
   for await (const bytes of body) {
     if (signal.aborted) return;
@@ -219,6 +219,9 @@ async function preview(s,force=false) {
     const reply = await post('chat',{...turnRequest(clip.text),check_end:!force},signal);
     signal.throwIfAborted();
     if (reply.wait) return thinking();
+    const staged=kind==='complete'&&!force?post('stream',{engine:'fixed',voice:person.voice,text:reply.text,
+      mood:mood.value==='auto'?reply.mood:mood.value,...s.accent},signal):null;
+    staged?.catch(()=>{});
     // Audio frame time, not a wall timer: a stalled microphone can't count as silence.
     const ready = () => !s.resuming && (force || s.quiet*20>=turnPolicy.delay(kind,pace.value,s.extra));
     if (!ready()) {
@@ -237,7 +240,7 @@ async function preview(s,force=false) {
       if(!interviewing()&&scene.value!=='review')byId('pause-save').disabled=false;
       log.querySelectorAll('button').forEach(b=>b.disabled=true);
       immersion.controls();
-    },started,force?null:clip.pausedAt);
+    },started,force?null:clip.pausedAt,staged);
   } catch (e) { failure(s,signal,e); }
 }
 

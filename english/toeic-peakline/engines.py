@@ -30,7 +30,7 @@ def tokens(model, prompt, text, limit=160, disable=True, schema=None):
     messages = [dict(role="system",content=prompt),dict(role="user",content=text)]
     if model.startswith("llama.cpp/"):
         url = "8080/v1/chat/completions"
-        body = dict(model=model.split('/',1)[1], messages=messages, temperature=.15, max_tokens=limit,
+        body = dict(model=model.split('/',1)[1], messages=messages, temperature=.15, max_tokens=limit,cache_prompt=True,
                     chat_template_kwargs={"enable_thinking":False})
         if schema:
             body["response_format"]={"type":"json_schema","json_schema":{"name":"result","schema":schema}}
