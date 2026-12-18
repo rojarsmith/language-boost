@@ -34,7 +34,8 @@ export const importPanel=`
   </div>
 </details>`;
 
-export function bindLogs(root,lessons,save){
+export function bindLogs(root,lessons,save,call=requestAI){
+  lessons=lessons.slice();
   const get=id=>root.querySelector('#'+id);
   const summary=get('log-summary'),preview=get('log-preview'),rows=get('log-rows'),all=get('log-all'),submit=get('log-save');
   const existing=new Set(lessons.flatMap(l=>[l.scene,l.source||l.scene,...l.followups]).map(keyFor));
@@ -49,7 +50,7 @@ export function bindLogs(root,lessons,save){
     status.textContent='連線中…';
     model.replaceChildren();embedding.replaceChildren();
     try{
-      const names=await requestAI({task:'models'});
+      const names=await call({task:'models'});
       for(const name of names){
         const menu=/embed|nomic|bge-/i.test(name)?embedding:model;
         menu.add(new Option(name,name));
@@ -89,7 +90,7 @@ export function bindLogs(root,lessons,save){
       const updating=new Set(targets.map(r=>r.dataset.upgrade).filter(Boolean));
       const refs=lessons.filter(l=>!updating.has(l.id)&&l.language==='en'&&l.track==='interview').map(l=>l.source||l.scene);
       const results=await screen(targets.map(read),refs,{model:model.value,embedding:embedding.value},
-        s=>progress.textContent=s,controller.signal);
+        s=>progress.textContent=s,controller.signal,call);
       const labels={keep:'保留',duplicate:'語意重複',noise:'雜訊'};
       results.forEach((r,i)=>{
         const row=targets[i];
@@ -203,10 +204,12 @@ export function bindLogs(root,lessons,save){
         const old=legacy.find(l=>l.id===row.dataset.upgrade);
         if(!old&&existing.has(key)){row.querySelector('input').checked=false;row.querySelector('small').textContent='題庫已有相同問題';continue;}
         progress.textContent='正在生成 '+(done+1)+' / '+targets.length+' 課 · 已完成的課程已儲存，請保持在本頁。';
-        const result=await requestAI({task:'lesson',model:model.value,question:source},controller.signal);
+        const result=await call({task:'lesson',model:model.value,question:source},controller.signal);
         if(!root.isConnected||controller.signal.aborted)return;
         const lesson=unpackLogs([{source:old?.scene||source,ai:result,originalKey:row.dataset.originalKey}],lessons);
         save(lesson,false);
+        if(!old)lessons.push(...lesson);
+        else lessons[lessons.indexOf(old)]=lesson[0];
         if(old)legacy.splice(legacy.indexOf(old),1);
         upgrade.hidden=!legacy.length;
         existing.add(key);hashes.add(row.dataset.originalKey);done++;row.remove();

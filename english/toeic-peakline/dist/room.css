@@ -5,6 +5,15 @@ main {padding-bottom:4rem}
 #prep article{border-top:1px solid var(--line);padding:.65rem 0}
 #prep blockquote{margin:.4rem 0;padding-left:.65rem;border-left:3px solid var(--green)}
 #prep li{margin-bottom:.4rem}
+#logLab{margin:1rem 0;line-height:1.55}
+#logLab [hidden]{display:none!important}
+#logLab button{margin:3px 4px 3px 0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#logLab button[aria-pressed=true]{background:#175346;color:white}
+#logLab select,#logLab textarea{width:100%;min-width:0;max-width:100%}
+#log-rows{max-height:42vh;overflow-y:auto}
+#log-rows>div{padding:8px;border-top:1px solid var(--line)}
+#log-error{color:#872c22}
+#lessonStatus,#styleNote,#ai-progress{font-size:.92rem;color:#315a50}
 #prep details[open]{background:white;border-radius:8px;padding:.55rem}
 #prep summary{line-height:1.5}
 #prep button{font-size:.9rem}

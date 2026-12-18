@@ -77,7 +77,11 @@ function unit(vec){
 }
 // A second check for close paraphrases. Preserve negation, numbers and
 // changes of constraint. A shared topic on its own is insufficient.
+function constraints(q){
+  return (q.toLowerCase().replace(/n['’]t\b/g,' not').match(/\bc(?:\+\+|#)|\b(?:without|not|never|no|unless|except|only|before|after|instead|at least|at most|under|over|python|java|javascript|rust|sql|uart|spi|i2c)\b|\d+(?:\.\d+)?%?/g)||[]).sort().join('|');
+}
 export function closeParaphrase(a,b){
+  if(constraints(a)!==constraints(b))return false;
   const terms=s=>new Set((s.toLowerCase()
     .replace(/^with ([a-z0-9+#]+) as your (?:primary|main) (?:programming )?language,?\s*/,'$1 ')
     .replace(/^(?:could|can|would) you (?:please )?(?:tell me |share |explain )?/,'')
@@ -119,7 +123,8 @@ export async function screen(questions,existing,config,progress,signal,call=requ
     const compared=raw.noise||!refs.length?null:near?{match:refs.indexOf(near)+1,reasonZh:'關鍵詞及條件相同，僅問法不同'}:
       await call({task:'compare',model:config.model,question,refs},signal);
     if(compared&&!Number.isInteger(compared.match))throw Error('無效的比對結果。');
-    const match=refs[compared?.match-1];
+    const candidate=refs[compared?.match-1];
+    const match=candidate&&constraints(question)===constraints(candidate)?candidate:undefined;
     const decision=raw.noise?'noise':match?'duplicate':'keep';
     if(decision==='keep')pool.push(index);
     // Keep the reviewed transcript intact, including trade-offs and warm-up topics.

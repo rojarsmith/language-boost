@@ -44,6 +44,13 @@ test('compare only useful questions against existing and earlier accepted items'
 });
 
 import {closeParaphrase} from '../frontend/ai.js';
+
+test('keep changed constraints even when the model reports a duplicate',async()=>{
+  const compare=async({task,texts})=>task==='embed'?texts.map(()=>[1,0]):task==='review'?{noise:false}:{match:1};
+  const found=await screen(['How do you test without a reference?','How do you test 3 sensors?','How do you test in C++?'],
+    ['How do you test?'],{},()=>{},undefined,compare);
+  assert.deepEqual(found.map(r=>r.decision),['keep','keep','keep']);
+});
 import {candidates} from '../frontend/logs.js';
 test('use nearby industrial context without leaking unrelated speech',()=>{
   const q='[0:00:03.00 --> 0:00:08.00] Why would depending on a single driver for all needs be risky?';

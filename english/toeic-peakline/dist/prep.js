@@ -223,7 +223,16 @@ const prep=(()=>{
     f('deadline').value=item?.date||'';f('pressure').value=item?.level||2;
     f('quota').value=item?.quota||5;render();
   }
-  return {update,restore,changed,answered,audit,daily,train,clearFocus(){practice='';activeCard=null;review=null;drawReview();},
+  function interviewQuestion(question,probe,level){
+    if(!ready()||busy||interview.state?.done)return;
+    closeMic();takes.release();takes.discard();
+    activeCard=null;practice=(level+' practice. The interviewer just asked: '+question+' Follow up on the learner response. Possible probe: '+probe).slice(0,700);
+    const line={speaker:f('next').value||members[0],text:question.slice(0,600),round:++round,mood:f('expressive').checked?'warm':'role'};
+    lines.push(line);report='';f('next').value='';draw();
+    if(f('sound').checked)replay([line]);
+    f('log').scrollIntoView({block:'center'});
+  }
+  return {update,restore,changed,answered,audit,daily,train,interviewQuestion,clearFocus(){practice='';activeCard=null;review=null;drawReview();},
     options:()=>({pressure:+f('pressure').value,practice:practice.slice(0,700)}),
     save:()=>({plan,review,level:+f('pressure').value,date:f('deadline').value,quota:f('quota').value})};
 })();

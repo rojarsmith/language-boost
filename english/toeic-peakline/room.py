@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field, model_validator
 import coach
 import studio_tools
 import voice_design
+import interview_logs
 import engines
 import career
 import preparation
@@ -71,7 +72,29 @@ class Line(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
 
 
+STYLES={
+    "us":"US product company simulation. Ask for a concise STAR example, personal decisions and measurable outcomes. Probe the baseline.",
+    "jp":"Japan-based engineering team simulation. Use a courteous, measured register. Explore consensus before decisions, quality gates and escalation.",
+    "eu":"European cross-border team simulation. Ask how the applicant weighs engineering alternatives, user privacy and stakeholder disagreement.",
+    "sg":"Singapore regional office simulation. Explore prioritization across markets, deadlines and multilingual handovers with a short scenario.",
+    "uk":"UK competency panel simulation. Use polite, understated probes. Ask for evidence against one job criterion and reflection on lessons learned.",
+    "de":"German industrial team simulation. Ask for precise requirements, failure analysis, reproducibility and verification criteria.",
+}
+
+
+ANGLES={
+    "us":("measurable impact versus a baseline","your personal action in the STAR example","how you measured customer value"),
+    "jp":("how the team reached consensus before acting","which risk you escalated and to whom","how you secured quality sign-off"),
+    "eu":("how you reconciled conflicting stakeholder priorities","how privacy or data minimization influenced alternatives","how you documented a cross-border decision"),
+    "sg":("how you would coordinate handover across regional offices","how you would prioritize two markets with competing deadlines","how to check understanding across languages"),
+    "uk":("what lesson you learned and what you would do differently","which specific competency your example demonstrates","what feedback changed your approach"),
+    "de":("the exact acceptance criteria","how another engineer could reproduce your test","how you traced a requirement to its verification"),
+}
+
+
 class Session(BaseModel):
+    style:Literal["neutral","us","jp","eu","sg","uk","de"]="neutral"
+    expressive:bool=True
     pressure:int=Field(default=2,ge=1,le=5)
     practice:str=Field(default="",max_length=700)
     sources:list[str]=Field(default_factory=list,max_length=24)
@@ -234,6 +257,19 @@ def available(model):
 
 def panel_reply(text,session,data,handoff):
     line,meta=dialogue(text,session.speaker,session.members,data["available"],handoff)
+    if session.mode=="interview":
+        line=re.sub(r",\s*"+re.escape(session.speaker)+r"(?=[.!?])","",line,flags=re.I)
+    if session.expressive and meta["mood"]=="role":
+        if re.search(r"\b(?:sorry|frustrating|difficult|challenging|tricky|stressful)\b",line,re.I):
+            meta["mood"]="concern"
+        elif re.search(r"\b(?:congratulations|excellent|impressive|exciting)\b",line,re.I):
+            meta["mood"]="happy"
+        elif re.search(r"\b(?:thanks|understand|fair enough|i see|take your time|makes sense)\b",line,re.I):
+            meta["mood"]="warm"
+        elif session.mode=="interview" and session.pressure>=4:
+            meta["mood"]="firm"
+    if not session.expressive:
+        meta["mood"]="role"
     if any(s.startswith("@@ Peakline ") for s in data.get("project_excerpts",[])):
         line=re.sub(r"(?i)\byour (commit|code|change|patch|implementation)\b",r"the \1",line)
         line=line[:1].upper()+line[1:]
@@ -363,6 +399,19 @@ Only the resume and the human's own replies are evidence of their experience. Ne
 was used in a project. When a skill appears only in the JD, first ask IF they have experience with it,
 or ask a hypothetical question. Example: UART in resume and SPI in JD does NOT imply SPI experience.
 Respect the current stage or drill over other topics."""
+    if session.mode=="interview" and session.style in STYLES:
+        prompt+="\n"+STYLES[session.style]+"""
+This is one workplace scenario. Never stereotype, infer nationality or imitate an accent.
+Keep the assigned question and stage. Apply the style to the follow-up, one question at a time."""
+        if review:
+            prompt+="\nGive actionable feedback on fit with this communication style without penalizing nationality or accent."
+        else:
+            turns=sum(l.speaker=="You" for l in lines)
+            angle=ANGLES[session.style][max(0,turns-1)%3]
+            data["focus"]=angle
+            prompt+="\nRequired focus for THIS turn: "+angle+". Explicitly connect this focus to the candidate's topic. Use a hypothetical if not in evidence. For handoffs, state the concern; the final interviewer asks it."
+    if not review and session.expressive:
+        prompt+="\nReact to the actual answer. Vary short acknowledgments, sometimes omit them. No stock praise or stage directions. Use punctuation for breathing. Use warm for reassurance, concern for setbacks, happy for successes and firm for challenges."
     reasoning = (models[session.model] or {}).get("reasoning") or {}
     try:
         disable="off" in reasoning.get("allowed_options", [])
@@ -434,6 +483,16 @@ class Gap(career.Scope):
 
 def register(app, pipeline, lock):
     app.include_router(career.router)
+    app.include_router(interview_logs.router)
+
+    @app.post("/studio/room/log-task")
+    def log_task(item:interview_logs.Task):
+        local_runtime.touch()
+        models=available(item.model)
+        if item.model not in models:
+            raise HTTPException(503,"請先選擇可用的本機模型。")
+        reasoning=models[item.model].get("reasoning") or {}
+        return interview_logs.process(item,"off" in reasoning.get("allowed_options",[]))
 
     def interview_task(item, task):
         if item.mode!="interview":

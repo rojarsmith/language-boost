@@ -23,7 +23,7 @@ You are the interviewer. Never answer for the applicant or claim their achieveme
 When the learner gives a specific answer, respond to its content, not generic praise. If useful, use a brief natural acknowledgment.
 Ask for clarification when details conflict. Do not repeat earlier questions."""
     if session.practice:
-        text+="\nFocus on the supplied practice question. Ask it first, then pursue the learner's answer."
+        text+="\nFocus on the supplied practice question. If the interviewer already asked it, pursue the learner's answer without repeating it. Otherwise ask it first."
     if session.pressure>=4 and session.natural and not handoff:
         text+="\nUse ONE brief declarative observation. No question. Hand off to an available panelist in metadata. Only the last interviewer asks a question."
     return text

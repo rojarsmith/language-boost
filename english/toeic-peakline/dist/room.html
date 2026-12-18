@@ -14,6 +14,7 @@
 <script defer src="interview.js"></script>
 <script defer src="prep.js"></script>
 <script defer src="room.js"></script>
+<script type="module" src="interview-log.js"></script>
 </head>
 <body>
 <header class="site-head"><div class="wrap nav-inner"><a class="brand" href="./#home">Peakline</a><a href="studio.html">一對一會話 →</a></div></header>
@@ -74,6 +75,18 @@
 <div class="bar"><label>本機模型 · LM Studio / llama.cpp / Ollama<select id="model"></select></label><button id="refresh">重新整理模型</button></div>
 <section id="prep">
 <h2>面試備戰中心</h2>
+<label>企業面試風格<select id="stylePreset">
+<option value="neutral">一般面試</option><option value="us">美國 · 產品團隊</option>
+<option value="jp">日本 · 工程團隊</option><option value="eu">歐洲 · 跨境協作</option>
+<option value="sg">新加坡 · 區域營運</option><option value="uk">英國 · 職能面談</option>
+<option value="de">德國 · 工業研發</option></select></label>
+<p id="styleNote"></p><small>情境範例僅用於練習問法，不代表各地所有公司。角色聲線與口音保持不變。</small>
+<details id="logLab"><summary>面試 LOG 與分級教材</summary>
+<p>題庫以明文保存在這個瀏覽器，與各職缺共用。原始逐字稿不會存入題庫。送交本機 AI 前請先移除機密與個資。</p>
+<div id="importBox"></div>
+<label>從 Context Lab 備份加入面試題（JSON）<input type="file" id="contextBackup" accept=".json"></label>
+<p id="lessonStatus" role="status"></p><div id="lessonShelf"></div>
+</details>
 <div class="bar">
 <label>面試日期<input type="date" id="deadline"></label>
 <label>面試強度<select id="pressure"><option value="1">L1 友善引導</option><option value="2" selected>L2 一般面試</option><option value="3">L3 技術深挖</option><option value="4">L4 交叉質疑</option><option value="5">L5 聯合壓力面試</option></select></label>
@@ -125,6 +138,8 @@
 <button id="hold" aria-pressed="false">我還在想</button></div>
 <p id="pace" role="status"></p>
 <label><input type="checkbox" id="ahead" checked> 提前準備回覆，續說時取消</label>
+<label><input type="checkbox" id="expressive" checked> 情緒表達與自然停頓</label>
+<label><input type="checkbox" id="backchannel"> 思考時輕聲附和（建議使用耳機）</label>
 <p id="partial" lang="en"></p><small id="distribution"></small>
 <div class="bar">
 <label>每輪最多人數<select id="count"></select></label>

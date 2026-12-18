@@ -57,9 +57,9 @@ ACCENTS = {
     "ca": "Standard Canadian English with natural Canadian raising",
 }
 MOODS = {
-    "warm": "Gentle reassurance, a soft onset, slow down slightly on words of support.",
+    "warm": "Attentive, gentle conversational onset. A small pause after acknowledging a detail, then a curious rising question.",
     "happy": "Delighted and upbeat, lively pitch changes and a smile in the voice.",
-    "concern": "Genuinely worried yet caring, with quieter, hesitant pauses.",
+    "concern": "Empathetic, softer and slightly slower, with a short reflective pause. Avoid theatrical sadness.",
     "firm": "Firm and serious, controlled volume with emphatic stress, never shouting.",
 }
 

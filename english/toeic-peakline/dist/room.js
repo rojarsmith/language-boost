@@ -21,6 +21,19 @@ let roles={},accents={},members=[],lines=[],report='',saved='',busy=null,round=0
 const regions={us:'美國',ca:'加拿大',uk:'英國',au:'澳洲',in:'印度',jp:'日本',sg:'新加坡',de:'德國',fr:'法國',ie:'愛爾蘭',north:'英格蘭北部'};
 const feelings={warm:'溫和',happy:'愉快',concern:'關切',firm:'堅定',role:'自然'};
 const status=msg=>$('status').textContent=msg;
+const styleNotes={
+  neutral:'依照情境及面試官職責接續提問。',
+  us:'先說成果，再用 STAR 說明你的決定與量測基準。',
+  jp:'說明如何取得共識、確認品質與回報風險。',
+  eu:'說明工程取捨、資料隱私和不同團隊的意見。',
+  sg:'在多個市場間分配時程、確定優先順序與交接方式。',
+  uk:'用具體事例回應職能要求，再反思可以改善的地方。',
+  de:'釐清需求與驗收標準，說明故障如何重現、修正及驗證。'
+};
+function updateStyle(){
+  $('styleNote').textContent=styleNotes[$('stylePreset').value];
+}
+$('stylePreset').onchange=updateStyle;updateStyle();
 const mode=()=>presets[$('preset').selectedIndex][1];
 const button=(text,click)=>{
   const b=document.createElement('button');
@@ -61,7 +74,7 @@ async function request(path,data,signal,raw=false,onFirst=null){
 function controls(){
   $('setup').disabled=!!busy||!!lines.length||!members.length;
   $('locked').hidden=!lines.length;
-  $('stop').disabled=!busy&&!recording&&!carry.length&&!timer;
+  $('stop').disabled=!busy&&!recording&&!carry.length&&!timer&&!cueJob&&!cueTimer;
   $('start').textContent=lines.length?'請下一輪發言':'請主持人開場';
   $('start').disabled=$('send').disabled=$('mic').disabled=!members.length;
   $('report').disabled=!lines.some(l=>l.speaker==='You')||!!busy;
@@ -78,6 +91,7 @@ function controls(){
   career.lock();
   interview.render();
   prep.update();
+  $('stylePreset').disabled=$('expressive').disabled=!!busy;
 }
 function panel(count=Number($('count').value)||2){
   $('people').replaceChildren();$('stage').replaceChildren();
@@ -128,6 +142,7 @@ function clearDocuments(){
 }
 function session(){
   return {mode:mode(),scene:$('scene').value.trim(),members,model:$('model').value,
+    expressive:$('expressive').checked,style:mode()==='interview'?$('stylePreset').value:'neutral',
     history:lines.slice(-100).map(({speaker,text})=>({speaker,text})),
     ...(mode()==='interview'?{...prep.options(),resume:$('resume').value,jd:$('jd').value,prior:interview.prior(),sources:career.selectedIds()}:{})};
 }
@@ -149,8 +164,10 @@ function load(id){
   lines=[];round=0;report='';saved=id;
   interview.restore(null);
   prep.restore();resetPace();
+  $('stylePreset').value='neutral';$('expressive').checked=true;updateStyle();
   if(id){
     const item=JSON.parse(localStorage.getItem(id));
+    $('stylePreset').value=item.style||'neutral';$('expressive').checked=item.expressive!==false;updateStyle();
     interview.restore(item.course);
     career.restore(item.sources);
     takes.reset(item.bestAnswers);
@@ -522,7 +539,11 @@ function respond(answer='',fromMic=false){
         try{
           if(playing&&!await playing)failed=true;
           signal.throwIfAborted();
-          if(rest)await play({...line,text:rest},signal,prepared);
+          if(rest){
+            if(playing&&$('expressive').checked)await breath(line.mood==='concern'?240:115,signal);
+            await play({...line,text:rest},signal,prepared);
+          }
+          if(group[i+1]&&$('expressive').checked)await breath(line.mood==='firm'?125:210,signal);
         }catch{signal.throwIfAborted();failed=true;}
       }
     }
@@ -563,12 +584,44 @@ $('report').onclick=()=>{
 
 // Keep capturing while Whisper is working. Any new speech invalidates a pending send.
 let carry=[];
+function breath(ms,signal){
+  signal.throwIfAborted();
+  return new Promise((resolve,reject)=>{
+    const cancel=()=>{clearTimeout(id);reject(signal.reason);};
+    const id=setTimeout(()=>{signal.removeEventListener('abort',cancel);resolve();},ms);
+    signal.addEventListener('abort',cancel,{once:true});
+  });
+}
+let cueTimer,cueJob,lastCue=-Infinity,cueIndex=0;
+function silenceCue(){
+  clearTimeout(cueTimer);cueTimer=null;
+  if(cueJob){cueJob.abort();cueJob=null;active('');}
+}
+function acknowledge(id){
+  if(!$('backchannel').checked||!$('sound').checked||held||!stream||performance.now()-lastCue<14000)return;
+  cueTimer=setTimeout(async()=>{
+    cueTimer=null;
+    if(id!==version||busy||recording||loud||held||!stream||performance.now()-lastCue<14000)return;
+    const speaker=lines.findLast(l=>l.speaker!=='You')?.speaker||members[0];
+    const text=['Mm-hmm.','I see.','Mm.'][cueIndex++%3];
+    const job=cueJob=new AbortController();
+    lastCue=performance.now();
+    try{
+      unlock();
+      await play({speaker,text,mood:'warm'},job.signal);
+    }catch{}finally{
+      if(cueJob===job){cueJob=null;active('');controls();status('我會等你繼續說。');}
+    }
+  },1250);
+}
+$('backchannel').onchange=$('sound').onchange=silenceCue;
 let held=false,extraPause=0,pauseAt=0,asrJob=null;
 function resetPace(){
   held=false;extraPause=0;pauseAt=0;
   $('hold').setAttribute('aria-pressed','false');$('hold').textContent='我還在想';$('pace').textContent='';
 }
 $('hold').onclick=()=>{
+  silenceCue();
   cancelForecast();
   held=!held;
   clearTimeout(timer);timer=null;
@@ -585,6 +638,7 @@ function learnPause(){
 }
 let stream,ctx,node,recording=false,frames=[],pre=[],quiet=0,loud=0,version=0,micVersion=0,timer;
 function discard(){
+  silenceCue();
   cancelForecast();partialJob?.abort();partialJob=null;$('partial').textContent='';
   asrJob?.abort();asrJob=null;
   clearTimeout(timer);timer=null;carry=[];version++;frames=[];pre=[];quiet=loud=0;recording=false;
@@ -625,6 +679,7 @@ async function recognize(id,samples){
   const elapsed=performance.now()-silenceStart;
   $('pace').textContent='辨識耗時約 '+Math.max(0,Math.round(elapsed-tail*20))+' ms · '+(held||!Number.isFinite(delay)?'等待你說完':'停頓門檻 '+Math.round(delay)+' ms');
   if(held||!Number.isFinite(delay)||answer.length>2000){
+    if(!Number.isFinite(delay)&&answer.length<=2000)acknowledge(id);
     controls();status(answer.length>2000?'請將回答縮短至 2000 字元。':'我會等你說完，也可以按送出回答。');
     return;
   }
@@ -642,6 +697,7 @@ function frame({data}){
   if(!recording){
     pre.push(data);if(pre.length>14)pre.shift();
     loud=voice?loud+1:0;
+    if(loud===2&&cueJob)silenceCue();
     const threshold=busy?3:4;
     if(loud<threshold)return;
     learnPause();

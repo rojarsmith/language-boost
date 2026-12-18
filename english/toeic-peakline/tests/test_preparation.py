@@ -34,6 +34,7 @@ class PreparationTests(unittest.TestCase):
         self.session.speaker='Rachel'
         self.session.members=['Rachel','Olivia']
         self.session.mode='interview'
+        self.session.expressive=True
         text,_=room.panel_reply('I clarified that my code improved it.',self.session,{'available':[]},True)
         self.assertTrue(text.endswith('?'))
         text,_=room.panel_reply('The baseline differs. Why?',self.session,{'available':['Olivia']},False)
