@@ -2,7 +2,10 @@
 <html lang="zh-Hant">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>聲日和 V4.3 · 口說練習</title>
+<meta name="theme-color" content="#18594e">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/kaiwa-192.png">
+<title>聲日和 V4.4 · 口說練習</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f6f4ee;color:#183c38;font:16px/1.6 "Microsoft JhengHei",sans-serif}
@@ -52,8 +55,9 @@ footer{border-top:1px solid #e2e4db;padding-top:15px}
 <link rel="stylesheet" href="life.css">
 <link rel="stylesheet" href="tutor.css">
 <link rel="stylesheet" href="studio.css">
+<link rel="stylesheet" href="/mobile.css">
 <main>
-<header><h1>聲日和 <small>KAIWA / 04.3</small></h1><small>● 本機練習　保存文字與報告，不保存錄音</small></header>
+<header><h1>聲日和 <small>KAIWA / 04.4</small></h1><small>● 本機練習　保存文字與報告，不保存錄音</small></header>
 <nav aria-label="練習工具">
 <button data-page="talk" aria-pressed="true">對話練習</button>
 <button data-page="daily">今日課程</button>
@@ -64,7 +68,26 @@ footer{border-top:1px solid #e2e4db;padding-top:15px}
 <button data-page="lab">發音實驗室</button>
 <button data-page="cards">錯題複習</button>
 <button data-page="stats">學習儀表板</button>
+<button id="engineNav" data-page="engines">引擎與裝置</button>
 </nav>
+<div id="connection" class="row"><span id="linkState" role="status">本機連線中…</span><button id="resume44" hidden>續練上一場</button><button id="fullscreen">全螢幕</button><button id="install44" hidden>安裝聲日和</button></div>
+<article id="engines" class="page" hidden><small>LOCAL AI　/　04.4</small><h2>對話引擎</h2>
+<div id="engineTiles"></div><div class="row engineFields">
+<label>主要服務<select id="provider"><option value="lm">LM Studio</option><option value="cpp">llama.cpp</option><option value="ollama">Ollama</option></select></label>
+<label>對話模型<select id="model44"></select></label>
+<label>上下文<select id="ctx44"><option>2048</option><option>4096</option><option>8192</option><option>16384</option></select></label>
+<label>GPU 比例上限<input id="gpu44" type="range" min="1" max="100"><output id="percent44"></output></label></div>
+<div class="row"><label><input type="checkbox" id="reserve44">預留語音顯存</label>
+<label><input type="checkbox" id="fail44">失敗時切換本機備援</label></div>
+<div class="row"><button id="apply44" class="primary">儲存並切換</button><button id="probe44">測試連線</button><button id="load44">載入並切換</button><button id="unload44">卸載</button><button id="compare44">實測五輪</button><button id="reload44">更新</button></div>
+<div id="engineResult" role="status"></div><div id="bench44"></div><div id="history44"></div>
+<small>顯存比例為載入時的請求值，已載入的模型須重新載入才會更新。只卸載本次由聲日和啟動的模型。30 秒後重試主要服務。串流已開始時中斷會保留上一輪，請確認回答後重送。</small>
+<h2>手機連線</h2><p>僅在信任的私人網路啟動。配對裝置可讀寫全部練習紀錄，有效 24 小時或至服務重新啟動。模型管理限本機操作。</p>
+<div class="row"><select id="lanIP" aria-label="網路位址"></select><button id="startLan">開啟 HTTPS</button><button id="stopLan">關閉連線</button><button id="revokeLan">撤銷全部配對</button></div>
+<div id="lanPanel" hidden><div id="lanStatus"></div>
+<a href="/lan/certificate" download>匯出此位址的公開憑證</a><small id="finger44"></small>
+<p>透過可信管道傳送並核對指紋，在手機信任憑證後開啟網址。完成配對後，可將網站加入主畫面。</p>
+<button id="makeCode">產生一次性配對碼</button><output id="code44"></output></div></article>
 <div id="mix" class="row">
 <label>聲音環境 <select id="environment"></select></label>
 <label>背景音量 <input id="noise" type="range" min="0" max="100" value="25"> <output id="noiseValue">25%</output></label>
@@ -184,10 +207,10 @@ footer{border-top:1px solid #e2e4db;padding-top:15px}
 <div id="deck"></div></article>
 <article id="stats" class="page" hidden>
 <h2>學習紀錄</h2><div id="summary"></div><div id="trend"></div>
-<h3>本機效能</h3><div id="gpu"></div><meter id="vram"></meter>
+<div id="desktopRuntime"><h3>本機效能</h3><div id="gpu"></div><meter id="vram"></meter>
 <div id="engine"></div><div class="row"><select id="models" aria-label="已載入的模型"></select><button id="bench">比較回覆</button><button id="free">釋放語音模型</button></div>
 <small>以同一個延期請求比較 LM Studio 已載入的模型，每次最多 160 tokens，長回覆可能截斷。釋放 Whisper、情感模型與示範快取後，下次使用會重新載入。</small>
-<div id="results"></div><div id="speed"></div><small>顯存為整張顯卡的用量，每五秒更新。延遲取自本分頁近期的實際對話。</small></article>
+<div id="results"></div><div id="speed"></div><small>顯存為整張顯卡的用量，每五秒更新。延遲取自本分頁近期的實際對話。</small></div></article>
 <article id="daily" class="page" hidden><small>DAILY / 30 MIN</small><h2>今天練什麼？</h2><p id="focus"></p><progress id="minutes" max="30" value="0"></progress><div id="plan"></div><h3>工程師商務日語</h3><div id="tech"></div></article>
 <dialog id="call"><div><small>語音通話 · <span id="elapsed"></span></small><h2 id="caller"></h2><div id="pulse">あ</div><p id="lineState"></p><p id="live"></p><button id="hang">結束通話</button></div></dialog>
 <article id="material" class="page" hidden>
@@ -228,5 +251,6 @@ footer{border-top:1px solid #e2e4db;padding-top:15px}
 <script src="caption.js"></script>
 <script src="material.js"></script>
 <script src="growth.js"></script>
+<script src="connection.js"></script>
 <script src="app.js"></script>
 </html>

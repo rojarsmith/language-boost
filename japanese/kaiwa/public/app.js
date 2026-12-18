@@ -8,6 +8,7 @@ let roles, sid, lines=[], finished=false, busy=false, revealed=-1;
 let mic, speaking=false, audioKey, url, error='', progress='';
 function controls(){
   const active=sid&&!finished;
+  ui.talk.classList.toggle("inSession",!!active);
   const manual=mic&&!mic.auto;
   for(const id of ['role','lang','scene','level','start','mission']) ui[id].disabled=busy||!!active;
   for(const id of ['auto','end','mic','send','help','answer']) ui[id].disabled=busy||!active||!!manual;
@@ -125,6 +126,7 @@ async function api(path,data,signal){
     ...(path==='prosody'?{'X-Phrase':encodeURIComponent(ui.phrase.value)}:{}),
     'Content-Type':raw?'application/octet-stream':'application/json'},body:raw?data:JSON.stringify(data)});
   if(!res.ok){
+    if(res.status===401&&remoteDevice){location.reload();throw Error('請重新配對');}
     const detail=(await res.json().catch(()=>({}))).detail;
     throw Error(typeof detail==='string'?detail:'請檢查本機服務或輸入長度');
   }
@@ -143,6 +145,7 @@ async function refresh(){
 }
 function renderReport(row){
   finished=!!row.report;
+  if(finished) rememberSession(null);
   ui.report.hidden=!finished;
   ui.past.replaceChildren();
   ui.review.textContent=row.report||'';
@@ -171,6 +174,7 @@ async function play(){
 }
 function closeMic(){
   if(!mic) return;
+  clearTimeout(mic.retry);
   mic.stream.getTracks().forEach(t=>t.stop());
   mic.ws?.close();
   mic.node.disconnect();
@@ -197,6 +201,7 @@ async function startPractice(day,branch=null){
   if(ui.place.value==='auto'&&!day&&ui.environment.value==='quiet') sceneSound(venues[chooseVenue()][1]);
   const row=await api('begin',{branch,role:group?members[0]:ui.role.value,members:group?members:[],lang:ui.lang.value,level:ui.level.value,mission:day||ui.mission.value,scene});
   sid=row.id;
+  rememberSession(sid);
   lines=[row.text];
   showChapter(day);
   stage(true);
@@ -222,6 +227,7 @@ async function openPractice(id){
   if(row.task?.id?.startsWith('day')&&!itinerary.length) itinerary=await api('journey');
   clearSession();
   sid=row.id;
+  rememberSession(sid);
   ui.mission.value=row.task?.id||'';
   ui.role.value=row.role;
   ui.lang.value=row.lang;
@@ -239,7 +245,7 @@ ui.forget.onclick=()=>run(async()=>{
   if(!confirm('刪除所選練習的對話、摘要和報告？')) return;
   const id=ui.records.value;
   await api('forget/'+id,{});
-  if(sid===id) clearSession();
+  if(sid===id){clearSession();rememberSession(null);}
   ui.past.replaceChildren();
   await refresh();
 });
@@ -255,6 +261,7 @@ ui.show.onclick=()=>{revealed=lines.length-1;draw();if(activeClip) revealCaption
 ui.help.onclick=()=>run(async()=>{status('正在準備提示…');ui.hint.textContent=(await api('hint/'+sid,{})).text;});
 run(async()=>{
   roles=await api('roles');
+  setupConnection();
   setupVisual();
   setupCaption();
   setupMaterial();

@@ -55,7 +55,7 @@ class PracticeTests(unittest.TestCase):
         self.assertEqual(row["order"],["engineer","manager"])
         with patch.object(api,"tokens",side_effect=[iter(["設計です。"]),iter(["いつですか？"])]) as model:
             result=json.loads(list(api.events(row,lines))[-1])
-            second=json.loads(model.call_args.args[0].data)
+            second={"input":model.call_args.args[0]["content"]}
             self.assertIn("設計です。", second["input"])
         self.assertEqual([r["role"] for r in result["parts"]],row["order"])
         self.assertEqual(api.read(sid)["turns"][1],result["parts"])

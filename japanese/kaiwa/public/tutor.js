@@ -120,6 +120,14 @@ function setupTutor(){
     const start=Date.now();
     ui.caller.textContent=grouped()?members.map(nickname).join(' · '):roles[ui.role.value].name;
     ui.call.showModal();
+    let wake;
+    const wakeCall=async()=>{
+      if(!document.hidden&&ui.call.open&&navigator.wakeLock){
+        try{wake=await navigator.wakeLock.request('screen');if(!ui.call.open) wake.release();}catch{}
+      }
+    };
+    wakeCall();
+    document.addEventListener('visibilitychange',wakeCall);
     ui.elapsed.textContent='0 分 0 秒';
     const timer=setInterval(()=>{
       const s=Math.floor((Date.now()-start)/1000);
@@ -129,7 +137,7 @@ function setupTutor(){
       ui.live.textContent=ui.draft.textContent||ui.advice.querySelector('.feedback div')?.textContent||'';
       if(!mic) ui.call.close();
     },150);
-    ui.call.onclose=()=>{clearInterval(timer);closeMic();interrupt();};
+    ui.call.onclose=()=>{document.removeEventListener('visibilitychange',wakeCall);wake?.release();clearInterval(timer);closeMic();interrupt();};
     ui.hang.onclick=()=>ui.call.close();
   });
 }

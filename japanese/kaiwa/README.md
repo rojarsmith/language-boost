@@ -1,12 +1,27 @@
-# 聲日和 V4.3
+# 聲日和 V4.4
 
 在這台 Windows 電腦雙擊 [start.cmd](start.cmd)，開啟 [練習頁](http://127.0.0.1:8766/)。如果網頁仍停在舊版，請重新整理。保留啟動服務的視窗，結束服務可按 Ctrl+C。VOICEVOX 是獨立的本機程序。
+
+## 引擎與裝置
+
+- 在電腦端選擇 LM Studio API（127.0.0.1 埠 1234）、獨立 llama.cpp（18086）或 Ollama（11434）。安裝 psutil 可辨識 1234 的實際監聽程式，例如 [Bionic](https://lmstudio.ai/docs/bionic) 或 LM Studio。設定存於學習資料庫旁的 `practice.engines.json`，不更改練習資料表。啟動檔依上次選擇準備服務，沒有設定時使用 LM Studio API。
+- 已載入的模型用「儲存並切換」，未載入用「載入並切換」。可設定 2048 到 16384 的上下文和 GPU 比例，實際值由引擎決定。LM Studio 使用 lms CLI，Ollama 需先安裝本地模型。獨立 llama.cpp 使用一份 GGUF，以 KAIWA_GGUF、KAIWA_LLAMA 指定檔案與執行檔，預設尋找本機 Qwen3.5-9B Q4_K_M 和 LM Studio 的 CUDA 13 後端。切換前可手動卸載本次由聲日和載入的模型，避免同時佔用顯存。
+- 預留語音顯存依載入時的剩餘容量，為已在 CUDA 的 Whisper 留 1200 MiB，否則留 3400 MiB，再以 6600 MiB 估算 9B Q4 可放入 GPU 的比例。其他模型的估算可能偏差。已開始的語音辨識不中斷，排隊時先處理完整發言，再處理預覽、預熱及教材。
+- 開啟備援時，第一個文字片段前失敗可切到可用本機模型。允許在餘量達 7000 MiB 時嘗試已安裝的預設 LM Studio 或 Ollama 模型。獨立服務需已啟動。失敗服務 30 秒後恢復原順位。首字後中斷不自動重送，先核對已存紀錄。免按鍵收音斷線最多重試七次，未完成的音訊需重說。瀏覽器保留最近場次 ID，可從「續練上一場」讀回已保存進度。
+- 「實測五輪」測量已載入模型。「三引擎」顯示最近完整報告，含 P50、P95、P99。完整流程和測量限制見 [本機基準測試](benchmarks/README.md)。
+
+## 手機配對與安裝
+
+1. 安裝 Python 的 cryptography（支援 not_valid_after_utc 的版本）。在電腦「引擎與裝置」選擇私人網路 IPv4，按「開啟 HTTPS」。預設關閉，使用 8768 埠，不自動修改防火牆。請勿轉發到公網。
+2. 在電腦匯出公開根憑證，經可信管道傳給手機並核對 SHA-256 再信任。只傳 .cer，私鑰留在電腦。每個位址獨立生成，簽發根私鑰隨即丟棄，網站憑證約 175 天有效，換位址或更新後需重新核對。停止使用時可移除手機信任。瀏覽器需安全來源才能使用[麥克風](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia)。
+3. 同網路手機開啟顯示的網址，輸入電腦產生的八位碼，兩分鐘有效、最多五次、成功即作廢。配對可讀寫和刪除全部練習紀錄，勿分享給別人。裝置權限最長 24 小時，撤銷、停用或伺服器重啟即失效。引擎管理僅限電腦。
+4. 支援的瀏覽器可安裝或加入主畫面，部分平台需在獨立視窗重新配對。支援時可全螢幕及通話保持亮屏。電腦須持續開機，離線僅顯示重新連線頁，不快取錄音或逐字稿。
 
 ## 視覺對話與會議
 
 - 「對話練習」可切換日系插畫、寫實人物與純語音文字。16 位角色使用兩套原創圖集，12 個背景可自動選擇或手動指定。場景與服裝切換由前端繪製，包含眨眼、呼吸、點頭和表情。這是 2D 動畫，無攝影機需求。VOICEVOX 使用母音時間，其他語音依音量估計開合。插話、停止和切頁會停止說話動畫。
 - 多人模式點人物指定下一位，發言中會突出顯示。結束後可展開逐字稿，按「整理摘要、待辦與技術詞彙」生成會議筆記。長會議最多抽樣 14 段，請核對完整內容。刪除場次也會移除該筆記。
-- 字幕可即時、延遲三秒、聽完兩次或完全隱藏。可切換假名與拼音、查詞、翻譯和文法，再加入複習。讀音由 Sudachi 與 jaconv 估計，逐詞位置依音拍比例近似。多音字及模型解釋可能不準。翻譯與會議摘要使用本機 LM Studio。
+- 字幕可即時、延遲三秒、聽完兩次或完全隱藏。可切換假名與拼音、查詞、翻譯和文法，再加入複習。讀音由 Sudachi 與 jaconv 估計，逐詞位置依音拍比例近似。多音字及模型解釋可能不準。翻譯與會議摘要使用選定的本機服務。
 
 ## 教材跟讀
 
@@ -44,14 +59,14 @@
 
 1. 先選「多人日語」，再選專案會議、居酒屋聚餐、多人面試或自選組合。可改寫情境、難度，按姓名加入或移除角色，排第一位的角色主持。支援 2～5 位 AI 加上你。
 2. 在對話區點角色姓名可試聽。選每輪 1 位至全員發言，預設 2 位。開始後可在「下一位發言者」點名，或在回答中說出角色名。系統優先採用下拉選單，其次比對姓名，否則接著上一位輪替。
-3. 送出後，各角色共用 LM Studio 的同一個模型，順序讀取前面的發言。播放時會標示發言人。停止播放或插話可取消待播音訊，該輪文字仍可繼續產生並保存。按個別姓名只重播該句，按「重播」可重聽最近一輪。
+3. 送出後，各角色共用選定的本機模型，順序讀取前面的發言。播放時會標示發言人。停止播放或插話可取消待播音訊，該輪文字仍可繼續產生並保存。按個別姓名只重播該句，按「重播」可重聽最近一輪。
 4. 可查提示、修正辨識文字、重新開啟紀錄續練，或結束後查看報告。每次回答算一輪，與 AI 接話人數無關。多人只使用角色的說話風格與本場近期對話，不會讀入一對一私人記憶，也不會把群聊寫入一對一記憶。
 5. 固定日語聲線使用 16 個不同的 VOICEVOX 說話者 ID，各自指定語速和語調。多人需要本機 VOICEVOX。英語、任務及 Qwen 情感試驗保留在一對一模式。
 
 ## 練習工具
 
 - **對話練習**：選「自由對話」或八項日語任務。每個任務指定角色，包含三個目標與一個突發狀況。進度以關鍵詞估計，結束前可以勾選修正。可在「角色記憶與互動方式」保存背景與說話風格。這些設定依角色與語言分開，清空後再儲存即可移除。
-- **聲音選擇**：日語預設 VOICEVOX，可選 Qwen3-TTS VoiceDesign 的溫柔、開心、關心或嚴肅。模型依提示生成，音色可能變動。一般回答經 LM Studio 串流，收到標點就排入合成與播放。開場、提示和報告仍整段產生。
+- **聲音選擇**：日語預設 VOICEVOX，可選 Qwen3-TTS VoiceDesign 的溫柔、開心、關心或嚴肅。模型依提示生成，音色可能變動。一般回答經本機模型串流，收到標點就排入合成與播放。開場、提示和報告仍整段產生。
 - **發音實驗室**：先播放示範，再錄製跟讀。可比較兩段錄音、發聲時長、相對音高和辨識文字。圖形用自相關估算基頻，依各自中位音高換算半音，逐拍比較依 VOICEVOX 時長與動態時間校整估算。點音拍可各自重播三次。80 ms、3 半音為重聽提示門檻，無母語者校準，不能換算成發音正確率。下方可以用同一句話比較三種合成設定。
 - **錯題複習**：在練習紀錄下方輸入原句並按「請老師改寫」。結束練習後也會比對五種常見錯誤。請核對原意再加入卡片。答錯當天重練，答對則依次間隔 1、3、7、14、30 天，之後每 30 天複習。刪除對話也會刪除其任務和卡片。
 - **學習儀表板**：查看完成次數、任務數、練習日統計、到期卡片與 GPU 狀態。延遲顯示本分頁最近 30 輪內有數值的平均值。首字與首段播放從送出文字開始計算，未包含收音及語音辨識。
@@ -94,15 +109,15 @@
 ## 本機環境
 
 - 開啟頁面時背景預載 Whisper 和 Silero，選角時初始化所選的 VOICEVOX 音源。服務在記憶體保留最近 128 個不同的合成片段供重播，重新啟動服務即清除。這些片段不含麥克風錄音。
-- 啟動檔只在 Qwen 尚未載入時設定 GPU 卸載比例。GPU 0 剩餘至少 8000 MiB 時使用 0.85，否則使用 0.45。可用 KAIWA_GPU 覆寫。若希望留更多顯存給 Qwen3-TTS，可在載入語言模型前調低比例。
+- 啟動時預設 GPU 比例上限為 85%，尚未儲存設定時可用 KAIWA_GPU 覆寫，例如 0.45。若希望留更多顯存給 Qwen3-TTS，可在載入語言模型前調低比例。
 
 - 額外需要 websockets、onnxruntime 和支援 WebSocket 的 uvicorn。GPU 指標取自 nvidia-smi。
 - 選用 Qwen3-TTS 時，模型預設讀取 .tmp/peakline-voice-design，額外套件讀取 .tmp/peakline-qwen/Lib/site-packages。KAIWA_TTS 可改指定模型資料夾。預設由 PyTorch 檢查剩餘顯存，大於 6 GiB 才選 CUDA，否則用 CPU。KAIWA_TTS_DEVICE 可指定 cpu 或 cuda:0。閒置 180 秒後釋放情感模型。
 
-- LM Studio 在 127.0.0.1 的 1234 埠提供 qwen/qwen3.5-9b。啟動檔會嘗試載入模型，設定 4096 上下文、部分 GPU 卸載和 60 分鐘閒置期限。
+- LM Studio API 預設模型為 qwen/qwen3.5-9b。預設上下文 4096，新載入模型閒置期限 90 分鐘。
 - [VOICEVOX Engine 0.26.2](https://github.com/VOICEVOX/voicevox_engine/releases/tag/0.26.2) Windows CPU 版解壓到專案根目錄的 `.tmp/voicevox/windows-cpu/run.exe`，啟動檔在 50021 埠使用該引擎。若引擎未啟動，頁面會列出 Kokoro 選項。
 - 預設使用本機 kokoro-venv，可用 KAIWA_PYTHON 指定其他 Python。需要 FastAPI、uvicorn、numpy、scipy、torch、SudachiPy、SudachiDict-core、jaconv、kokoro 0.9.4、misaki 0.9.4 和 faster-whisper 1.2.1。
-- Whisper large-v3-turbo 在可用顯存大於 3 GiB 時嘗試 CUDA int8_float16，失敗回退 CPU int8。可用 KAIWA_ASR=cpu 強制 CPU。閒置 300 秒後釋放。可在「學習儀表板」手動釋放語音模型及固定聲線快取，也能以相同題目逐一測試 LM Studio 已載入的模型，對話維持 Qwen3.5-9B。Kokoro 使用 CPU。兩者讀取本機 Hugging Face 快取，包含 Kokoro 英語聲音 af_heart、af_bella、bf_emma。
+- Whisper large-v3-turbo 在可用顯存大於 3 GiB 時嘗試 CUDA int8_float16，失敗回退 CPU int8。可用 KAIWA_ASR=cpu 強制 CPU。閒置 300 秒後釋放。可在「學習儀表板」手動釋放語音模型及固定聲線快取，也能以相同題目逐一測試 LM Studio 已載入的模型，對話沿用引擎設定。Kokoro 使用 CPU。兩者讀取本機 Hugging Face 快取，包含 Kokoro 英語聲音 af_heart、af_bella、bf_emma。
 - .tmp/ja-deps 存放 pyopenjtalk-plus、fugashi、jaconv、mojimoji、unidic-lite。另可沿用 .tmp/jp-tts-engine 的依賴。請保留 .tmp/ja-voices 下的 jf_alpha.pt、jf_tebukuro.pt、jf_gongitsune.pt、jf_nezumi.pt。可從 [Kokoro 語音庫](https://huggingface.co/hexgrad/Kokoro-82M/tree/main/voices) 取得。
 - 模型、引擎與依賴不隨 Git 提交。清除 .tmp 或移機後請還原資源。
 
@@ -114,6 +129,8 @@
 
 ```powershell
 $env:KAIWA_PORT='8767'
+$env:KAIWA_TEST_LOOPBACK='1'
+$env:KAIWA_TLS_PORT='18768'
 $env:KAIWA_DB="$PWD\..\..\.tmp\kaiwa-test.sqlite3"
 C:\my\build\toolchain\kokoro-venv\Scripts\python.exe -B server.py
 ```
@@ -123,3 +140,5 @@ V4.1 另執行 `node test_v41.cjs`，測試九種題型、音效、手機寬度�
 執行 `node test_v42.cjs` 驗證批改、角色記憶、電話延遲、音拍比較、每日計畫、工程會議、分支選擇、模型比較與釋放。請使用全新的測試資料庫。測試使用合成錄音，實際麥克風和長時間通話需另行驗證。
 
 V4.3 另執行 `node test_v43.cjs`，以 FFmpeg 產生四種測試影音，驗證角色、場景、字幕、教材、複習、聽力挑戰、手機版面、多人會議與筆記。請使用隔離的 8767 測試站。
+
+V4.4 使用上述隔離站執行 `python -B -m unittest test_practice test_providers test_mobile44` 以及 `node test_v44.cjs`，測試配對、撤銷、引擎切換、PWA、收音重連與續練。Chrome 測試只信任該次測試站的公鑰。

@@ -1,0 +1,30 @@
+#connection{margin:0 0 12px;font-size:14px}
+#linkState{margin-right:auto}
+#connection button{font-size:14px;padding:5px 12px}
+#engines{gap:14px;overflow-wrap:anywhere}
+#engines h2{margin:0}
+#engines p{margin:6px 0}
+#engineTiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px}
+#engineTiles button{text-align:left;padding:18px}
+#engineTiles small,#engineTiles strong,#finger44{display:block;margin-top:6px}
+#engineTiles button[aria-pressed=true]{background:#175549;color:#fff}
+#engineTiles button[aria-pressed=true] small{color:#d4f2eb}
+.engineFields label{min-width:130px;flex:auto}
+#engineResult,#lanPanel{background:#edf3ed;border-radius:16px;padding:16px;white-space:pre-line}
+#code44{font:600 18px monospace;display:block;margin:16px auto}
+#engines input[type=checkbox]{display:inline;width:auto}
+#engines select{max-width:100%}
+@media(max-width:760px){
+  body main{width:94%;margin:12px auto;padding-bottom:env(safe-area-inset-bottom)}
+  body nav{flex-wrap:nowrap;overflow:auto;padding-bottom:6px}
+  body nav button{flex:none}
+  body button,body select,#connection button{min-height:44px;touch-action:manipulation}
+  #connection{gap:6px}
+  #talk.inSession section{display:flex;flex-direction:column}
+  #talk.inSession section article{order:-1}
+  #talk.inSession #log{flex-basis:130px}
+  #talk.inSession footer{position:sticky;bottom:0;background:#fffefa;padding:10px 0 env(safe-area-inset-bottom);z-index:2}
+  #talk.inSession #answer{flex:1 1 120px;order:0}
+  #engines label{max-width:100%}
+  #engines input[type=range]{min-height:38px}
+}

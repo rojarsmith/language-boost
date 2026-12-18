@@ -31,7 +31,8 @@ async function visit(id){
   if(id==='daily') await dailyPlan();
   if(id==='ear') newQuestion();
   if(id==='cards'||id==='stats') await dashboard();
-  if(id==='stats'){
+  if(id==='engines') await refreshEngines();
+  if(id==='stats'&&!remoteDevice){
     await gpu();
     engineState(await api("runtime"));
     latencyReport();

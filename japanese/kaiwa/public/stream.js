@@ -1,4 +1,4 @@
-// Queue short utterances as soon as LM Studio produces punctuation.
+// Queue short utterances as soon as the model produces punctuation.
 let generation=0;
 const metrics=[];
 function interrupt(){
@@ -45,9 +45,17 @@ async function send(asr){
   metrics.push(sample);
   if(metrics.length>30) metrics.shift();
   timing();
-  const res=await fetch('/stream/'+sid,{method:'POST',headers:{'X-Kaiwa':'1','Content-Type':'application/json'},
+  const submitted=lines.length,session=sid;
+  let res;
+  try{
+    res=await fetch('/stream/'+sid,{method:'POST',headers:{'X-Kaiwa':'1','Content-Type':'application/json'},
     body:JSON.stringify({text,count:lines.length,target:grouped()?ui.target.value:'',voices:grouped()?Number(ui.voices.value):1})});
-  if(!res.ok) throw Error('無法接續對話，請從練習紀錄重新開啟');
+  }catch{online44=false;throw Error('連線中斷，已保留回答，連線後將核對紀錄');}
+  if(!res.ok){
+    await reconcileTurn(session,submitted);
+    if(lines.length>submitted) return;
+    throw Error('無法接續對話，請從練習紀錄重新開啟');
+  }
   let buffer='',sentence='',draft='',final,first,tail=Promise.resolve(),synthesis=Promise.resolve();
   let speaker=null;
   function speak(part){
@@ -127,10 +135,23 @@ async function send(asr){
     coachLine(lines.length-2);
   }catch(e){
     interrupt();
+    try{
+      await reconcileTurn(session,submitted);
+      if(lines.length>submitted) return;
+    }catch{online44=false;}
     throw e;
   }finally{ui.draft.textContent='';}
 }
 
+function openVad(){
+  return new Promise((resolve,reject)=>{
+    const socket=new WebSocket((remoteDevice?'wss://':'ws://')+location.host+'/vad?pause='+ui.pause.value);
+    socket.binaryType='arraybuffer';
+    const timer=setTimeout(()=>{socket.close();reject(Error('timeout'));},9000);
+    socket.onopen=()=>{clearTimeout(timer);resolve(socket);};
+    socket.onerror=()=>{clearTimeout(timer);reject(Error('WebSocket'));};
+  });
+}
 async function capture(auto,callback){
   stopBed();
   if(!auto) interrupt();
@@ -144,10 +165,7 @@ async function capture(auto,callback){
     const source=context.createMediaStreamSource(stream);
     if(auto){
       status('載入 Silero VAD…');
-      ws=new WebSocket('ws://'+location.host+'/vad?pause='+ui.pause.value);
-      ws.binaryType='arraybuffer';
-      await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
-      ws.onclose=()=>{if(mic?.node===node){error='收音連線中斷，請重新開啟';closeMic();}};
+      ws=await openVad();
     }
     mic={stream,context,node,auto,ws,lab:!!callback};
     stream.getAudioTracks()[0].onended=()=>{if(mic?.node===node) closeMic();};
@@ -160,7 +178,7 @@ async function capture(auto,callback){
         if(!previewing&&!busy){
           previewing=true;
           const turn=utterance;
-          api('listen/'+ui.lang.value,data).then(result=>{
+          api('listen/'+ui.lang.value+'?preview=true',data).then(result=>{
             if(mic?.node===node&&turn===utterance) ui.draft.textContent='辨識中 · '+result.text;
           }).catch(()=>{}).finally(()=>previewing=false);
         }
@@ -197,7 +215,34 @@ async function capture(auto,callback){
         }finally{if(mic?.node===node) node.port.postMessage('resume');}
       });
     }
-    if(auto) ws.onmessage=({data})=>process(typeof data==='string'?data:new Float32Array(data));
+    async function restoreSocket(){
+      if(mic?.node!==node) return;
+      partial=false;utterance++;speaking=false;
+      node.port.postMessage('hold');
+      interrupt();
+      const attempt=mic.failures=(mic.failures||0)+1;
+      if(attempt>7){error='收音無法恢復，請重新開啟免按鍵';closeMic();return;}
+      error='收音中斷，正在重新連線 · '+attempt;
+      controls();
+      mic.retry=setTimeout(async()=>{
+        try{
+          const next=await openVad();
+          if(mic?.node!==node){next.close();return;}
+          mic.ws=ws=next;
+          bindSocket();
+          error='';controls();
+          if(!busy) node.port.postMessage('resume');
+        }catch{restoreSocket();}
+      },Math.min(8000,500*2**(attempt-1)));
+    }
+    function bindSocket(){
+      ws.onmessage=({data})=>{
+        if(mic?.node===node) mic.failures=0;
+        process(typeof data==='string'?data:new Float32Array(data));
+      };
+      ws.onclose=restoreSocket;
+    }
+    if(auto) bindSocket();
     node.port.onmessage=({data})=>{
       if(mic?.node!==node) return;
       if(auto){if(ws.readyState===1) ws.send(data);}

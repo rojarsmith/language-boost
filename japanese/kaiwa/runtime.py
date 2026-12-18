@@ -1,4 +1,5 @@
 """Local inference lifecycle. Keep only one recognizer resident."""
+from contextlib import contextmanager
 import gc
 import os
 import json
@@ -15,17 +16,45 @@ timer=None
 lock=threading.Lock()
 
 
-def release():
+queue=threading.Condition()
+active=False
+waiting=0
+
+
+@contextmanager
+def speech_slot(background):
+    """Prioritize completed utterances between non-preemptible Whisper jobs."""
+    global waiting,active
+    with queue:
+        if not background:
+            waiting+=1
+        try:
+            queue.wait_for(lambda:not active and (not background or not waiting))
+            active=True
+        finally:
+            if not background:
+                waiting-=1
+    try:
+        yield
+    finally:
+        with queue:
+            active=False
+            queue.notify_all()
+
+
+def release(expired=False):
     global model,device
     with lock:
+        if expired and timer is not threading.current_thread():
+            return
         model=None
         device="idle"
         gc.collect()
 
 
-def recognize(samples,lang,warm=False,timed=False):
+def recognize(samples,lang,warm=False,timed=False,preview=False):
     global model,device,timer,fallback
-    with lock:
+    with speech_slot(warm or timed or preview),lock:
         if timer:
             timer.cancel()
         try:
@@ -59,7 +88,7 @@ def recognize(samples,lang,warm=False,timed=False):
                     device="cpu"
                     fallback="GPU 推論失敗，已切換 CPU"
         finally:
-            timer=threading.Timer(300,release)
+            timer=threading.Timer(300,release,args=(True,))
             timer.daemon=True
             timer.start()
 

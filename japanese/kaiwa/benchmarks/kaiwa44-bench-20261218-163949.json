@@ -1,0 +1,596 @@
+{
+  "sha256": "cd76ec205963b3b33350093e6904d9de16c4e666fd104e1f632d25c7f15f2a13",
+  "hardware": {
+    "name": "NVIDIA GeForce RTX 5070 Ti",
+    "total": 16303,
+    "used": 5471,
+    "load": 1
+  },
+  "seconds": 0,
+  "context": 4096,
+  "engines": {
+    "lm": {
+      "rows": [
+        {
+          "asr_ms": 121,
+          "ttft_ms": 38,
+          "tokens": 10,
+          "tokens_s": 80.67,
+          "voice_ms": 470,
+          "total_ms": 918,
+          "vram_mib": 13201,
+          "asr_device": "cuda",
+          "input": "週末に京都へ行きたいです。",
+          "reply": "素晴らしいですね！どの寺院に行きたいですか？",
+          "turn": 0
+        },
+        {
+          "asr_ms": 121,
+          "ttft_ms": 73,
+          "tokens": 9,
+          "tokens_s": 111.74,
+          "voice_ms": 614,
+          "total_ms": 1062,
+          "vram_mib": 13201,
+          "asr_device": "cuda",
+          "input": "新幹線の切符を買いたいです。",
+          "reply": "どの駅で降りる予定ですか？",
+          "turn": 1
+        },
+        {
+          "asr_ms": 120,
+          "ttft_ms": 76,
+          "tokens": 14,
+          "tokens_s": 86.86,
+          "voice_ms": 559,
+          "total_ms": 1007,
+          "vram_mib": 13201,
+          "asr_device": "cuda",
+          "input": "金曜日に設計を確認します。",
+          "reply": "設計が確認できたら、すぐに切符を購入しましょうか？",
+          "turn": 2
+        },
+        {
+          "asr_ms": 114,
+          "ttft_ms": 62,
+          "tokens": 13,
+          "tokens_s": 91.77,
+          "voice_ms": 543,
+          "total_ms": 991,
+          "vram_mib": 13203,
+          "asr_device": "cuda",
+          "input": "明日の会議は何時ですか?",
+          "reply": "10 時からです。何か準備すべきことはありますか？",
+          "turn": 3
+        },
+        {
+          "asr_ms": 120,
+          "ttft_ms": 62,
+          "tokens": 26,
+          "tokens_s": 100.97,
+          "voice_ms": 478,
+          "total_ms": 926,
+          "vram_mib": 13203,
+          "asr_device": "cuda",
+          "input": "すみません、もう一度お願いします。",
+          "reply": "わかりました。では、先ほどの「週末に京都へ行きたいです」について、どの駅で降りる予定ですか？",
+          "turn": 4
+        },
+        {
+          "asr_ms": 116,
+          "ttft_ms": 70,
+          "tokens": 8,
+          "tokens_s": 77.76,
+          "voice_ms": 488,
+          "total_ms": 936,
+          "vram_mib": 13208,
+          "asr_device": "cuda",
+          "input": "新しい機能を紹介します。",
+          "reply": "それは楽しみです。どのような機能ですか？",
+          "turn": 5
+        },
+        {
+          "asr_ms": 108,
+          "ttft_ms": 69,
+          "tokens": 7,
+          "tokens_s": 100.95,
+          "voice_ms": 561,
+          "total_ms": 1009,
+          "vram_mib": 13207,
+          "asr_device": "cuda",
+          "input": "このホテルに2泊します。",
+          "reply": "宿泊料はいくらですか。",
+          "turn": 6
+        },
+        {
+          "asr_ms": 120,
+          "ttft_ms": 70,
+          "tokens": 16,
+          "tokens_s": 100.53,
+          "voice_ms": 621,
+          "total_ms": 1069,
+          "vram_mib": 13202,
+          "asr_device": "cuda",
+          "input": "駅までどうやって行きますか?",
+          "reply": "バスで行くのが一番早いです。どの駅から乗るのですか？",
+          "turn": 7
+        },
+        {
+          "asr_ms": 119,
+          "ttft_ms": 77,
+          "tokens": 8,
+          "tokens_s": 109.71,
+          "voice_ms": 729,
+          "total_ms": 1177,
+          "vram_mib": 13193,
+          "asr_device": "cuda",
+          "input": "昨日は友達と映画を見ました。",
+          "reply": "映画は何を見て楽しかったですか？",
+          "turn": 8
+        },
+        {
+          "asr_ms": 119,
+          "ttft_ms": 91,
+          "tokens": 5,
+          "tokens_s": 101.01,
+          "voice_ms": 511,
+          "total_ms": 959,
+          "vram_mib": 13199,
+          "asr_device": "cuda",
+          "input": "納期を1日伸ばしたいです。",
+          "reply": "理由は何ですか？",
+          "turn": 9
+        }
+      ],
+      "errors": [],
+      "before": {
+        "name": "NVIDIA GeForce RTX 5070 Ti",
+        "total": 16303,
+        "used": 6807,
+        "load": 12
+      },
+      "load_ms": 6368,
+      "loaded": {
+        "name": "NVIDIA GeForce RTX 5070 Ti",
+        "total": 16303,
+        "used": 13193,
+        "load": 1
+      },
+      "cold": {
+        "asr_ms": 114,
+        "ttft_ms": 135,
+        "tokens": 10,
+        "tokens_s": 95.72,
+        "voice_ms": 511,
+        "total_ms": 959,
+        "vram_mib": 13201,
+        "asr_device": "cuda",
+        "input": "週末に京都へ行きたいです。",
+        "reply": "素晴らしいですね！どの寺院に行きたいですか？"
+      },
+      "elapsed": 6.28,
+      "summary": {
+        "asr_ms": [
+          119.5,
+          121.0,
+          121.0
+        ],
+        "ttft_ms": [
+          70.0,
+          84.7,
+          89.74
+        ],
+        "tokens_s": [
+          100.74,
+          110.83,
+          111.56
+        ],
+        "voice_ms": [
+          551.0,
+          680.4,
+          719.28
+        ],
+        "total_ms": [
+          999.0,
+          1128.4,
+          1167.28
+        ],
+        "vram_mib": [
+          13201.5,
+          13207.55,
+          13207.91
+        ]
+      },
+      "duration": 6.28,
+      "owner": "LM Studio"
+    },
+    "cpp": {
+      "rows": [
+        {
+          "asr_ms": 114,
+          "ttft_ms": 31,
+          "tokens": 12,
+          "tokens_s": 100.26,
+          "voice_ms": 463,
+          "total_ms": 911,
+          "vram_mib": 12063,
+          "asr_device": "cuda",
+          "input": "週末に京都へ行きたいです。",
+          "reply": "京都は素晴らしいですね。どのエリアに行きたいですか？",
+          "turn": 0
+        },
+        {
+          "asr_ms": 121,
+          "ttft_ms": 57,
+          "tokens": 19,
+          "tokens_s": 103.14,
+          "voice_ms": 626,
+          "total_ms": 1074,
+          "vram_mib": 12063,
+          "asr_device": "cuda",
+          "input": "新幹線の切符を買いたいです。",
+          "reply": "京都へ行く新幹線の切符は、どの駅で買いたいですか？",
+          "turn": 1
+        },
+        {
+          "asr_ms": 114,
+          "ttft_ms": 60,
+          "tokens": 17,
+          "tokens_s": 104.28,
+          "voice_ms": 525,
+          "total_ms": 973,
+          "vram_mib": 12063,
+          "asr_device": "cuda",
+          "input": "金曜日に設計を確認します。",
+          "reply": "設計が確認できたら、新幹線の切符も買えますか？",
+          "turn": 2
+        },
+        {
+          "asr_ms": 114,
+          "ttft_ms": 60,
+          "tokens": 17,
+          "tokens_s": 103.47,
+          "voice_ms": 765,
+          "total_ms": 1213,
+          "vram_mib": 12071,
+          "asr_device": "cuda",
+          "input": "明日の会議は何時ですか?",
+          "reply": "会議は明日の 10 時からです。何か準備はありますか？",
+          "turn": 3
+        },
+        {
+          "asr_ms": 116,
+          "ttft_ms": 61,
+          "tokens": 21,
+          "tokens_s": 102.54,
+          "voice_ms": 421,
+          "total_ms": 869,
+          "vram_mib": 12065,
+          "asr_device": "cuda",
+          "input": "すみません、もう一度お願いします。",
+          "reply": "わかりました。では、先ほどの「明日の会議」について、何時に始まりますか？",
+          "turn": 4
+        },
+        {
+          "asr_ms": 119,
+          "ttft_ms": 76,
+          "tokens": 8,
+          "tokens_s": 84.55,
+          "voice_ms": 439,
+          "total_ms": 887,
+          "vram_mib": 12071,
+          "asr_device": "cuda",
+          "input": "新しい機能を紹介します。",
+          "reply": "新しい機能、どんなものですか？",
+          "turn": 5
+        },
+        {
+          "asr_ms": 117,
+          "ttft_ms": 66,
+          "tokens": 5,
+          "tokens_s": 104.13,
+          "voice_ms": 485,
+          "total_ms": 933,
+          "vram_mib": 12065,
+          "asr_device": "cuda",
+          "input": "このホテルに2泊します。",
+          "reply": "ホテルはどこですか。",
+          "turn": 6
+        },
+        {
+          "asr_ms": 111,
+          "ttft_ms": 77,
+          "tokens": 15,
+          "tokens_s": 104.47,
+          "voice_ms": 575,
+          "total_ms": 1023,
+          "vram_mib": 12065,
+          "asr_device": "cuda",
+          "input": "駅までどうやって行きますか?",
+          "reply": "バスで行くのが一番早いです。どの駅に行きたいですか？",
+          "turn": 7
+        },
+        {
+          "asr_ms": 120,
+          "ttft_ms": 74,
+          "tokens": 7,
+          "tokens_s": 110.7,
+          "voice_ms": 556,
+          "total_ms": 1004,
+          "vram_mib": 12071,
+          "asr_device": "cuda",
+          "input": "昨日は友達と映画を見ました。",
+          "reply": "映画は何を見ましたか？",
+          "turn": 8
+        },
+        {
+          "asr_ms": 118,
+          "ttft_ms": 92,
+          "tokens": 5,
+          "tokens_s": 104.97,
+          "voice_ms": 510,
+          "total_ms": 958,
+          "vram_mib": 12071,
+          "asr_device": "cuda",
+          "input": "納期を1日伸ばしたいです。",
+          "reply": "理由は何ですか？",
+          "turn": 9
+        }
+      ],
+      "errors": [],
+      "before": {
+        "name": "NVIDIA GeForce RTX 5070 Ti",
+        "total": 16303,
+        "used": 6722,
+        "load": 1
+      },
+      "load_ms": 4041,
+      "loaded": {
+        "name": "NVIDIA GeForce RTX 5070 Ti",
+        "total": 16303,
+        "used": 12055,
+        "load": 1
+      },
+      "cold": {
+        "asr_ms": 114,
+        "ttft_ms": 129,
+        "tokens": 12,
+        "tokens_s": 89.78,
+        "voice_ms": 592,
+        "total_ms": 1040,
+        "vram_mib": 12063,
+        "asr_device": "cuda",
+        "input": "週末に京都へ行きたいです。",
+        "reply": "京都は素晴らしいですね。どのエリアに行きたいですか？"
+      },
+      "elapsed": 6.03,
+      "summary": {
+        "asr_ms": [
+          116.5,
+          120.55,
+          120.91
+        ],
+        "ttft_ms": [
+          63.5,
+          85.25,
+          90.65
+        ],
+        "tokens_s": [
+          103.8,
+          108.12,
+          110.18
+        ],
+        "voice_ms": [
+          517.5,
+          702.45,
+          752.49
+        ],
+        "total_ms": [
+          965.5,
+          1150.45,
+          1200.49
+        ],
+        "vram_mib": [
+          12065.0,
+          12071.0,
+          12071.0
+        ]
+      },
+      "duration": 6.03
+    },
+    "ollama": {
+      "rows": [
+        {
+          "asr_ms": 117,
+          "ttft_ms": 44,
+          "tokens": 12,
+          "tokens_s": 112.88,
+          "voice_ms": 526,
+          "total_ms": 974,
+          "vram_mib": 12048,
+          "asr_device": "cuda",
+          "input": "週末に京都へ行きたいです。",
+          "reply": "京都は素晴らしいですね。どのエリアに行きたいですか？",
+          "turn": 0
+        },
+        {
+          "asr_ms": 118,
+          "ttft_ms": 74,
+          "tokens": 19,
+          "tokens_s": 119.26,
+          "voice_ms": 612,
+          "total_ms": 1060,
+          "vram_mib": 12048,
+          "asr_device": "cuda",
+          "input": "新幹線の切符を買いたいです。",
+          "reply": "京都へ行く新幹線の切符は、どの駅で買いたいですか？",
+          "turn": 1
+        },
+        {
+          "asr_ms": 116,
+          "ttft_ms": 73,
+          "tokens": 17,
+          "tokens_s": 117.06,
+          "voice_ms": 532,
+          "total_ms": 980,
+          "vram_mib": 12053,
+          "asr_device": "cuda",
+          "input": "金曜日に設計を確認します。",
+          "reply": "設計が確認できたら、新幹線の切符も買えますか？",
+          "turn": 2
+        },
+        {
+          "asr_ms": 111,
+          "ttft_ms": 66,
+          "tokens": 17,
+          "tokens_s": 119.67,
+          "voice_ms": 792,
+          "total_ms": 1240,
+          "vram_mib": 12055,
+          "asr_device": "cuda",
+          "input": "明日の会議は何時ですか?",
+          "reply": "会議は明日の 10 時からです。何か準備はありますか？",
+          "turn": 3
+        },
+        {
+          "asr_ms": 114,
+          "ttft_ms": 68,
+          "tokens": 21,
+          "tokens_s": 116.37,
+          "voice_ms": 406,
+          "total_ms": 854,
+          "vram_mib": 12050,
+          "asr_device": "cuda",
+          "input": "すみません、もう一度お願いします。",
+          "reply": "わかりました。では、先ほどの「明日の会議」について、何時に始まりますか？",
+          "turn": 4
+        },
+        {
+          "asr_ms": 116,
+          "ttft_ms": 79,
+          "tokens": 8,
+          "tokens_s": 111.03,
+          "voice_ms": 440,
+          "total_ms": 888,
+          "vram_mib": 12050,
+          "asr_device": "cuda",
+          "input": "新しい機能を紹介します。",
+          "reply": "新しい機能、どんなものですか？",
+          "turn": 5
+        },
+        {
+          "asr_ms": 112,
+          "ttft_ms": 74,
+          "tokens": 5,
+          "tokens_s": 107.37,
+          "voice_ms": 474,
+          "total_ms": 922,
+          "vram_mib": 12050,
+          "asr_device": "cuda",
+          "input": "このホテルに2泊します。",
+          "reply": "ホテルはどこですか。",
+          "turn": 6
+        },
+        {
+          "asr_ms": 115,
+          "ttft_ms": 96,
+          "tokens": 15,
+          "tokens_s": 112.98,
+          "voice_ms": 623,
+          "total_ms": 1071,
+          "vram_mib": 12050,
+          "asr_device": "cuda",
+          "input": "駅までどうやって行きますか?",
+          "reply": "バスで行くのが一番早いです。どの駅に行きたいですか？",
+          "turn": 7
+        },
+        {
+          "asr_ms": 124,
+          "ttft_ms": 95,
+          "tokens": 7,
+          "tokens_s": 110.89,
+          "voice_ms": 576,
+          "total_ms": 1024,
+          "vram_mib": 12055,
+          "asr_device": "cuda",
+          "input": "昨日は友達と映画を見ました。",
+          "reply": "映画は何を見ましたか？",
+          "turn": 8
+        },
+        {
+          "asr_ms": 120,
+          "ttft_ms": 113,
+          "tokens": 5,
+          "tokens_s": 107.31,
+          "voice_ms": 534,
+          "total_ms": 982,
+          "vram_mib": 12050,
+          "asr_device": "cuda",
+          "input": "納期を1日伸ばしたいです。",
+          "reply": "理由は何ですか？",
+          "turn": 9
+        }
+      ],
+      "errors": [],
+      "before": {
+        "name": "NVIDIA GeForce RTX 5070 Ti",
+        "total": 16303,
+        "used": 6736,
+        "load": 5
+      },
+      "load_ms": 3488,
+      "loaded": {
+        "name": "NVIDIA GeForce RTX 5070 Ti",
+        "total": 16303,
+        "used": 12089,
+        "load": 4
+      },
+      "cold": {
+        "asr_ms": 131,
+        "ttft_ms": 352,
+        "tokens": 12,
+        "tokens_s": 101.46,
+        "voice_ms": 832,
+        "total_ms": 1280,
+        "vram_mib": 12053,
+        "asr_device": "cuda",
+        "input": "週末に京都へ行きたいです。",
+        "reply": "京都は素晴らしいですね。どのエリアに行きたいですか？"
+      },
+      "elapsed": 6.19,
+      "summary": {
+        "asr_ms": [
+          116.0,
+          122.2,
+          123.64
+        ],
+        "ttft_ms": [
+          74.0,
+          105.35,
+          111.47
+        ],
+        "tokens_s": [
+          112.93,
+          119.49,
+          119.63
+        ],
+        "voice_ms": [
+          533.0,
+          715.95,
+          776.79
+        ],
+        "total_ms": [
+          981.0,
+          1163.95,
+          1224.79
+        ],
+        "vram_mib": [
+          12050.0,
+          12055.0,
+          12055.0
+        ]
+      },
+      "duration": 6.19
+    }
+  }
+}

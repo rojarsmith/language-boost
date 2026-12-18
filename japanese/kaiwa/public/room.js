@@ -10,7 +10,7 @@ const primed=new Set();
 let primeTimer;
 function primeVoice(role){
   clearTimeout(primeTimer);
-  if(primed.has(role)) return;
+  if(remoteDevice||primed.has(role)) return;
   let index=0;
   async function tick(){
     if(ui.talk.hidden||ui.role.value!==role||grouped()||ui.voice.value!=='voicevox') return;

@@ -22,7 +22,11 @@ class Detector:
 
 
 async def detect(ws, host):
-    if ws.headers.get("host")!=host or ws.headers.get("origin")!="http://"+host:
+    import mobile
+    secure=ws.url.scheme=="wss"
+    allowed=(mobile.origin_ok(ws) and mobile.permitted(ws) and ws.headers.get("origin")=="https://"+mobile.address
+             if secure else ws.headers.get("host")==host and ws.headers.get("origin")=="http://"+host)
+    if not allowed:
         await ws.close(code=1008)
         return
     from faster_whisper.vad import get_vad_model
@@ -35,6 +39,9 @@ async def detect(ws, host):
     try:
         while True:
             packet = await ws.receive_bytes()
+            if secure and not mobile.permitted(ws):
+                await ws.close(code=1008)
+                return
             if len(packet)!=2048:
                 await ws.close(code=1003)
                 return

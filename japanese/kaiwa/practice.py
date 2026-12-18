@@ -3,6 +3,7 @@ import json
 import re
 import learning
 import journey
+import providers
 from fastapi.responses import StreamingResponse
 import os
 import sqlite3
@@ -97,24 +98,18 @@ def database():
 
 
 def request(prompt, data, limit=180, stream=False):
-    payload = dict(model="qwen/qwen3.5-9b", system_prompt=prompt, store=False, reasoning="off",
-                   stream=stream, max_output_tokens=limit, temperature=.45, input=json.dumps(data, ensure_ascii=False))
-    req = urllib.request.Request("http://127.0.0.1:1234/api/v1/chat", json.dumps(payload).encode(),
-                                 {"Content-Type": "application/json"})
-    return req
+    return dict(system=prompt,content=json.dumps(data,ensure_ascii=False),limit=limit)
 
 
 def generate(prompt, data, limit=180):
     req = request(prompt,data,limit)
     try:
-        with urllib.request.urlopen(req, timeout=100) as response:
-            items = json.load(response)["output"]
-        reply = next(i["content"] for i in items if i["type"] == "message").strip()
+        reply = "".join(tokens(req)).strip()
         if not reply or len(reply) > (400 if limit <= 180 else 1600):
             raise ValueError()
         return reply
     except (OSError, ValueError, KeyError, StopIteration) as exc:
-        raise HTTPException(502, "請檢查 LM Studio 與 Qwen3.5-9B，對話記錄仍保留。") from exc
+        raise HTTPException(502, "請檢查引擎與模型設定，對話記錄仍保留。") from exc
 
 
 def record(sid):
@@ -355,16 +350,7 @@ def reply(sid: str, data: Answer):
 
 
 def tokens(req):
-    with urllib.request.urlopen(req,timeout=100) as response:
-        for raw in response:
-            if not raw.startswith(b"data:"):
-                continue
-            chunk = json.loads(raw[5:])
-            if chunk["type"]=="message.delta":
-                yield chunk["content"]
-            elif chunk["type"]=="chat.end":
-                return
-    raise ValueError("Incomplete reply")
+    yield from providers.dispatch(req["system"],req["content"],req["limit"])
 
 
 def events(row,lines):
@@ -395,7 +381,7 @@ def events(row,lines):
             saved = save_reply(row,lines,parts[0]["text"])
         yield json.dumps(saved)+"\n"
     except (OSError,ValueError,KeyError,HTTPException):
-        yield json.dumps({"error":"串流未完成，請檢查 LM Studio 或重新開啟紀錄。"})+"\n"
+        yield json.dumps({"error":"串流未完成，請檢查引擎或重新開啟紀錄。"})+"\n"
 
 
 @router.post("/stream/{sid}")

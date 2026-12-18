@@ -32,6 +32,11 @@ sys.path.extend(str(CACHE / name) for name in ("ja-deps", "jp-tts-engine"))
 os.environ.update(HF_HUB_OFFLINE="1", USE_TF="0")
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 import studio
+import providers
+import mobile
+mobile.application=app
+app.include_router(providers.router)
+app.include_router(mobile.router)
 import growth
 app.include_router(growth.router)
 app.include_router(studio.router)
@@ -82,7 +87,11 @@ host = "127.0.0.1:" + os.getenv("KAIWA_PORT", "8766")
 @app.middleware("http")
 async def local(request: Request, call_next):
     headers = request.headers
-    if headers.get("host") != host or headers.get("origin", "http://" + host) != "http://" + host:
+    if request.url.scheme=="https":
+        denied=mobile.gate(request)
+        if denied is not None:
+            return denied
+    elif headers.get("host") != host or headers.get("origin", "http://" + host) != "http://" + host:
         return Response(status_code=403)
     if request.method == "POST":
         if headers.get("x-kaiwa") != "1":
@@ -200,13 +209,13 @@ def benchmark(name: str):
 
 
 @app.post("/listen/{lang}")
-def listen(lang: Literal["ja", "en"], data: bytes = Body(media_type="application/octet-stream")):
+def listen(lang: Literal["ja", "en"], preview: bool=False, data: bytes = Body(media_type="application/octet-stream")):
     if not data or len(data) % 4:
         raise HTTPException(400)
     samples = np.frombuffer(data, dtype="<f4")
     if not np.isfinite(samples).all() or np.max(np.abs(samples)) < .003:
         raise HTTPException(422, "沒有聽見聲音，請檢查麥克風")
-    text=runtime.recognize(samples,lang)
+    text=runtime.recognize(samples,lang,preview=preview)
     if not text:
         raise HTTPException(422, "沒有辨識到語句，請再說一次")
     return {"text": text}
@@ -278,6 +287,11 @@ def pitch(data: bytes = Body(media_type="application/octet-stream")):
     return audio_tools.pitch(np.frombuffer(data,dtype="<f4"))
 
 
+@app.get("/health44")
+def health44():
+    return dict(owner=providers.engines.owner(),primary=providers.config.primary,**providers.status)
+
+
 @app.get("/gpu")
 def gpu():
     return audio_tools.telemetry()
@@ -285,4 +299,7 @@ def gpu():
 
 app.mount("/", StaticFiles(directory=ROOT / "public", html=True))
 if __name__ == "__main__":
-    uvicorn.run(app, host="127.0.0.1", port=int(host.split(":")[1]))
+    import sys
+    if "--prepare" in sys.argv:
+        providers.prepare()
+    uvicorn.run(app, proxy_headers=False, host="127.0.0.1", port=int(host.split(":")[1]))
