@@ -5748,6 +5748,664 @@
       ],
       "transfer": "展示図では白丸が設置予定、黒丸が設置済みの展示を示します。今日案内できる展示とその理由を来場者に説明してください。",
       "feedback": "線の種類と意味を結び付け、実際に通るルートを言えましたか。"
+    },
+    {
+      "id": "en-mock-warmup",
+      "language": "en",
+      "track": "interview",
+      "series": "mock",
+      "icon": "↗",
+      "title": "從興趣聊到專案",
+      "goal": "Turn a hobby into a short project story.",
+      "scene": "What do you enjoy doing in your free time? You mentioned working on projects at home. Could you give me one example and tell me what got you started?",
+      "question": "What should you explain about the project?",
+      "choices": [
+        "How much it cost",
+        "Why you started it",
+        "Who funded it"
+      ],
+      "correct": 1,
+      "simple": "I like building things. I made a timer for my kitchen.",
+      "sample": "I like tinkering with electronics. I kept missing the oven alarm, so I built a timer that flashes a light across the room.",
+      "chinese": "聽到 what got you started，先說動機。用一件生活小事帶出作品。",
+      "vocab": [
+        {
+          "term": "tinker with",
+          "definition": "experiment with",
+          "example": "I tinker with old radios."
+        },
+        {
+          "term": "kept missing",
+          "definition": "missed repeatedly",
+          "example": "I kept missing calls."
+        }
+      ],
+      "grammar": {
+        "rule": "Use kept plus an action ending in -ing for a recurring problem.",
+        "example": "I kept missing the oven alarm, so I built a timer that flashes a light across the room."
+      },
+      "culture": {
+        "insight": "Can someone picture the problem that got you started?",
+        "action": "Keep the opening under twenty seconds."
+      },
+      "followups": [
+        "How did you come up with the idea?",
+        "What went wrong on your first try?",
+        "What would you build next?"
+      ],
+      "transfer": "A new teammate asks about your weekend. Describe a hobby without technical terms.",
+      "feedback": "Can someone picture the problem that got you started?"
+    },
+    {
+      "id": "en-mock-stack",
+      "language": "en",
+      "track": "interview",
+      "series": "mock",
+      "icon": "↗",
+      "title": "選定主力語言與工具",
+      "goal": "Name one language and connect a tool to a task.",
+      "scene": "You mentioned several programming languages. For this interview, pick just one. What do you use it for, and which tool do you rely on when something goes wrong?",
+      "question": "What does the interviewer want alongside the language?",
+      "choices": [
+        "A task and a debugging tool",
+        "A list of every language",
+        "A training schedule"
+      ],
+      "correct": 0,
+      "simple": "I use C for firmware. I use a debugger to find problems.",
+      "sample": "I mainly use C to write firmware for small devices. When a sensor gives me a strange reading, I use a debugger to step through the code and check the raw data.",
+      "chinese": "聽清 just one 的限制。選一種語言，接著舉例說工具如何幫你解決問題。",
+      "vocab": [
+        {
+          "term": "rely on",
+          "definition": "depend on",
+          "example": "I rely on my debugger."
+        },
+        {
+          "term": "step through",
+          "definition": "run one instruction at a time",
+          "example": "I step through each line."
+        }
+      ],
+      "grammar": {
+        "rule": "Use when plus the present tense to describe a routine.",
+        "example": "When a sensor gives me a strange reading, I use a debugger to step through the code and check the raw data."
+      },
+      "culture": {
+        "insight": "Did you connect one tool to a specific problem?",
+        "action": "Describe one clue the tool revealed."
+      },
+      "followups": [
+        "Why is that your strongest language?",
+        "Which library do you use most often?",
+        "How would you debug this without that tool?"
+      ],
+      "transfer": "Explain your tool choice to an intern who has only written web apps.",
+      "feedback": "Did you connect one tool to a specific problem?"
+    },
+    {
+      "id": "en-mock-ownership",
+      "language": "en",
+      "track": "interview",
+      "series": "mock",
+      "icon": "↗",
+      "title": "說清楚自己的貢獻",
+      "goal": "Separate your own work from team and AI contributions.",
+      "scene": "You described a visual editor that generates code. I'd like to understand your part in it. Which part did you implement yourself, and where did teammates or AI tools help?",
+      "question": "Which distinction matters here?",
+      "choices": [
+        "Design versus cost",
+        "Speed versus memory",
+        "Your contribution versus outside help"
+      ],
+      "correct": 2,
+      "simple": "I built the exporter. A teammate built the editor.",
+      "sample": "I wrote the module that turns screen layouts into code. A teammate designed the editor. I used an AI assistant to suggest test cases, then checked each one against our requirements.",
+      "chinese": "聽到 yourself，就把主詞從 we 換成 I。示範情節是假設，請換成自己實際負責的部分。",
+      "vocab": [
+        {
+          "term": "turn into",
+          "definition": "convert to another form",
+          "example": "We turn sketches into screens."
+        },
+        {
+          "term": "test case",
+          "definition": "one scenario used to check behavior",
+          "example": "I added a test case for empty files."
+        }
+      ],
+      "grammar": {
+        "rule": "Use active verbs in the past tense to identify who did each task.",
+        "example": "I wrote the module that turns screen layouts into code."
+      },
+      "culture": {
+        "insight": "Could a listener tell who built, suggested and checked each part?",
+        "action": "Name one decision you can defend."
+      },
+      "followups": [
+        "What decision did you make on your own?",
+        "How did you verify the suggestions?",
+        "What would your teammate say you contributed?"
+      ],
+      "transfer": "A manager asks why a team achievement appears on your résumé. Give one verifiable example.",
+      "feedback": "Could a listener tell who built, suggested and checked each part?"
+    },
+    {
+      "id": "en-mock-pipeline",
+      "language": "en",
+      "track": "interview",
+      "series": "mock",
+      "icon": "↗",
+      "title": "把架構講成一條流程",
+      "goal": "Trace one component from an editor to a device.",
+      "scene": "Suppose I add a button in your web editor. Walk me through what happens next, from the moment I click export to the point where that button appears on the device.",
+      "question": "Where should the explanation end?",
+      "choices": [
+        "At the design review",
+        "When the device displays the button",
+        "When the browser saves a file"
+      ],
+      "correct": 1,
+      "simple": "The editor saves the layout. A tool turns it into code.",
+      "sample": "First, the editor exports the button's size and position. A generator turns that data into source code. We then compile the code into firmware, and the device draws the button when it starts up.",
+      "chinese": "抓住 from 和 to 兩端，用同一個按鈕串起每一步的輸入和輸出。",
+      "vocab": [
+        {
+          "term": "walk me through",
+          "definition": "explain step by step",
+          "example": "Walk me through the export process."
+        },
+        {
+          "term": "compile",
+          "definition": "translate source code into a form a computer can run",
+          "example": "We compile the code locally."
+        }
+      ],
+      "grammar": {
+        "rule": "Use first and then to keep a sequence easy to follow.",
+        "example": "We then compile the code into firmware, and the device draws the button when it starts up."
+      },
+      "culture": {
+        "insight": "Did you follow one object all the way to the screen?",
+        "action": "Name the output of each stage."
+      },
+      "followups": [
+        "Where do you validate the layout?",
+        "Why did you choose a C++ rendering engine?",
+        "What happens if the device lacks a font?"
+      ],
+      "transfer": "A designer reports that a label moved after export. Explain where you would look first.",
+      "feedback": "Did you follow one object all the way to the screen?"
+    },
+    {
+      "id": "en-mock-deadline",
+      "language": "en",
+      "track": "interview",
+      "series": "mock",
+      "icon": "↗",
+      "title": "交期提前時如何取捨",
+      "goal": "Explain what to protect and what can wait.",
+      "scene": "You're halfway through a project when the release date gets moved up by two weeks. What would you tackle first, and what would you put off to make room for it?",
+      "question": "What changed?",
+      "choices": [
+        "The team has less time",
+        "The team has more time",
+        "The budget doubled"
+      ],
+      "correct": 0,
+      "simple": "I'd test the main workflow first. The new icons can wait.",
+      "sample": "I'd protect the main workflow by testing whether users can open, edit and save a project. I'd put off the new icons so we have time to check that existing files still open correctly.",
+      "chinese": "moved up 表示提前。回答兩個動作，先保住核心流程，再交代延後項目和理由。",
+      "vocab": [
+        {
+          "term": "tackle",
+          "definition": "deal with",
+          "example": "Let's tackle the riskiest change first."
+        },
+        {
+          "term": "put off",
+          "definition": "delay until later",
+          "example": "Can we put off the redesign?"
+        }
+      ],
+      "grammar": {
+        "rule": "Use I'd plus a verb to propose a response to an imagined change.",
+        "example": "I'd protect the main workflow by testing whether users can open, edit and save a project."
+      },
+      "culture": {
+        "insight": "Did you name a trade-off and the risk it reduces?",
+        "action": "Explain who needs to know about the delay."
+      },
+      "followups": [
+        "How would you track progress each day?",
+        "What would you automate first?",
+        "What would make you delay the release?"
+      ],
+      "transfer": "Your team loses a day before a customer demo. Negotiate a smaller scope in two sentences.",
+      "feedback": "Did you name a trade-off and the risk it reduces?"
+    },
+    {
+      "id": "en-mock-review",
+      "language": "en",
+      "track": "interview",
+      "series": "mock",
+      "icon": "↗",
+      "title": "評閱同事的技術草案",
+      "goal": "Give balanced feedback and suggest a concrete test.",
+      "scene": "A colleague wants to prototype early and use a single driver for every factory. Where does this plan work well, and where might it run into trouble in practice?",
+      "question": "Which two points should you cover?",
+      "choices": [
+        "Cost and staffing",
+        "Training and support",
+        "A strength and a practical risk"
+      ],
+      "correct": 2,
+      "simple": "I like the early prototype. I'd test it at two sites.",
+      "sample": "An early prototype would help us get feedback quickly. My concern is that different sites may use different protocols. I'd test the driver at two contrasting sites before committing to the design.",
+      "chinese": "where 在這裡問的是計畫的哪個環節。先肯定亮點，再說風險和驗證方法。",
+      "vocab": [
+        {
+          "term": "run into trouble",
+          "definition": "encounter a problem",
+          "example": "We may run into trouble at older sites."
+        },
+        {
+          "term": "commit to",
+          "definition": "make a firm decision about",
+          "example": "Let's test before we commit to a date."
+        }
+      ],
+      "grammar": {
+        "rule": "Use may to mark a risk that still needs evidence.",
+        "example": "My concern is that different sites may use different protocols."
+      },
+      "culture": {
+        "insight": "Did you explain how to check your concern in practice?",
+        "action": "Suggest a small experiment."
+      },
+      "followups": [
+        "Why might a single driver cause trouble?",
+        "What could a simulation miss?",
+        "How would you support site-specific settings?"
+      ],
+      "transfer": "Review a proposal to use one onboarding process for every customer. Suggest a small trial.",
+      "feedback": "Did you explain how to check your concern in practice?"
+    },
+    {
+      "id": "en-mock-rollback",
+      "language": "en",
+      "track": "interview",
+      "series": "mock",
+      "icon": "↗",
+      "title": "聽懂回滾的觸發條件",
+      "goal": "Describe a trigger, a fallback and a record.",
+      "scene": "You said the device can roll back after a remote update. What exactly triggers that rollback? I'm especially interested in what happens if the device starts up but fails a health check.",
+      "question": "Which failure does the interviewer emphasize?",
+      "choices": [
+        "A download never starts",
+        "A check fails after startup",
+        "The user cancels the update"
+      ],
+      "correct": 1,
+      "simple": "If the check fails, the device goes back to the old version.",
+      "sample": "In this design, the device runs a health check after startup. If the check fails twice, it switches back to the last working version and records the failure code for review.",
+      "chinese": "先聽清 starts up but fails，再用 if 說出觸發條件。次數是示例，依實際設計替換。",
+      "vocab": [
+        {
+          "term": "trigger",
+          "definition": "cause an action to start",
+          "example": "Two failures trigger a restart."
+        },
+        {
+          "term": "roll back",
+          "definition": "return to an earlier version",
+          "example": "We roll back to the previous release."
+        }
+      ],
+      "grammar": {
+        "rule": "Use if plus the present tense to describe a system rule.",
+        "example": "If the check fails twice, it switches back to the last working version and records the failure code for review."
+      },
+      "culture": {
+        "insight": "Did you distinguish the failure signal from the recovery action?",
+        "action": "Name the signal and the resulting state."
+      },
+      "followups": [
+        "What if the device loses power?",
+        "How do you know recovery worked?",
+        "Which logs survive the rollback?"
+      ],
+      "transfer": "A customer asks what happens if a new release fails overnight. Explain without jargon.",
+      "feedback": "Did you distinguish the failure signal from the recovery action?"
+    },
+    {
+      "id": "en-mock-diagnostics",
+      "language": "en",
+      "track": "interview",
+      "series": "mock",
+      "icon": "↗",
+      "title": "解釋當機前的紀錄",
+      "goal": "Explain how to preserve clues without slowing a device.",
+      "scene": "When a device crashes during an update, you need the events leading up to the crash. How would you capture those events without slowing down normal operation?",
+      "question": "Which events matter most?",
+      "choices": [
+        "Those just before the crash",
+        "Those after the next release",
+        "Those during installation a year ago"
+      ],
+      "correct": 0,
+      "simple": "I'd keep recent events in memory. I'd save a copy on failure.",
+      "sample": "I'd keep a small buffer of recent events in memory. When the system detects a fault, I'd save a snapshot if possible and upload it after recovery. That keeps network traffic off the critical path.",
+      "chinese": "leading up to 指事件發生前的一段時間。先說保留什麼，再說怎麼降低負擔。",
+      "vocab": [
+        {
+          "term": "leading up to",
+          "definition": "happening just before",
+          "example": "We reviewed events leading up to the outage."
+        },
+        {
+          "term": "snapshot",
+          "definition": "a record of the state at one moment",
+          "example": "The snapshot includes ten events."
+        }
+      ],
+      "grammar": {
+        "rule": "Use without plus an -ing form to express a constraint.",
+        "example": "We need to capture the events without slowing down normal operation."
+      },
+      "culture": {
+        "insight": "Did you address both diagnostic value and performance?",
+        "action": "Mention one limit on what you can capture."
+      },
+      "followups": [
+        "What happens if power is lost immediately?",
+        "How would you measure the delay?",
+        "Which fields would help you find the root cause?"
+      ],
+      "transfer": "A mobile app freezes on slow networks. Explain how you would gather evidence with limited storage.",
+      "feedback": "Did you address both diagnostic value and performance?"
+    },
+    {
+      "id": "en-mock-validation",
+      "language": "en",
+      "track": "interview",
+      "series": "mock",
+      "icon": "↗",
+      "title": "AI 工具的速度與驗證",
+      "goal": "Explain how to balance speed and reliability.",
+      "scene": "Your assistant suggests changes to a project while the user is editing it. How would you keep suggestions fast while still making sure invalid changes never reach the saved project?",
+      "question": "Which two goals must coexist?",
+      "choices": [
+        "More features and fewer users",
+        "Longer prompts and larger files",
+        "Fast suggestions and valid saved changes"
+      ],
+      "correct": 2,
+      "simple": "I'd show a preview first. I'd check each change before saving.",
+      "sample": "I'd show a preview right away, then validate the proposed changes before saving them. If a check fails, I'd keep the original project intact and explain what needs to change.",
+      "chinese": "while still 提醒你兩個要求都要滿足。分開說預覽和正式寫入的時機。",
+      "vocab": [
+        {
+          "term": "right away",
+          "definition": "immediately",
+          "example": "Users see the draft right away."
+        },
+        {
+          "term": "intact",
+          "definition": "unchanged and complete",
+          "example": "The original file remains intact."
+        }
+      ],
+      "grammar": {
+        "rule": "Use before plus an -ing form to specify when a check takes place.",
+        "example": "I'd show a preview right away, then validate the proposed changes before saving them."
+      },
+      "culture": {
+        "insight": "Did you say what the user sees when validation fails?",
+        "action": "Explain how users know what was saved."
+      },
+      "followups": [
+        "What would you validate first?",
+        "How would you measure response time?",
+        "What if the check takes ten seconds?"
+      ],
+      "transfer": "A writing assistant proposes edits to a shared document. Explain when other people will see them.",
+      "feedback": "Did you say what the user sees when validation fails?"
+    },
+    {
+      "id": "en-mock-testing",
+      "language": "en",
+      "track": "interview",
+      "series": "mock",
+      "icon": "↗",
+      "title": "測試失敗時如何找原因",
+      "goal": "Distinguish a regression from an unreliable test.",
+      "scene": "A test that passed yesterday starts failing after your change. Before you edit anything, how do you work out whether the problem is in your code or in the test itself?",
+      "question": "What should you establish first?",
+      "choices": [
+        "Which test to delete",
+        "What caused the failure",
+        "Who should rewrite the feature"
+      ],
+      "correct": 1,
+      "simple": "I'd run the same test with and without my change.",
+      "sample": "I'd rerun the test on both versions under the same conditions. If it fails intermittently on both, I'd investigate the test setup. If only the new version fails, I'd inspect my change first.",
+      "chinese": "聽到 whether ... or，設計能區分兩種可能的比較。說明結果會如何改變你的下一步。",
+      "vocab": [
+        {
+          "term": "work out",
+          "definition": "figure out",
+          "example": "Let's work out what changed."
+        },
+        {
+          "term": "intermittently",
+          "definition": "sometimes but not consistently",
+          "example": "The test fails intermittently."
+        }
+      ],
+      "grammar": {
+        "rule": "Use both and only to contrast observations.",
+        "example": "Both versions start, but only the new version fails the test."
+      },
+      "culture": {
+        "insight": "Did you hold the conditions constant and avoid claiming certainty too early?",
+        "action": "Explain what evidence would change your mind."
+      },
+      "followups": [
+        "What inputs would you try for a null value?",
+        "When would you automate a manual check?",
+        "How does a unit test differ from an end-to-end test?"
+      ],
+      "transfer": "A report changes after a data import. Explain how you would isolate the cause.",
+      "feedback": "Did you hold the conditions constant and avoid claiming certainty too early?"
+    },
+    {
+      "id": "en-mock-search",
+      "language": "en",
+      "track": "interview",
+      "series": "mock",
+      "icon": "↗",
+      "title": "一次查找值得排序嗎",
+      "goal": "Justify a choice using the workload.",
+      "scene": "Imagine a small, unsorted list of user IDs. You only need to find one ID once. When would a linear search make more sense than sorting the list first and using binary search?",
+      "question": "Which detail favors a simple scan?",
+      "choices": [
+        "There is only one lookup",
+        "The list is already sorted",
+        "The search runs every second"
+      ],
+      "correct": 0,
+      "simple": "I'd scan the list once. Sorting takes extra work.",
+      "sample": "For a single lookup, I'd scan the list directly. Sorting it first would add work that might never pay off. If we needed thousands of lookups, I'd reconsider how we store the data.",
+      "chinese": "抓住 only 和 once。先限定情境，再交代什麼改變會讓你重新選擇。",
+      "vocab": [
+        {
+          "term": "lookup",
+          "definition": "a search for a value",
+          "example": "Each lookup takes time."
+        },
+        {
+          "term": "pay off",
+          "definition": "produce enough benefit to justify the effort",
+          "example": "The extra work may pay off later."
+        }
+      ],
+      "grammar": {
+        "rule": "Use if plus a past form and would for a hypothetical alternative.",
+        "example": "If we needed thousands of lookups, I'd reconsider how we store the data."
+      },
+      "culture": {
+        "insight": "Did you connect the decision to the number of searches?",
+        "action": "State your assumptions about the workload."
+      },
+      "followups": [
+        "Why does binary search need an ordering?",
+        "What if you also need the IDs in order?",
+        "How would you compare the two approaches?"
+      ],
+      "transfer": "A colleague wants an index for a one-time report. Explain when it would be worth building.",
+      "feedback": "Did you connect the decision to the number of searches?"
+    },
+    {
+      "id": "en-mock-queue",
+      "language": "en",
+      "track": "interview",
+      "series": "mock",
+      "icon": "↗",
+      "title": "需求改變時換資料結構",
+      "goal": "Respond when the interviewer changes one rule.",
+      "scene": "You chose a queue because tasks normally run in arrival order. Now suppose an urgent task must jump ahead of older, less urgent tasks. What would you choose instead, and why?",
+      "question": "What determines the new processing order?",
+      "choices": [
+        "Task size",
+        "Arrival time alone",
+        "Urgency"
+      ],
+      "correct": 2,
+      "simple": "I'd use a priority queue. Urgent tasks go first.",
+      "sample": "I'd switch to a priority queue because urgency now matters more than arrival time. If two tasks have the same priority, I'd use their arrival order to break the tie.",
+      "chinese": "聽到 now suppose 要更新前提。先說新規則，再說同優先級要怎麼處理。",
+      "vocab": [
+        {
+          "term": "jump ahead of",
+          "definition": "move in front of",
+          "example": "Critical jobs jump ahead of routine ones."
+        },
+        {
+          "term": "break the tie",
+          "definition": "decide between equally ranked items",
+          "example": "Use the timestamp to break the tie."
+        }
+      ],
+      "grammar": {
+        "rule": "Use more than to compare two decision criteria.",
+        "example": "I'd switch to a priority queue because urgency now matters more than arrival time."
+      },
+      "culture": {
+        "insight": "Did you explain the new rule and a tie-breaking rule?",
+        "action": "Restate the new requirement."
+      },
+      "followups": [
+        "How would you prevent low-priority tasks from waiting forever?",
+        "What if every task has the same priority?",
+        "How would you test the ordering?"
+      ],
+      "transfer": "A support team handles urgent tickets first. Explain the policy to a customer who has been waiting.",
+      "feedback": "Did you explain the new rule and a tie-breaking rule?"
+    },
+    {
+      "id": "en-mock-memory",
+      "language": "en",
+      "track": "interview",
+      "series": "mock",
+      "icon": "↗",
+      "title": "用英文解釋物件生命週期",
+      "goal": "Explain what survives an early return in C++.",
+      "scene": "In C++, compare a local smart pointer that owns an object with a raw pointer returned by new. If the function returns early, what happens to the object in each case? Assume there are no other owners and no explicit cleanup.",
+      "question": "Which event should your answer focus on?",
+      "choices": [
+        "A second owner appears",
+        "The function exits early",
+        "A vector grows"
+      ],
+      "correct": 1,
+      "simple": "A unique pointer cleans up automatically. A raw pointer alone does not.",
+      "sample": "When a local unique pointer goes out of scope, it destroys the object it owns. With a raw pointer alone, the allocated object stays alive. If we lose the only pointer, we leak memory.",
+      "chinese": "聽清楚問的是物件還是指標。用 when 交代離開作用域，再對照兩種所有權安排。",
+      "vocab": [
+        {
+          "term": "go out of scope",
+          "definition": "leave the region where a local name is visible",
+          "example": "Local variables go out of scope here."
+        },
+        {
+          "term": "leak memory",
+          "definition": "lose access to allocated memory without releasing it",
+          "example": "This function can leak memory."
+        }
+      ],
+      "grammar": {
+        "rule": "Use when for a predictable event and if for a possible outcome.",
+        "example": "If we lose the only pointer, we leak memory."
+      },
+      "culture": {
+        "insight": "Did you distinguish the local pointer from the object it points to?",
+        "action": "Replace ambiguous pronouns with precise nouns."
+      },
+      "followups": [
+        "How would you explain resource ownership to a junior developer?",
+        "When would you pass a large object by const reference?",
+        "What happens to pointers when a vector reallocates?"
+      ],
+      "transfer": "Explain why a file should close even when a function exits early. Use an everyday analogy.",
+      "feedback": "Did you distinguish the local pointer from the object it points to?"
+    },
+    {
+      "id": "en-mock-motivation",
+      "language": "en",
+      "track": "interview",
+      "series": "mock",
+      "icon": "↗",
+      "title": "把求職動機連到職缺",
+      "goal": "Connect one past experience to a specific job need.",
+      "scene": "We've talked about your technical background. What interests you most about this opportunity, and how would your experience with developer tools help our team improve an AI assistant?",
+      "question": "What link should the candidate make?",
+      "choices": [
+        "Past work and a team need",
+        "Salary and working hours",
+        "School and graduation date"
+      ],
+      "correct": 0,
+      "simple": "I like helping developers. I'd use my testing experience here.",
+      "sample": "I'm drawn to the challenge of making AI suggestions useful in everyday work. On a previous project, I studied where users had to correct generated code. I'd use that experience to design more realistic evaluations here.",
+      "chinese": "聽出兩個問題，先講吸引你的工作內容，再用一段真實經歷說明能帶來的貢獻。",
+      "vocab": [
+        {
+          "term": "be drawn to",
+          "definition": "feel interested in",
+          "example": "I'm drawn to work that helps developers."
+        },
+        {
+          "term": "evaluation",
+          "definition": "a way to judge how well something works",
+          "example": "Our evaluation includes real tasks."
+        }
+      ],
+      "grammar": {
+        "rule": "Use the past tense for evidence and would for a future contribution.",
+        "example": "I'd use that experience to design more realistic evaluations here."
+      },
+      "culture": {
+        "insight": "Did you name a specific challenge and a relevant example?",
+        "action": "Choose a real task from the job description."
+      },
+      "followups": [
+        "What would you do in your first month?",
+        "How would you measure improvement?",
+        "What would you like to ask us before we wrap up?"
+      ],
+      "transfer": "A recruiter gives you twenty seconds to explain why you want a role in a different industry.",
+      "feedback": "Did you name a specific challenge and a relevant example?"
     }
   ]
 }

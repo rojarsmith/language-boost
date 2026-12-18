@@ -1,3 +1,4 @@
+import {unpackLogs} from './logs.js';
 // Keep validation independent of the DOM so backup compatibility can be tested.
 export const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -23,7 +24,8 @@ export function parseBackup(source, lessons, curriculumVersion) {
     ['Asia/Taipei','Asia/Tokyo','America/Los_Angeles','America/New_York','Europe/London','UTC'].includes(p.timezone),
   '偏好設定無效，請使用完整的原始備份。');
   requireValid(Array.isArray(data.attempts) && Array.isArray(data.reviews), '備份缺少練習或複習清單。');
-  const catalog = new Map(lessons.map(lesson => [lesson.id, lesson.language]));
+  const imported=unpackLogs(data.logQuestions,lessons);
+  const catalog = new Map([...lessons.filter(l=>l.series!=='logs'),...imported].map(lesson => [lesson.id, lesson.language]));
   const ids = new Set();
   const attempts = data.attempts.map(a => {
     requireValid(object(a) && text(a.id) && a.id.length > 0 && !ids.has(a.id) &&
@@ -43,5 +45,5 @@ export function parseBackup(source, lessons, curriculumVersion) {
     reviewIds.add(r.lesson_id);
     return pick(r, ['lesson_id','stage','due']);
   });
-  return {prefs:pick(p, ['name','language','minutes','role','support','level','rate','timezone']), attempts, reviews};
+  return {...(imported.length?{imported}:{}),prefs:pick(p, ['name','language','minutes','role','support','level','rate','timezone']), attempts, reviews};
 }

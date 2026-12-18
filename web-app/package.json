@@ -4,10 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/backup.mjs",
+    "test": "node --test tests/backup.mjs tests/interviews.mjs tests/ai.mjs",
+    "interviews": "node scripts/interviews.mjs",
     "build": "node scripts/build.mjs",
     "dev": "node scripts/serve.mjs",
-    "check": "node --check frontend/backup.js && node --check frontend/app.js && node --check frontend/practice.js && node scripts/check.mjs"
+    "check": "node --check frontend/backup.js && node --check frontend/app.js && node --check frontend/ai.js && node --check frontend/log-import.js && node --check scripts/local-ai.mjs && node --check frontend/practice.js && node scripts/check.mjs"
   },
   "engines": {"node": ">=22"}
 }

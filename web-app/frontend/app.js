@@ -1,6 +1,17 @@
 import { openPractice, stopMedia } from './practice.js';
 import { parseBackup, MAX_BACKUP_BYTES } from './backup.js';
+import {packLog} from './ai.js';
+import {unpackLogs} from './logs.js';
+import {importPanel,bindLogs} from './log-import.js';
 let curriculumVersion;
+const logQuestions=()=>state.lessons.filter(l=>l.series==='logs').map(packLog);
+function setLogs(imported,changes={},refresh=true){
+  const previous={...state};
+  const lessons=[...state.lessons.filter(l=>l.series!=='logs'),...imported];
+  Object.assign(state,changes,{lessons});
+  try{persistGuest();}catch(error){Object.assign(state,previous);throw error;}
+  if(refresh)render();
+}
 
 export const defaults = {name:'Learner',language:'en',minutes:90,role:'product',support:true,level:'starter',rate:0.85,timezone:'Asia/Taipei'};
 const guestKey = 'context-lab-poc-v1';
@@ -15,7 +26,7 @@ const roleNames = {product:'產品',project:'專案',sales:'技術業務',engine
 let toastTimer;
 export function toast(message) { const el=$('#toast'); el.textContent=message; el.classList.add('visible'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.classList.remove('visible'),4500); }
 export function persistGuest() {
-  try { localStorage.setItem(guestKey,JSON.stringify({prefs:state.prefs,attempts:state.attempts,reviews:state.reviews})); }
+  try { localStorage.setItem(guestKey,JSON.stringify({prefs:state.prefs,attempts:state.attempts,reviews:state.reviews,logQuestions:logQuestions()})); }
   catch { throw new Error('瀏覽器無法保存紀錄。請允許網站儲存空間，或先匯出資料。'); }
 }
 export function localDate(value=new Date()) { return new Intl.DateTimeFormat('en-CA',{timeZone:state.prefs.timezone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(value)); }
@@ -34,11 +45,14 @@ function recommendation() {
   const ordered=[...new Set([...preferred,...catalog])];
   return [...new Set([...due,...ordered.filter(l=>!used.has(l.id)),...ordered])].filter(Boolean).slice(0,3);
 }
-function card(lesson, extra='') {return `<button class="mission" data-lesson="${escape(lesson.id)}"><span class="mission-icon" aria-hidden="true">${escape(lesson.icon)}</span><span class="mission-body"><span class="tag">${trackNames[lesson.track]} · ${lesson.language==='en'?'ENGLISH':'日本語'} ${escape(extra)}</span><h3>${escape(lesson.title)}</h3><p>${escape(lesson.goal)}</p></span><span class="arrow" aria-hidden="true">↗</span></button>`;}
+function card(lesson, extra='') {return `<button class="mission" data-lesson="${escape(lesson.id)}"><span class="mission-icon" aria-hidden="true">${escape(lesson.icon)}</span><span class="mission-body"><span class="tag">${lesson.ai?'AI 分級面試':lesson.series==='logs'?'我的面試題':lesson.series==='mock'?'英語模擬面試':trackNames[lesson.track]} · ${lesson.language==='en'?'ENGLISH':'日本語'} ${escape(extra)}</span><h3>${escape(lesson.title)}</h3><p>${escape(lesson.goal)}</p></span><span class="arrow" aria-hidden="true">↗</span></button>`;}
 function statCards(){const s=stats();return `<div class="stats"><div class="stat"><span class="stat-icon">◷</span><div><small>今日已記錄的練習</small><strong>${s.minutes}<em>/ ${state.prefs.minutes} 分鐘目標</em></strong></div></div><div class="stat"><span class="stat-icon">▥</span><div><small>最近 7 天有練習</small><strong>${s.week}<em>天 · ${state.prefs.language==='en'?'英語':'日語'}</em></strong></div></div><div class="stat"><span class="stat-icon">↗</span><div><small>已試過的情境</small><strong>${s.tasks}<em>/ ${state.lessons.filter(l=>l.language===state.prefs.language).length} 個 · 不代表熟練</em></strong></div></div></div>`;}
 function heading(title,description,label='YOUR NEXT CHAPTER'){return `<div class="heading-row"><div><span class="eyebrow">${label}</span><h1>${escape(title)}</h1><p>${escape(description)}</p></div><span class="date-pill">${new Intl.DateTimeFormat('zh-TW',{timeZone:state.prefs.timezone,month:'long',day:'numeric',weekday:'short'}).format(new Date())}</span></div>`;}
 function today(){const items=recommendation();const m=state.prefs.minutes;const chunks=[Math.round(m*2/9),Math.round(m*5/18),Math.round(m*2/9)];chunks.push(m-chunks.reduce((a,b)=>a+b,0));return `${heading(`${state.prefs.name==='Learner'?'':state.prefs.name+'，'}今天，把語言用起來。`,`${roleNames[state.prefs.role]}情境 · 每天 ${m} 分鐘 · ${state.prefs.language==='en'?'用英語練英語':'日本語で練習する'}`)}<section class="hero"><div><span class="eyebrow">TODAY'S FOCUS / 從這裡開始</span><h2>${escape(items[0].title)}</h2><p>${escape(items[0].goal)}<br>先聽一段、試著說，再讓對方換個方式問。</p><button class="primary" data-lesson="${items[0].id}">開始今天的情境 <span>↗</span></button><span class="hero-caption">6 個練習環節 · 可分段進行 · 用自己的真實經驗</span></div><div class="hero-art" aria-hidden="true">${'<i></i>'.repeat(13)}</div></section>${statCards()}<div class="dashboard-grid"><section><div class="section-head"><h2>你的下一步</h2><a href="#missions">探索全部情境 ↗</a></div><div class="mission-list">${items.map((l,i)=>card(l,i===0?'· 優先練習':'')).join('')}</div><div class="note">POC 的紀錄只存在此瀏覽器。更換裝置、清除網站資料或使用無痕模式，紀錄可能無法保留。<br>先能聽懂與回應，再逐步關閉繁中提示、提高播放速度。</div></section><aside><div class="section-head"><h2>今天的 ${m} 分鐘</h2><span class="chip">可拆成多段</span></div><div class="plan"><span class="tiny-label">A LITTLE, THEN AGAIN</span><h3>四種練習，一起前進</h3><p>輸入、輸出、語言細節、流暢度均衡安排。</p><div class="plan-items">${[['聽懂意思','短音訊先盲聽，再核對。'],['把事情說清楚','回答、重述、接受追問。'],['留意語言細節','把片語與文法換成自己的內容。'],['脫稿再用一次','同一意思用更少提示，換情境再說。']].map((v,i)=>`<div class="plan-item"><span class="step-number">0${i+1}</span><div><strong>${v[0]}</strong><p>${v[1]}</p></div><small>${chunks[i]} 分</small></div>`).join('')}</div></div></aside></div>`;}
-function missions(){let lessons=state.lessons.filter(l=>l.language===state.prefs.language&&(state.filter==='all'||l.track===state.filter));return `${heading('從你會遇到的事開始。','單字、文法與文化，都放在真正需要開口的情境裡。','SCENARIO LIBRARY')}<div class="filters">${Object.entries({all:'所有情境',foundation:'對話急救',interview:'科技面試',work:'工作溝通',life:'海外生活'}).map(([k,v])=>`<button class="filter ${state.filter===k?'active':''}" data-filter="${k}">${v}</button>`).join('')}</div><div class="catalog">${lessons.map(l=>card(l,languageAttempts().some(a=>a.lesson_id===l.id)?'· 已試過':'')).join('')}</div><div class="note">每個情境都有初階短句與延伸版本。優先練求職與生活任務；職種不同時，請替換成你的產品、專案與客戶經驗。</div>`;}
+function missions(){
+  const english=state.prefs.language==='en';
+  if(!english && ['mock','logs'].includes(state.filter))state.filter='all';
+  const lessons=state.lessons.filter(l=>l.language===state.prefs.language&&(state.filter==='all'||l.track===state.filter||l.series===state.filter));return `${heading('從你會遇到的事開始。','單字、文法與文化，都放在真正需要開口的情境裡。','SCENARIO LIBRARY')}${english?importPanel:''}<div class="filters">${Object.entries({all:'所有情境',...(english?{mock:'英語模擬面試',logs:'我的面試題 ('+logQuestions().length+')'}:{}),foundation:'對話急救',interview:'科技面試',work:'工作溝通',life:'海外生活'}).map(([k,v])=>`<button class="filter ${state.filter===k?'active':''}" data-filter="${k}">${v}</button>`).join('')}</div>${state.filter==="mock"?`<p class="note">共 ${lessons.length} 題 · 先聽面試官問什麼，再用 30 秒錄下自己的答案。示範為改寫情境，請換成真實經歷。</p>`:""}${state.filter==="logs"?`<div class="log-info">${lessons.length?"先聽提問，再練習用自己的經驗回答。AI 課可在聽力頁切換兩種難度。":"從上方「匯入面試 LOG」選擇資料夾，建立第一課。"} ${lessons.length?'<button class="text" id="clear-logs">清除匯入題庫</button>':""}</div>`:""}<div class="catalog">${lessons.map(l=>card(l,languageAttempts().some(a=>a.lesson_id===l.id)?'· 已試過':'')).join('')}</div><div class="note">每個情境都有初階短句與延伸版本。優先練求職與生活任務；職種不同時，請替換成你的產品、專案與客戶經驗。</div>`;}
 function reviews(){const reviews=state.reviews.filter(r=>r.lesson_id.startsWith(state.prefs.language+'-'));const due=dueReviews();return `${heading('隔一段時間，再用一次。','不用翻單字卡；換個問法、換個對象，把同一能力拿出來用。','USE IT AGAIN')}<div class="section-head"><h2>現在可以複習 · ${due.length} 個</h2></div>${due.length?`<div class="catalog">${due.map(r=>card(state.lessons.find(l=>l.id===r.lesson_id),'· 到期複習')).join('')}</div>`:`<div class="empty"><h3>現在沒有到期的任務</h3><p>完成情境後，會安排下次複習。第一次從隔天開始。</p><a class="primary" href="#missions">開始一個情境 ↗</a></div>`}<section class="panel"><h3>接下來的複習</h3>${reviews.length?`<div class="table-wrap"><table><thead><tr><th>情境</th><th>下次時間</th><th>進度</th></tr></thead><tbody>${reviews.map(r=>`<tr><td>${escape(state.lessons.find(l=>l.id===r.lesson_id)?.title)}</td><td>${escape(new Date(r.due).toLocaleString('zh-TW',{timeZone:state.prefs.timezone}))}</td><td>第 ${r.stage+1} 輪</td></tr>`).join('')}</tbody></table></div>`:'<p>尚無練習紀錄。</p>'}<p>安排間隔為 1、3、7、14、30 天；聽力答錯或自評不足時回到 1 天。這是第一版的可調整排程，不是研究證明的唯一最佳間隔。</p></section>`;}
 function progress(){const attempts=languageAttempts();const counts=Object.fromEntries(Object.keys(bottlenecks).map(k=>[k,attempts.filter(a=>a.bottleneck===k).length]));return `${heading('看見你卡住的地方。','追蹤實際練習與自評，幫下一次選對任務。','YOUR PRACTICE TRAIL')}${statCards()}<section class="panel"><h3>你最常標記的困難</h3><p>這是你的自我觀察，並非系統診斷或能力分數。</p>${Object.entries(counts).map(([k,v])=>`<div class="bar-row"><span>${bottlenecks[k]}</span><progress max="${Math.max(1,attempts.length)}" value="${v}" aria-label="${bottlenecks[k]}"></progress><small>${v} 次</small></div>`).join('')}</section><section class="panel"><h3>最近的練習</h3>${attempts.length?`<div class="table-wrap"><table><thead><tr><th>情境 / 時間</th><th>投入</th><th>觀察</th><th>你的新情境回答</th></tr></thead><tbody>${attempts.slice(0,30).map(a=>`<tr><td>${escape(state.lessons.find(l=>l.id===a.lesson_id)?.title)}<br><small class="muted">${escape(new Date(a.created_at).toLocaleString('zh-TW',{timeZone:state.prefs.timezone}))}</small></td><td>${Math.round(a.seconds/60)} 分<br><small>自評 ${a.confidence}/5</small></td><td>${bottlenecks[a.bottleneck]}<br><small>聽力題${a.listening_correct?'答對':'待重練'}</small></td><td>${escape(a.transfer.slice(0,200))}${a.transfer.length>200?'…':''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty"><p>完成第一個情境，這裡就會留下你的軌跡。</p></div>'}</section><div class="note">記錄時間只計入練習視窗開啟且分頁可見的時間，儲存後才顯示。長時間暫停時請關閉練習視窗。自評與合成語音題目不能換算 CEFR、JLPT 或面試勝任程度。</div>`;}
 const resources=[
@@ -62,6 +76,18 @@ export function render(){
   $('#connection').textContent='POC · 本機紀錄';
   $('#breadcrumb').textContent={today:'你的語言工作室',missions:'情境任務',reviews:'間隔複習',progress:'練習軌跡',settings:'個人設定',evidence:'方法與資源'}[state.page];
   if(state.page==='settings') bindSettings();
+  if($('.log-panel'))bindLogs($('.log-panel'),state.lessons,(added,refresh=true)=>{
+    const replaced=new Set(added.map(l=>l.id));
+    setLogs([...added,...state.lessons.filter(l=>l.series==='logs'&&!replaced.has(l.id))],{filter:'logs'},refresh);
+    if(!refresh)return;
+    toast(added.length?'已加入 '+added.length+' 課，點選題目開始練習。':'分級教材已儲存。');
+  });
+  if($('#clear-logs'))$('#clear-logs').onclick=()=>{
+    if(!confirm('清除所有匯入題目及相關練習、複習？此操作無法復原。'))return;
+    const keep=r=>!r.lesson_id.startsWith('en-log-');
+    try{setLogs([],{attempts:state.attempts.filter(keep),reviews:state.reviews.filter(keep)});}
+    catch(e){toast(e.message);}
+  };
 }
 async function savePrefs(prefs,name=state.prefs.name){
   prefs={...prefs,name};
@@ -70,7 +96,7 @@ async function savePrefs(prefs,name=state.prefs.name){
 function download(data){const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=`context-lab-${localDate()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function bindSettings(){
   $('#settings-form').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget;const button=form.querySelector('button');button.disabled=true;const f=new FormData(form);const prefs={...state.prefs,role:f.get('role'),minutes:Number(f.get('minutes')),level:f.get('level'),rate:Number(f.get('rate')),timezone:f.get('timezone'),support:f.has('support')};try{await savePrefs(prefs,String(f.get('name')).trim()||'Learner');toast('偏好已儲存。');}catch(err){$('#settings-error').textContent=err.message;button.disabled=false;}};
-  $('#export-data').onclick=()=>download({version:1,curriculum_version:curriculumVersion,exported_at:new Date().toISOString(),preferences:state.prefs,attempts:state.attempts,reviews:state.reviews});
+  $('#export-data').onclick=()=>download({version:1,curriculum_version:curriculumVersion,exported_at:new Date().toISOString(),preferences:state.prefs,logQuestions:logQuestions(),attempts:state.attempts,reviews:state.reviews});
   const importForm = $('#import-form');
   const input = $('#import-file');
   const errorBox = $('#import-error');
@@ -88,11 +114,9 @@ function bindSettings(){
       const restored = parseBackup(await file.text(), state.lessons, curriculumVersion);
       // Navigation or another render while reading cancels this pending import.
       if (!importForm.isConnected) return;
-      if (!confirm(`備份含 ${restored.attempts.length} 筆練習、${restored.reviews.length} 筆複習排程。\n將取代目前 ${state.attempts.length} 筆練習、${state.reviews.length} 筆複習及偏好。確定還原？`)) return;
-      const previous = {prefs:state.prefs, attempts:state.attempts, reviews:state.reviews};
-      Object.assign(state, restored);
-      try { persistGuest(); } catch (error) { Object.assign(state, previous); throw error; }
-      render();
+      if (!confirm(`備份含 ${restored.imported?.length||0} 道匯入題目，會取代目前 ${logQuestions().length} 道匯入題目。另含 ${restored.attempts.length} 筆練習、${restored.reviews.length} 筆複習排程。\n將取代目前 ${state.attempts.length} 筆練習、${state.reviews.length} 筆複習及偏好。確定還原？`)) return;
+      const {imported=[],...changes}=restored;
+      setLogs(imported,changes);
       $('#import-file').focus();
       toast('備份已還原，原有資料已由備份取代。');
     } catch (error) {
@@ -112,6 +136,6 @@ window.addEventListener('hashchange',()=>{if(state.lessons.length)render();});
 window.addEventListener('pagehide',stopMedia);
 $('#main').innerHTML='<p class="loading">正在準備你的情境…</p>';
 try{
-  const response=await fetch('curriculum.json');if(!response.ok)throw new Error('教材未載入');const curriculum=await response.json();state.lessons=curriculum.lessons;curriculumVersion=curriculum.version;
+  const response=await fetch('curriculum.json');if(!response.ok)throw new Error('教材未載入');const curriculum=await response.json();state.lessons=[...curriculum.lessons,...unpackLogs(guest?.logQuestions,curriculum.lessons)];curriculumVersion=curriculum.version;
   render();
 }catch(error){$('#main').innerHTML='<div class="empty"><h2>教材暫時無法載入</h2><p>請確認網站檔案完整，並重新整理。</p></div>';}

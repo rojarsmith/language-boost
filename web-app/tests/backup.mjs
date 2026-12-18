@@ -2,12 +2,23 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {parseBackup} from '../frontend/backup.js';
+import {unpackLogs} from '../frontend/logs.js';
 const curriculum = JSON.parse(await readFile(new URL('../frontend/curriculum.json', import.meta.url)));
 const fixture = () => ({version:1, exported_at:'2026-11-15T00:00:00.000Z',
   preferences:{name:'Learner',language:'en',minutes:90,role:'product',support:true,level:'starter',rate:0.85,timezone:'Asia/Taipei'},
   attempts:[{id:'test-attempt',lesson_id:'en-clarify',language:'en',created_at:'2026-11-14T00:00:00.000Z',seconds:60,confidence:4,bottleneck:'sound',transcript:'',followup:'',transfer:'Please clarify.',listening_correct:true,listening_checked:true,used_script:false,used_transfer_prompt:false}],
   reviews:[{lesson_id:'en-clarify',stage:0,due:'2026-11-16T00:00:00.000Z'}]});
 const parse = data => parseBackup(JSON.stringify(data), curriculum.lessons, curriculum.version);
+test('restore imported lessons with their attempts and reviews, rejecting missing questions',()=>{
+  const data=fixture();
+  data.logQuestions=['How would you handle a failed rollback?'];
+  const [lesson]=unpackLogs(data.logQuestions,curriculum.lessons);
+  data.attempts[0].lesson_id=data.reviews[0].lesson_id=lesson.id;
+  assert.deepEqual(parse(data).imported,[lesson]);
+  assert.match(lesson.chinese,/相關示範課/);
+  delete data.logQuestions;
+  assert.throws(()=>parse(data));
+});
 
 test('legacy exports restore all data; repeated restore has no extra records', () => {
   const data = fixture(); const result = parse(data);
